@@ -46,6 +46,17 @@ export interface DeeniyathDataItem {
     color?: string;
 }
 
+export interface NonScholasticDataItem {
+    subject: string;
+    urduSubject?: string;
+    totalMarks: number;
+    securedMarks: number | string;
+    grade: string;
+    color?: string;
+    subject_order?: number;
+    percentage?: number;
+}
+
 export interface AcademicPerformanceItem {
     subject: string;
     urduSubject: string;
@@ -136,6 +147,7 @@ export interface ProgressReportData {
     gradingScales: GradingScale[];
     DeeniyathData: DeeniyathDataItem[];
     academicPerformance: AcademicPerformanceItem[];
+    nonScholasticData?: NonScholasticDataItem[];
     attendance: Attendance;
     DeeniyathTargetLevel: any[];
     teacherRemark: string;
