@@ -929,6 +929,49 @@ def get_student_history(current_user):
             conn.close()
 
 
+def _select_historical_grading_by_total(grading_rows, student_branch):
+    """Select one scale per total_marks (exact branch first, then All/AllBranches/NULL)."""
+    candidates_by_total = {}
+    for idx, row in enumerate(grading_rows):
+        branch = row.get('branch')
+        if branch is not None and branch not in ('All', 'AllBranches') and branch != student_branch:
+            continue
+
+        total = row['total_marks']
+        scale_id = row.get('id')
+        scale_key = ('id', scale_id) if scale_id is not None else ('branch', branch)
+        per_total = candidates_by_total.setdefault(total, {})
+        bucket = per_total.get(scale_key)
+        if bucket is None:
+            if student_branch and branch == student_branch:
+                priority = 0
+            elif branch in ('All', 'AllBranches'):
+                priority = 1
+            else:
+                priority = 2
+            bucket = {
+                'priority': priority,
+                'scale_id': scale_id,
+                'first_idx': idx,
+                'rows': [],
+            }
+            per_total[scale_key] = bucket
+        bucket['rows'].append(row)
+
+    grading_by_total = {}
+    for total, per_total in candidates_by_total.items():
+        winner = min(
+            per_total.values(),
+            key=lambda b: (
+                b['priority'],
+                -(b['scale_id']) if b['scale_id'] is not None else 0,
+                b['first_idx'],
+            ),
+        )
+        grading_by_total[total] = sorted(winner['rows'], key=lambda r: r['min_marks'])
+    return grading_by_total
+
+
 # ============== GET REPORT WITH SPECIFIC ACADEMIC YEAR (For Historical Reports) ==============
 @report_bp.route('/api/report/student/year', methods=['GET'])
 @token_required
@@ -976,24 +1019,21 @@ def get_student_report_by_year(current_user):
             return jsonify({'error': 'Unauthorized'}), 403
         
         # Get grading scales
+        student_branch = student.get('branch_name')
         grading_query = """
-            SELECT gs.total_marks, gsd.grade, gsd.min_marks, gsd.max_marks, gs.class_id
+            SELECT gs.id, gs.branch, gs.total_marks, gsd.grade, gsd.min_marks, gsd.max_marks, gs.class_id
             FROM grade_scales gs
             JOIN grade_scale_details gsd ON gs.id = gsd.grade_scale_id
             WHERE gs.academic_year = %s AND gs.is_active = 1 AND gs.class_id = %s
+              AND (gs.branch = %s OR gs.branch IN ('All', 'AllBranches') OR gs.branch IS NULL)
               AND gs.subject_id IS NULL AND gs.scale_for = 'SUBJECT'
               AND gsd.is_active = 1
-            ORDER BY gs.total_marks, gsd.min_marks
+            ORDER BY gs.total_marks, gs.id DESC, gsd.min_marks
         """
-        cursor.execute(grading_query, (academic_year, student.get('class_id'), student.get('branch_name')))
+        cursor.execute(grading_query, (academic_year, student.get('class_id'), student_branch))
         grading_rows = cursor.fetchall()
-        
-        grading_by_total = {}
-        for row in grading_rows:
-            total = row['total_marks']
-            if total not in grading_by_total:
-                grading_by_total[total] = []
-            grading_by_total[total].append(row)
+
+        grading_by_total = _select_historical_grading_by_total(grading_rows, student_branch)
         
         def get_grade(marks, max_marks):
             if marks is None or max_marks is None or max_marks == 0:

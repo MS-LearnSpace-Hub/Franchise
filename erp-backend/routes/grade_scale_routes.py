@@ -44,7 +44,11 @@ def _parse_scope(data):
     scale_for = data.get("scale_for") or 'SUBJECT'
     if scale_for not in VALID_SCALE_FOR:
         return None, None, f"Invalid scale_for '{scale_for}'"
-    raw = data.get("subject_ids") or []
+    raw = data.get("subject_ids")
+    if raw is None:
+        raw = []
+    elif not isinstance(raw, list):
+        return None, None, "subject_ids must be a list of numbers"
     try:
         subject_ids = sorted({int(x) for x in raw})
     except (TypeError, ValueError):
