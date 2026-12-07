@@ -9,6 +9,7 @@ import os
 import logging
 from helpers import token_required, get_user_allowed_branches
 from models import Branch, UserBranchAccess, ClassMaster
+from grading import build_scales, find_scale, grade_for, TOTAL_LABELS
 
 report_bp = Blueprint('report', __name__)
 logger = logging.getLogger(__name__)
@@ -212,9 +213,12 @@ def get_student_report(current_user):
         
         # ========== 3. Get All Grading Scales ==========
         grading_query = """
-            SELECT gs.id, gs.total_marks, gsd.grade, gsd.min_marks, gsd.max_marks, gs.class_id
+            SELECT gs.id, gs.scale_name, gs.total_marks, gsd.grade, gsd.min_marks, gsd.max_marks, gs.class_id,
+                   gs.subject_id, gs.scale_for, gs.use_for_academic_total,
+                   sm_s.subject_name AS scale_subject_name
             FROM grade_scales gs
             JOIN grade_scale_details gsd ON gs.id = gsd.grade_scale_id
+            LEFT JOIN subjectmaster sm_s ON sm_s.id = gs.subject_id
             WHERE gs.academic_year = %s 
               AND gs.is_active = 1 
               AND gsd.is_active = 1
@@ -224,9 +228,12 @@ def get_student_report(current_user):
         cursor.execute(grading_query, (academic_year, class_id))
         grading_rows = cursor.fetchall()
         
-        # Group grading by total_marks
+        scales_list = build_scales(grading_rows)
+        # Printed table uses class-default scales only; exceptions are added later
         grading_by_total = {}
         for row in grading_rows:
+            if row.get('subject_id') is not None or (row.get('scale_for') or 'SUBJECT') != 'SUBJECT':
+                continue
             total = row['total_marks']
             if total not in grading_by_total:
                 grading_by_total[total] = []
@@ -271,7 +278,11 @@ def get_student_report(current_user):
             subject['class_average'] = avg_map.get(subject['subject_id'], 0)
         
         # ========== Helper function to get grade ==========
-        def get_grade(marks, max_marks, require_exact_scale=False):
+        def get_grade(marks, max_marks, require_exact_scale=False, subject_id=None, scale_for='SUBJECT'):
+            if require_exact_scale:
+                if marks is None or max_marks is None or max_marks == 0:
+                    return '-'
+                return grade_for(find_scale(scales_list, max_marks, subject_id, scale_for), marks)
             if marks is None or max_marks is None or max_marks == 0:
                 return '-'
             
@@ -314,6 +325,9 @@ def get_student_report(current_user):
         colors = ['#4ade80', '#38bdf8', '#f472b6', '#facc15', '#a78bfa', '#fb923c', '#f87171', '#34d399']
         
         Deeniyath_total_marks = 0
+        non_scholastic_data = []
+        ns_total_marks = 0
+        ns_secured_marks = 0
         Deeniyath_secured_marks = 0
         academic_total_marks = 0
         academic_secured_marks = 0
@@ -325,7 +339,7 @@ def get_student_report(current_user):
             max_marks = subject['max_marks']
             # Use require_exact_scale=True to only show grades when exact scale exists
             # For absent students, grade should be '-', not 'AB'
-            grade = '-' if is_absent else get_grade(secured, max_marks, require_exact_scale=True)
+            grade = '-' if is_absent else get_grade(secured, max_marks, require_exact_scale=True, subject_id=subject['subject_id'])
             percentage = 0 if max_marks == 0 else round((secured / max_marks) * 100)
             
             if subject['subject_type'] == 'Deeniyath':
@@ -340,6 +354,17 @@ def get_student_report(current_user):
         'grade': grade,
         'subject_order': subject['subject_order'] or 0,   # ← ADD THIS LINE
     })
+            elif subject['subject_type'] == 'Non-Scholastic':
+                ns_total_marks += max_marks
+                ns_secured_marks += secured
+                non_scholastic_data.append({
+                    'subject': subject['subject_name'],
+                    'urduSubject': subject['subject_name_urdu'] or '',
+                    'totalMarks': max_marks,
+                    'securedMarks': 'AB' if is_absent else int(secured),
+                    'grade': grade,
+                    'subject_order': subject['subject_order'] or 0,
+                })
             else:
                 academic_total_marks += max_marks
                 academic_secured_marks += secured
@@ -358,7 +383,7 @@ def get_student_report(current_user):
         
         # Add totals to Deeniyath data
         if Deeniyath_data:
-            Deeniyath_grade = get_grade(Deeniyath_secured_marks, Deeniyath_total_marks, require_exact_scale=True) if Deeniyath_total_marks > 0 else '-'
+            Deeniyath_grade = get_grade(Deeniyath_secured_marks, Deeniyath_total_marks, require_exact_scale=True, scale_for='DEENIYATH_TOTAL') if Deeniyath_total_marks > 0 else '-'
             Deeniyath_data.append({
                 'subject': 'Total/Grade',
                 'urduSubject': 'کل/گریڈ',
@@ -368,10 +393,29 @@ def get_student_report(current_user):
                 'grade': Deeniyath_grade
             })
         
+        # Add totals to Non-Scholastic data (grade only, no percentage)
+        if non_scholastic_data:
+            ns_grade = get_grade(ns_secured_marks, ns_total_marks, require_exact_scale=True, scale_for='NON_SCHOLASTIC_TOTAL') if ns_total_marks > 0 else '-'
+            non_scholastic_data.append({
+                'subject': 'Total/Grade',
+                'urduSubject': 'کل/گریڈ',
+                'totalMarks': ns_total_marks,
+                'securedMarks': int(ns_secured_marks),
+                'grade': ns_grade,
+                'percentage': round((ns_secured_marks / ns_total_marks) * 100) if ns_total_marks > 0 else 0
+            })
+
         # Add totals to academic data
         if academic_data:
-            academic_grade = get_grade(academic_secured_marks, academic_total_marks, require_exact_scale=True) if academic_total_marks > 0 else '-'
             academic_percentage = round((academic_secured_marks / academic_total_marks) * 100) if academic_total_marks > 0 else 0
+            # Grade comes from the scale ticked "Use for Academic Total".
+            # The rounded percentage is looked up directly in its ranges (no conversion).
+            academic_grade = '-'
+            if academic_total_marks > 0:
+                for row in grading_rows:
+                    if row.get('use_for_academic_total') and row['min_marks'] <= academic_percentage <= row['max_marks']:
+                        academic_grade = row['grade']
+                        break
             academic_data.append({
                 'subject': 'Total/Grade',
                 'urduSubject': 'کل/گریڈ',
@@ -632,24 +676,36 @@ def get_student_report(current_user):
                     'tests': list(tests_data.values())
                 })
         
-        # ========== Build Grading Scales for Display ==========
+        # ========== Build Grading Scales for Display (one block per scale) ==========
         grading_scales = []
-        for total_marks in sorted(grading_by_total.keys()):
-            grades = grading_by_total[total_marks]
-            # Sort by min_marks to get proper order
-            sorted_grades = sorted(grades, key=lambda x: x['min_marks'])
-            grades_list = []
-            for g in sorted_grades:
-                grades_list.append({
-                    'grade': g['grade'],
-                    'min': g['min_marks'],
-                    'max': g['max_marks']
+        scale_blocks = {}
+        for row in grading_rows:
+            # Group-total scales are not printed
+            if (row.get('scale_for') or 'SUBJECT') != 'SUBJECT':
+                continue
+            key = (row['scale_name'], row['total_marks'])
+            blk = scale_blocks.get(key)
+            if blk is None:
+                blk = {
+                    'label': f"{row['scale_name']} ({row['total_marks']} marks)",
+                    'grades': [],
+                    'seen': set()
+                }
+                scale_blocks[key] = blk
+                grading_scales.append(blk)
+            if row.get('use_for_academic_total') and 'Academic Total' not in blk['label']:
+                blk['label'] += ' (Academic Total)'
+            gkey = (row['grade'], row['min_marks'], row['max_marks'])
+            if gkey not in blk['seen']:
+                blk['seen'].add(gkey)
+                blk['grades'].append({
+                    'grade': row['grade'],
+                    'min': row['min_marks'],
+                    'max': row['max_marks']
                 })
-            grading_scales.append({
-                'label': str(total_marks),
-                'grades': grades_list
-            })
-        
+        for blk in grading_scales:
+            blk.pop('seen')
+            blk['grades'].sort(key=lambda g: g['min'])
         # ========== Build Final Response ==========
         response = {
             'reportTitle': f"Performance Dashboard OF {current_test_name.upper()}",
@@ -664,6 +720,7 @@ def get_student_report(current_user):
             'gradingScales': grading_scales,
             'DeeniyathData': Deeniyath_data,
             'academicPerformance': academic_data,
+            'nonScholasticData': non_scholastic_data,
             'attendance': {
                 'monthly': monthly_attendance,
                 'summary': {
@@ -872,6 +929,49 @@ def get_student_history(current_user):
             conn.close()
 
 
+def _select_historical_grading_by_total(grading_rows, student_branch):
+    """Select one scale per total_marks (exact branch first, then All/AllBranches/NULL)."""
+    candidates_by_total = {}
+    for idx, row in enumerate(grading_rows):
+        branch = row.get('branch')
+        if branch is not None and branch not in ('All', 'AllBranches') and branch != student_branch:
+            continue
+
+        total = row['total_marks']
+        scale_id = row.get('id')
+        scale_key = ('id', scale_id) if scale_id is not None else ('branch', branch)
+        per_total = candidates_by_total.setdefault(total, {})
+        bucket = per_total.get(scale_key)
+        if bucket is None:
+            if student_branch and branch == student_branch:
+                priority = 0
+            elif branch in ('All', 'AllBranches'):
+                priority = 1
+            else:
+                priority = 2
+            bucket = {
+                'priority': priority,
+                'scale_id': scale_id,
+                'first_idx': idx,
+                'rows': [],
+            }
+            per_total[scale_key] = bucket
+        bucket['rows'].append(row)
+
+    grading_by_total = {}
+    for total, per_total in candidates_by_total.items():
+        winner = min(
+            per_total.values(),
+            key=lambda b: (
+                b['priority'],
+                -(b['scale_id']) if b['scale_id'] is not None else 0,
+                b['first_idx'],
+            ),
+        )
+        grading_by_total[total] = sorted(winner['rows'], key=lambda r: r['min_marks'])
+    return grading_by_total
+
+
 # ============== GET REPORT WITH SPECIFIC ACADEMIC YEAR (For Historical Reports) ==============
 @report_bp.route('/api/report/student/year', methods=['GET'])
 @token_required
@@ -919,23 +1019,21 @@ def get_student_report_by_year(current_user):
             return jsonify({'error': 'Unauthorized'}), 403
         
         # Get grading scales
+        student_branch = student.get('branch_name')
         grading_query = """
-            SELECT gs.total_marks, gsd.grade, gsd.min_marks, gsd.max_marks, gs.class_id
+            SELECT gs.id, gs.branch, gs.total_marks, gsd.grade, gsd.min_marks, gsd.max_marks, gs.class_id
             FROM grade_scales gs
             JOIN grade_scale_details gsd ON gs.id = gsd.grade_scale_id
             WHERE gs.academic_year = %s AND gs.is_active = 1 AND gs.class_id = %s
+              AND (gs.branch = %s OR gs.branch IN ('All', 'AllBranches') OR gs.branch IS NULL)
+              AND gs.subject_id IS NULL AND gs.scale_for = 'SUBJECT'
               AND gsd.is_active = 1
-            ORDER BY gs.total_marks, gsd.min_marks
+            ORDER BY gs.total_marks, gs.id DESC, gsd.min_marks
         """
-        cursor.execute(grading_query, (academic_year, student.get('class_id'), student.get('branch_name')))
+        cursor.execute(grading_query, (academic_year, student.get('class_id'), student_branch))
         grading_rows = cursor.fetchall()
-        
-        grading_by_total = {}
-        for row in grading_rows:
-            total = row['total_marks']
-            if total not in grading_by_total:
-                grading_by_total[total] = []
-            grading_by_total[total].append(row)
+
+        grading_by_total = _select_historical_grading_by_total(grading_rows, student_branch)
         
         def get_grade(marks, max_marks):
             if marks is None or max_marks is None or max_marks == 0:
@@ -1008,6 +1106,7 @@ def get_student_report_by_year(current_user):
             Deeniyath_data = []
             academic_data = []
             colors = ['#4ade80', '#38bdf8', '#f472b6', '#facc15', '#a78bfa', '#fb923c']
+            non_scholastic_data = []
             
             for idx, subj in enumerate(subjects):
                 is_absent = subj['is_absent'] == 1
@@ -1028,6 +1127,8 @@ def get_student_report_by_year(current_user):
                 if subj['subject_type'] == 'Deeniyath':
                     entry['classMarks'] = int(class_avg)
                     Deeniyath_data.append(entry)
+                elif subj['subject_type'] == 'Non-Scholastic':
+                    non_scholastic_data.append(entry)
                 else:
                     entry['percentage'] = percentage
                     entry['color'] = colors[idx % len(colors)]
@@ -1038,7 +1139,8 @@ def get_student_report_by_year(current_user):
                 'testName': test['test_name'],
                 'classTestId': test['class_test_id'],
                 'DeeniyathData': Deeniyath_data,
-                'academicPerformance': academic_data
+                'academicPerformance': academic_data,
+                'nonScholasticData': non_scholastic_data
             })
         
         # Get attendance for this year

@@ -902,7 +902,7 @@ class SubjectMaster(db.Model, AuditMixin):
     subject_name = db.Column(db.String(100), nullable=False)
     subject_name_urdu = db.Column(db.String(255), nullable=True)  # New field
 
-    subject_type = db.Column(db.Enum('Deeniyath', 'Academic'), default='Academic')
+    subject_type = db.Column(db.Enum('Deeniyath', 'Academic', 'Non-Scholastic'), default='Academic')
     academic_year = db.Column(db.String(20)) # New: Scope to year
     is_active = db.Column(db.Boolean, default=True) # New: Active Status
 
@@ -1060,10 +1060,20 @@ class GradeScale(db.Model, AuditMixin):
     
     total_marks = db.Column(db.Integer, nullable=False, default=100) # Added default for migration safety, though should be explicit
 
+    # NULL subject_id = class default scale; a value = exception for that subject only
+    subject_id = db.Column(db.Integer, nullable=True)
+    # 'SUBJECT' (normal subject rows) or a group-total scale:
+    # 'ACADEMIC_TOTAL' | 'DEENIYATH_TOTAL' | 'NON_SCHOLASTIC_TOTAL'
+    scale_for = db.Column(db.String(30), nullable=False, default='SUBJECT', server_default='SUBJECT')
+    # Ticked scale grades the Academic Total (rounded percentage looked up in its ranges)
+    use_for_academic_total = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text('0'))
+    # Database-generated (COALESCE(subject_id, 0)) so the unique rule works with NULLs
+    subject_key = db.Column(db.Integer, db.Computed("COALESCE(subject_id, 0)", persisted=True))
+
     is_active = db.Column(db.Boolean, default=True)
 
     __table_args__ = (
-        db.UniqueConstraint('academic_year', 'branch', 'class_id', 'total_marks', name='uq_grade_scale_context'),
+        db.UniqueConstraint('academic_year', 'branch', 'class_id', 'total_marks', 'scale_for', 'subject_key', name='uq_grade_scale_context'),
     )
 
 class GradeScaleDetails(db.Model, AuditMixin):

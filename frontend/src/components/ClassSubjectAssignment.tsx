@@ -459,6 +459,7 @@ const ClassSubjectAssignment: React.FC = () => {
                         >
                             <option value="Academic">Academic</option>
                             <option value="Deeniyath">Deeniyath</option>
+                            <option value="Non-Scholastic">Non-Scholastic</option>
                             <option value="All">All Types</option>
                         </select>
                     </div>

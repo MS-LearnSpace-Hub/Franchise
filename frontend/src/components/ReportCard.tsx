@@ -114,7 +114,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
   }
 
   const {
-    student, academicPerformance, DeeniyathData, attendance,
+    student, academicPerformance, DeeniyathData, nonScholasticData, attendance,
     teacherRemark, gradingScales,
   } = data;
 
@@ -128,7 +128,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
   // Compute which grades are actually used across all grading rows, and sort them by average percentage
   const gradeStats = new Map<string, { sum: number, count: number }>();
   gradingRows.forEach(scale => {
-    const maxMarks = Number(scale.label) || 100;
+    const maxMarks = parseFloat(scale.label) || 100;
     if (scale.grades) {
       scale.grades.forEach((g: any) => {
         const pct = g.min / maxMarks;
@@ -167,6 +167,14 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
   const deeniyathTotal = deeniyathAll.find(h => h.subject === 'Total/Grade');
   const deeniyathRows = deeniyathTotal ? [...deeniyathSorted, deeniyathTotal] : deeniyathSorted;
   const deeniyathSubjects = deeniyathSorted; // excludes Total/Grade
+
+  // ── Non-Scholastic rows — sorted by subject_order, Total always last ──
+  const nsAll = (nonScholasticData ?? []).filter(n => n.subject && n.subject !== '');
+  const nsSorted = [...nsAll]
+    .filter(n => n.subject !== 'Total/Grade')
+    .sort((a, b) => (a.subject_order ?? 999) - (b.subject_order ?? 999));
+  const nsTotal = nsAll.find(n => n.subject === 'Total/Grade');
+  const nsRows = nsTotal ? [...nsSorted, nsTotal] : nsSorted;
 
   // Marks
   const totalMarks = acadTotal?.totalMarks ?? acadSubjects.reduce((s, a) => s + a.totalMarks, 0);
@@ -409,6 +417,50 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
       {/* ══════════════════════════════════════════════════════════════
           ROW 3 — Deeniyath Table + Bar Chart (only if has subjects)
       ══════════════════════════════════════════════════════════════ */}
+
+            {nsSorted.length > 0 && (
+        <div style={{ borderBottom: `1px solid ${COLOR.border}` }}>
+          <div style={sectionHdr(COLOR.gold)}>
+            <Dot color="#fde68a" /> Non-Scholastic
+          </div>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
+            <thead>
+              <tr>
+                {['Subjects', 'Total Marks', 'Obtained Marks', 'Grade'].map(h => (
+                  <th key={h} style={{ ...cell, fontWeight: 700, color: COLOR.gold, textAlign: 'left', backgroundColor: '#fffbeb' }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {nsRows.map((n, i) => {
+                const isTotal = n.subject === 'Total/Grade';
+                return (
+                  <tr key={i} style={{
+                    backgroundColor: isTotal ? '#fffbeb' : (i % 2 === 0 ? COLOR.white : COLOR.lightBg),
+                    fontWeight: isTotal ? 700 : 400,
+                    borderTop: isTotal ? `2px solid ${COLOR.gold}` : undefined,
+                  }}>
+                    <td style={{ ...cell, color: isTotal ? COLOR.gold : '#1f2937' }}>
+                      {isTotal ? 'Total' : n.subject}
+                    </td>
+                    <td style={{ ...cell, textAlign: 'center' }}>{n.totalMarks}</td>
+                    <td style={{ ...cell, textAlign: 'center' }}>{n.securedMarks}</td>
+                    <td style={{ ...cell, textAlign: 'center' }}>
+                      {isTotal ? (
+                        <span style={{ fontWeight: 700, color: COLOR.gold }}>
+                          {n.percentage ?? calcPct(Number(n.securedMarks), n.totalMarks)}%
+                        </span>
+                      ) : (
+                        <GradeBadge grade={n.grade} />
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
       {deeniyathSubjects.length > 0 && (
         <div style={{
           display: 'grid', gridTemplateColumns: '1fr 1fr',
@@ -701,8 +753,8 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
         </div>
       </div>
 
-      {/* ══════════════════════════════════════════════════════════════
-          ROW 5 — GRADING SCALE  full width (above teacher remarks)
+           {/* ══════════════════════════════════════════════════════════════
+          ROW 5 — GRADING SCALE  (one table per scale assigned to the class)
       ══════════════════════════════════════════════════════════════ */}
       <div style={{ borderBottom: `1px solid ${COLOR.border}` }}>
         <div style={sectionHdr(COLOR.gold)}>
@@ -714,52 +766,50 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
               Grading scale not available
             </div>
           ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}>
-              <thead>
-                <tr>
-                  <th style={{
-                    ...cell,
-                    padding: '2px 4px',
-                    backgroundColor: '#374151', color: COLOR.white,
-                    fontWeight: 700, textAlign: 'center', width: '80px'
-                  }}>
-                    Max Marks
-                  </th>
-                  {activeGradeLabels.map((g) => (
-                    <th key={g} style={{
-                      ...cell,
-                      padding: '2px 4px',
-                      backgroundColor: GRADE_HEADER_COLORS[g] || GRADE_BADGE_COLORS[g] || '#15803d',
-                      color: COLOR.white, fontWeight: 700, textAlign: 'center'
-                    }}>
-                      {g}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {gradingRows.map((scale, si) => (
-                  <tr key={si} style={{ backgroundColor: si % 2 === 0 ? COLOR.lightBg : COLOR.white }}>
-                    <td style={{
-                      ...cell,
-                      padding: '2px 4px',
-                      backgroundColor: '#374151', color: COLOR.white,
-                      fontWeight: 700, textAlign: 'center', width: '80px',
-                    }}>
-                      {scale.label}
-                    </td>
-                    {activeGradeLabels.map(g => {
-                      const match = scale.grades.find((x: any) => x.grade === g);
-                      return (
-                        <td key={g} style={{ ...cell, padding: '2px 4px', textAlign: 'center', color: '#374151' }}>
-                          {match ? (match.min === match.max ? String(match.max) : `${match.min}–${match.max}`) : ''}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {gradingRows.map((scale, si) => {
+                const grades = [...scale.grades].sort((a: any, b: any) => a.min - b.min);
+                return (
+                  <table key={si} style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px', tableLayout: 'fixed' }}>
+                    <thead>
+                      <tr>
+                        <th style={{
+                          ...cell, padding: '2px 4px', width: '150px',
+                          backgroundColor: '#374151', color: COLOR.white,
+                          fontWeight: 700, textAlign: 'center',
+                        }}>
+                          {scale.label}
+                        </th>
+                        {grades.map((g: any) => (
+                          <th key={g.grade} style={{
+                            ...cell, padding: '2px 4px', textAlign: 'center',
+                            backgroundColor: GRADE_HEADER_COLORS[g.grade] || GRADE_BADGE_COLORS[g.grade] || '#15803d',
+                            color: COLOR.white, fontWeight: 700,
+                          }}>
+                            {g.grade}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ backgroundColor: si % 2 === 0 ? COLOR.lightBg : COLOR.white }}>
+                        <td style={{
+                          ...cell, padding: '2px 4px', textAlign: 'center',
+                          backgroundColor: '#374151', color: COLOR.white, fontWeight: 700,
+                        }}>
+                          Marks
                         </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                        {grades.map((g: any) => (
+                          <td key={g.grade} style={{ ...cell, padding: '2px 4px', textAlign: 'center', color: '#374151' }}>
+                            {g.min === g.max ? String(g.max) : `${g.min}–${g.max}`}
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
