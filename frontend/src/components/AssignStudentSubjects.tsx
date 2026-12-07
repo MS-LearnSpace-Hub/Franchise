@@ -326,6 +326,17 @@ const AssignStudentSubjects: React.FC = () => {
                             />
                             Deeniyath
                         </label>
+                        <label className="flex items-center cursor-pointer">
+                            <input
+                                type="radio"
+                                name="subjectType"
+                                className="mr-2"
+                                value="Non-Scholastic"
+                                checked={subjectType === "Non-Scholastic"}
+                                onChange={(e) => setSubjectType(e.target.value)}
+                            />
+                            Non-Scholastic
+                        </label>
                     </div>
                 </div>
             </div>

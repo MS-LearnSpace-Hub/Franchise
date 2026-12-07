@@ -41,6 +41,7 @@ export default function AssignSubjectTests() {
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+    const [missingScales, setMissingScales] = useState<any[]>([]);
 
     /* ---------------- INIT ---------------- */
     useEffect(() => {
@@ -60,6 +61,20 @@ export default function AssignSubjectTests() {
             setClassTestId(null);
         }
     }, [filters]);
+
+    useEffect(() => {
+        if (!filters.academic_year_id || !filters.branch_id || !filters.class_id) {
+            setMissingScales([]);
+            return;
+        }
+        api.get("/grade-scales/coverage", {
+            params: { academic_year: filters.academic_year_id, branch: filters.branch_id }
+        })
+            .then(res => setMissingScales(
+                (res.data.missing || []).filter((m: any) => String(m.class_id) === String(filters.class_id))
+            ))
+            .catch(() => setMissingScales([]));
+    }, [filters.academic_year_id, filters.branch_id, filters.class_id, classTestId, saving]);
 
     /* ---------------- API CALLS ---------------- */
     const fetchDropdowns = async () => {
@@ -277,6 +292,7 @@ export default function AssignSubjectTests() {
                         <option value="">All Types</option>
                         <option value="Academic">Academic</option>
                         <option value="Deeniyath">Deeniyath</option>
+                        <option value="Non-Scholastic">Non-Scholastic</option>
                     </select>
                 </div>
             </div>
@@ -288,6 +304,12 @@ export default function AssignSubjectTests() {
                 <div className="text-center py-10 text-gray-500 italic">Select filters to view assignment matrix</div>
             ) : (
                 <div>
+                    {missingScales.length > 0 && (
+                        <div className="mb-3 p-3 bg-amber-50 border border-amber-200 text-amber-900 text-sm rounded">
+                            No grade scale for: {missingScales.map((m: any) => `${m.subject_name} (${m.max_marks})`).join(', ')}.
+                            Their grades will show "-". Add scales in Grading.
+                        </div>
+                    )}
                     {/* Validation INFO */}
                     <div className="flex justify-between items-center mb-2 px-2">
                         <div className="text-sm">

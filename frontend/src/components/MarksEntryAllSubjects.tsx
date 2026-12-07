@@ -428,6 +428,7 @@ const MarksEntryAllSubjects: React.FC = () => {
                         <option value="All">All Types</option>
                         <option value="Academic">Academic</option>
                         <option value="Deeniyath">Deeniyath</option>
+                        <option value="Non-Scholastic">Non-Scholastic</option>
                         {/* Dynamic types? Maybe in future */}
                     </select>
                 </div>

@@ -155,6 +155,28 @@ def get_marks_entry_grid(current_user):
                 "max": d.max_marks
             } for d in details]
 
+        # Same rule as the report card: this subject's scale first, then the class default
+        try:
+            from grading import build_scales, find_scale
+            gs_rows = db.session.query(
+                GradeScale.id, GradeScale.total_marks, GradeScale.subject_id, GradeScale.scale_for,
+                GradeScaleDetails.grade, GradeScaleDetails.min_marks, GradeScaleDetails.max_marks
+            ).join(GradeScaleDetails, GradeScaleDetails.grade_scale_id == GradeScale.id).filter(
+                GradeScale.academic_year == academic_year,
+                GradeScale.class_id == int(class_id),
+                GradeScale.is_active == True,
+                GradeScaleDetails.is_active == True
+            ).all()
+            class_scale = find_scale(build_scales([r._asdict() for r in gs_rows]),
+                                     subject_total_marks, subject_id=int(subject_id))
+            if class_scale:
+                grading_details = [
+                    {"grade": d['grade'], "min": d['min'], "max": d['max']}
+                    for d in class_scale['details']
+                ]
+        except Exception:
+            traceback.print_exc()  # keep the older lookup result if this fails
+
         # Construct Response
         student_list = []
         for s in students:
