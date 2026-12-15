@@ -47,8 +47,8 @@ class SequenceService:
         from sqlalchemy.exc import IntegrityError
 
         with skip_scoping():
-            seq = BranchYearSequence.query.filter_by(
-                branch_id=branch_id, 
+            seq = db.session.query(BranchYearSequence).with_for_update().filter_by(
+                branch_id=branch_id,
                 academic_year_id=academic_year_id
             ).first()
             
@@ -63,9 +63,11 @@ class SequenceService:
                             branch_id=branch_id,
                             academic_year_id=academic_year_id,
                             admission_prefix=adm_prefix,
-                            receipt_prefix=rec_prefix,  
+                            receipt_prefix=rec_prefix,
+                            remittance_prefix="REM",
                             last_admission_no=0,
                             last_receipt_no=0,
+                            last_remittance_no=0,
                             created_by=user_id,
                             updated_by=user_id
                         )
@@ -128,4 +130,27 @@ class SequenceService:
         if include_prefix:
             return f"{seq.receipt_prefix}{seq.last_receipt_no:02d}"
         else:
-            return f"{seq.last_receipt_no:02d}"  # Just the number 
+            return f"{seq.last_receipt_no:02d}"  # Just the number
+
+    @staticmethod
+    def generate_remittance_number(branch_id, academic_year_id, academic_year_code=None):
+        """
+        Generates next Remittance Number: {Prefix}/{BranchId}/{AcademicYear}/{0000}
+        (e.g. REM/1/2025-2026/0001) so the identifier scope matches the counter scope.
+        """
+        seq = SequenceService._get_locked_sequence(branch_id, academic_year_id)
+
+        if not seq:
+            seq = SequenceService.get_or_create_sequence(branch_id, academic_year_id)
+            seq = SequenceService._get_locked_sequence(branch_id, academic_year_id) or seq
+
+        if seq.last_remittance_no is None:
+            seq.last_remittance_no = 0
+
+        seq.last_remittance_no += 1
+        prefix = seq.remittance_prefix or "REM"
+        ay_label = academic_year_code
+        if not ay_label:
+            ay = OrgMaster.query.get(academic_year_id)
+            ay_label = ay.code if ay else str(academic_year_id)
+        return f"{prefix}/{branch_id}/{ay_label}/{seq.last_remittance_no:04d}"
