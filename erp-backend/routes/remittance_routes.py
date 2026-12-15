@@ -1,7 +1,8 @@
 # pyrefly: ignore [missing-import]
 from flask import Blueprint, jsonify, request, g, send_file
 from extensions import db, get_now
-from models import RemittanceMaster, RemittanceDenominations, RemittanceReceipts, BranchYearSequence, Branch
+from models import RemittanceMaster, RemittanceDenominations, RemittanceReceipts, Branch, OrgMaster
+from services.sequence_service import SequenceService
 from helpers import token_required, get_user_allowed_branches, has_permission
 import json
 import os
@@ -145,9 +146,13 @@ def create_remittance(current_user):
     branch_id = request.form.get('branch_id')
     if not branch_id:
         return jsonify({"error": "branch_id is required"}), 400
+    try:
+        branch_id = int(branch_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid branch_id"}), 400
     
     allowed = get_user_allowed_branches(current_user)
-    if not allowed['is_unlimited'] and int(branch_id) not in allowed['ids']:
+    if not allowed['is_unlimited'] and branch_id not in allowed['ids']:
         return jsonify({"message": "Permission denied for this branch"}), 403
 
     business_date = request.form.get('business_date')
@@ -169,6 +174,18 @@ def create_remittance(current_user):
     remarks = request.form.get('remarks')
     denominations_str = request.form.get('denominations')
     
+    # Resolve academic year before saving attachment so failed validation leaves no orphan file
+    academic_year = request.headers.get("X-Academic-Year")
+    ay_id = SequenceService.resolve_academic_year_id(academic_year) if academic_year else None
+    ay_code = academic_year if ay_id and isinstance(academic_year, str) else None
+    if not ay_id:
+        active_ay = OrgMaster.query.filter_by(master_type='ACADEMIC_YEAR', is_active=True).order_by(OrgMaster.code.desc()).first()
+        if active_ay:
+            ay_id = active_ay.id
+            ay_code = active_ay.code
+    if not ay_id:
+        return jsonify({"error": "Active academic year not found"}), 400
+
     # Process attachment
     attachment_path = None
     if 'attachment' in request.files:
@@ -198,31 +215,14 @@ def create_remittance(current_user):
     if deposit_amount > cash_in_hand:
         return jsonify({"error": "Deposit amount exceeds available cash in hand"}), 400
             
-    # Generate remittance_no using BranchYearSequence
-    # Get current year for sequence
-    year_str = get_now().strftime('%y')
-    seq = db.session.query(BranchYearSequence).filter_by(
-        branch_id=branch_id,
-        sequence_type='REMITTANCE',
-        year=year_str
-    ).with_for_update().first()
-
-    if not seq:
-        seq = BranchYearSequence(
-            branch_id=branch_id,
-            sequence_type='REMITTANCE',
-            year=year_str,
-            last_sequence_no=0,
-            created_by=current_user.user_id
-        )
-        db.session.add(seq)
-        
-    seq.last_sequence_no += 1
-    remittance_no = f"REM/{branch_id}/{year_str}/{seq.last_sequence_no:04d}"
+    # Generate remittance_no using BranchYearSequence via SequenceService
+    remittance_no = SequenceService.generate_remittance_number(branch_id, ay_id, academic_year_code=ay_code)
+    branch = db.session.query(Branch).get(branch_id)
 
     rem = RemittanceMaster(
         remittance_no=remittance_no,
         branch_id=branch_id,
+        school_id=branch.school_id if branch else None,
         business_date=business_date,
         cash_in_hand=cash_in_hand,
         deposit_amount=deposit_amount,
