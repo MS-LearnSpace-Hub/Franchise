@@ -701,28 +701,38 @@ def create_staff(current_user):
             return jsonify({"error": "Configuration Error: Default 'stafflogin' role is inactive."}), 500
 
     try:
-        # Generate staff code and employee ID via new independent sequence tables if not provided manually
+        # Generate staff code and employee ID via independent sequence tables, or use custom IDs
         is_manual = data.get('id_generation_method') == 'MANUAL'
-        
+        custom_employee_id = (data.get('employee_id') or '').strip()
+        custom_biometric_id = (data.get('biometric_id') or '').strip()
+        custom_staff_code = (data.get('staff_code') or '').strip()
+
         if is_manual:
-            staff_code = data.get('staff_code')
-            employee_id = data.get('employee_id')
-            biometric_id = data.get('biometric_id') or employee_id
-            sequence = None
-            if not staff_code or not employee_id:
-                return jsonify({"error": "Staff code and Employee ID are required for manual entry"}), 400
-            staff_code = staff_code.strip()
-            if StaffMaster.query.filter(or_(StaffMaster.employee_id == employee_id, StaffMaster.biometric_id == biometric_id)).first():
-                return jsonify({"error": "Employee ID or Biometric ID already exists."}), 409
+            if not custom_employee_id:
+                return jsonify({"error": "Employee ID is required for manual entry"}), 400
+            employee_id = custom_employee_id
+            biometric_id = custom_biometric_id or employee_id
+            if custom_staff_code:
+                staff_code = custom_staff_code
+                sequence = None
+            else:
+                staff_code, _, sequence = _generate_staff_ids(
+                    branch_id, department_id, school_id
+                )
         else:
-            staff_code, employee_id, sequence = _generate_staff_ids(
+            staff_code, auto_employee_id, sequence = _generate_staff_ids(
                 branch_id, department_id, school_id
             )
-            biometric_id = employee_id
+            employee_id = custom_employee_id or auto_employee_id
+            biometric_id = custom_biometric_id or employee_id
 
-        # Guard against race conditions
+        # Guard against duplicate staff_code, employee_id, or biometric_id
         if StaffMaster.query.filter_by(staff_code=staff_code).first():
             return jsonify({"error": f"Staff code {staff_code} already exists."}), 409
+        if StaffMaster.query.filter(
+            or_(StaffMaster.employee_id == employee_id, StaffMaster.biometric_id == biometric_id)
+        ).first():
+            return jsonify({"error": f"Employee ID ({employee_id}) or Biometric ID ({biometric_id}) already exists."}), 409
 
         first_name   = data['first_name']
         last_name    = data.get('last_name', '')
@@ -772,6 +782,9 @@ def create_staff(current_user):
         if User.query.filter_by(username=staff_code).first():
             db.session.rollback()
             return jsonify({"error": f"Username {staff_code} already exists"}), 409
+        if staff.email and User.query.filter_by(useremail=staff.email).first():
+            db.session.rollback()
+            return jsonify({"error": f"A user account with email {staff.email} already exists"}), 409
 
         user = User(
             username=staff_code,

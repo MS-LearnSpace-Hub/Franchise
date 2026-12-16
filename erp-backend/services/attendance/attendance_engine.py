@@ -1,23 +1,31 @@
 from models import db, AttendanceStaging, AttendanceHead, StaffMaster
 from datetime import datetime
+from sqlalchemy.orm import joinedload
 from services.attendance.attendance_rules import calculate_attendance_status, calculate_working_minutes
 
-def process_staging_records():
+def process_staging_records(batch_limit=5000):
     """
     Reads PENDING or RETRY records from AttendanceStaging and processes them into AttendanceHead.
-    Optimized for high volume with in-memory map lookups and batched database writes.
+    Processes newest dates first in bounded batches to avoid HTTP request timeouts.
     """
-    records = AttendanceStaging.query.filter(AttendanceStaging.status.in_(['PENDING', 'RETRY'])).all()
+    records = (
+        AttendanceStaging.query
+        .filter(AttendanceStaging.status.in_(['PENDING', 'RETRY']))
+        .order_by(AttendanceStaging.attendance_date.desc())
+        .limit(batch_limit)
+        .all()
+    )
     if not records:
         return 0, 0
 
     processed_count = 0
     failed_count = 0
 
-    # 1. Preload all active staff into memory maps (indexed by staff_code and biometric_id)
-    all_staff = StaffMaster.query.all()
+    # 1. Preload all staff + default_shift in a single query to avoid N+1 lazy loads
+    all_staff = StaffMaster.query.options(joinedload(StaffMaster.default_shift)).all()
     staff_by_code = {str(s.staff_code).strip(): s for s in all_staff if s.staff_code}
     staff_by_bio = {str(s.biometric_id).strip(): s for s in all_staff if s.biometric_id}
+    staff_by_emp_id = {str(s.employee_id).strip(): s for s in all_staff if s.employee_id}
 
     # 2. Preload existing AttendanceHead records for the relevant dates into an in-memory map
     unique_dates = {p.attendance_date for p in records if p.attendance_date}
@@ -28,7 +36,7 @@ def process_staging_records():
     for i, p in enumerate(records):
         try:
             emp_key = str(p.employee_id).strip() if p.employee_id else ''
-            staff = staff_by_code.get(emp_key) or staff_by_bio.get(emp_key)
+            staff = staff_by_code.get(emp_key) or staff_by_bio.get(emp_key) or staff_by_emp_id.get(emp_key)
 
             if not staff:
                 p.status = 'FAILED'
@@ -40,9 +48,11 @@ def process_staging_records():
             first_in = None
             last_out = None
             if p.first_in:
-                first_in = datetime.combine(p.attendance_date, p.first_in)
+                first_in_time = p.first_in.time() if isinstance(p.first_in, datetime) else p.first_in
+                first_in = datetime.combine(p.attendance_date, first_in_time)
             if p.last_out:
-                last_out = datetime.combine(p.attendance_date, p.last_out)
+                last_out_time = p.last_out.time() if isinstance(p.last_out, datetime) else p.last_out
+                last_out = datetime.combine(p.attendance_date, last_out_time)
 
             # Upsert AttendanceHead from in-memory heads_map
             head = heads_map.get((staff.id, p.attendance_date))
