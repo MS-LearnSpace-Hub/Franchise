@@ -117,6 +117,11 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
             setActiveTab('employment');
             return;
         }
+        if (form.id_generation_method === 'MANUAL' && !form.employee_id.trim()) {
+            setError('Please enter an Employee ID when using Custom / Manual ID mode.');
+            setActiveTab('employment');
+            return;
+        }
 
         setSaving(true);
         setError(null);
@@ -150,7 +155,7 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
 
             onSuccess(staffId);
         } catch (err: any) {
-            setError(err.response?.data?.message || err.message || 'Error creating staff record');
+            setError(err.response?.data?.error || err.response?.data?.message || err.message || 'Error creating staff record');
         } finally {
             setSaving(false);
         }
@@ -331,6 +336,75 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
                                         <option value="">Select Manager</option>
                                         {managers.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
                                     </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 className="text-lg font-semibold text-slate-800 mb-1 border-b border-slate-100 pb-2">Employee &amp; Biometric ID (Attendance Sync)</h3>
+                            <p className="text-xs text-slate-500 mb-4">
+                                Both Employee ID and Biometric ID are used by the attendance sync logic to match records from the patch file.
+                            </p>
+                            <div className="flex flex-wrap gap-6 mb-4">
+                                <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                    <input
+                                        type="radio"
+                                        name="id_generation_method"
+                                        value="AUTO"
+                                        checked={form.id_generation_method === 'AUTO'}
+                                        onChange={() => setForm({ ...form, id_generation_method: 'AUTO', employee_id: '', staff_code: '' })}
+                                        className="text-emerald-600 focus:ring-emerald-500"
+                                    />
+                                    Auto-Generate Employee ID
+                                </label>
+                                <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                    <input
+                                        type="radio"
+                                        name="id_generation_method"
+                                        value="MANUAL"
+                                        checked={form.id_generation_method === 'MANUAL'}
+                                        onChange={() => setForm({ ...form, id_generation_method: 'MANUAL' })}
+                                        className="text-emerald-600 focus:ring-emerald-500"
+                                    />
+                                    Enter Custom Employee ID
+                                </label>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                {form.id_generation_method === 'MANUAL' && (
+                                    <>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-1">Employee ID *</label>
+                                            <input
+                                                type="text"
+                                                placeholder="e.g. EMP001"
+                                                className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                                value={form.employee_id}
+                                                onChange={e => setForm({ ...form, employee_id: e.target.value })}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-slate-700 mb-1">Staff Code (Optional)</label>
+                                            <input
+                                                type="text"
+                                                placeholder="Leave blank to auto-generate"
+                                                className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                                value={form.staff_code}
+                                                onChange={e => setForm({ ...form, staff_code: e.target.value })}
+                                            />
+                                        </div>
+                                    </>
+                                )}
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                                        Biometric ID {form.id_generation_method === 'AUTO' ? '(Optional)' : '(Defaults to Employee ID)'}
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder={form.id_generation_method === 'AUTO' ? 'Defaults to generated Employee ID' : 'Defaults to Employee ID if blank'}
+                                        className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                        value={form.biometric_id}
+                                        onChange={e => setForm({ ...form, biometric_id: e.target.value })}
+                                    />
                                 </div>
                             </div>
                         </div>

@@ -46,12 +46,6 @@ def get_staff_attendance_summary(current_user):
             joinedload(AttendanceHead.staff).joinedload(StaffMaster.designation)
         )
         
-        # Additional joins for filtering
-        query = query.outerjoin(Branch, StaffMaster.branch_id == Branch.id) \
-                     .outerjoin(School, Branch.school_id == School.id) \
-                     .outerjoin(DepartmentMaster, StaffMaster.department_id == DepartmentMaster.id) \
-                     .outerjoin(DesignationMaster, StaffMaster.designation_id == DesignationMaster.id)
-        
         if is_hr:
             target_school_id = get_target_school_id(current_user)
             if target_school_id:

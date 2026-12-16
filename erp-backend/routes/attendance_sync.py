@@ -49,44 +49,63 @@ def sync_attendance():
     failed = 0
     
     try:
+        # Preload existing staging rows for this batch in a single query (avoids N+1 lookups)
+        batch_emp_codes = {str(p.get('employee_id')) for p in punches if p.get('employee_id')}
+        batch_dates = set()
+        for p in punches:
+            if p.get('attendance_date'):
+                try:
+                    batch_dates.add(datetime.strptime(p['attendance_date'], '%Y-%m-%d').date())
+                except ValueError:
+                    pass
+
+        existing_map = {}
+        if batch_emp_codes and batch_dates:
+            existing_rows = AttendanceStaging.query.filter(
+                AttendanceStaging.employee_id.in_(batch_emp_codes),
+                AttendanceStaging.attendance_date.in_(batch_dates)
+            ).all()
+            existing_map = {(r.employee_id, r.attendance_date): r for r in existing_rows}
+
         for punch in punches:
             try:
-                emp_code = punch.get('employee_id')
-                att_date_str = punch.get('attendance_date')
-                
-                if not emp_code or not att_date_str:
-                    failed += 1
-                    continue
+                with db.session.begin_nested():
+                    emp_code = punch.get('employee_id')
+                    att_date_str = punch.get('attendance_date')
                     
-                attendance_date = datetime.strptime(att_date_str, '%Y-%m-%d').date()
-                
-                first_in_str = punch.get('first_in')
-                last_out_str = punch.get('last_out')
-                
-                first_in = datetime.strptime(first_in_str, '%H:%M:%S').time() if first_in_str else None
-                last_out = datetime.strptime(last_out_str, '%H:%M:%S').time() if last_out_str else None
-                
-                # Upsert logic to prevent duplicate staging rows
-                staging_record = AttendanceStaging.query.filter_by(
-                    employee_id=emp_code,
-                    attendance_date=attendance_date
-                ).first()
-                
-                if staging_record:
-                    # Update existing record and set to PENDING so engine re-processes
-                    staging_record.first_in = first_in
-                    staging_record.last_out = last_out
-                    staging_record.status = 'PENDING'
-                else:
-                    staging_record = AttendanceStaging(
-                        employee_id=emp_code,
-                        attendance_date=attendance_date,
-                        first_in=first_in,
-                        last_out=last_out,
-                        source='PAYTIME',
-                        status='PENDING'
-                    )
-                    db.session.add(staging_record)
+                    if not emp_code or not att_date_str:
+                        failed += 1
+                        continue
+                        
+                    attendance_date = datetime.strptime(att_date_str, '%Y-%m-%d').date()
+                    
+                    first_in_str = punch.get('first_in')
+                    last_out_str = punch.get('last_out')
+                    
+                    first_in = datetime.strptime(first_in_str, '%H:%M:%S').time() if first_in_str else None
+                    last_out = datetime.strptime(last_out_str, '%H:%M:%S').time() if last_out_str else None
+                    
+                    # Upsert using preloaded map
+                    staging_record = existing_map.get((emp_code, attendance_date))
+                    
+                    if staging_record:
+                        # Update existing record and set to PENDING so engine re-processes
+                        if first_in is not None:
+                            staging_record.first_in = first_in
+                        if last_out is not None:
+                            staging_record.last_out = last_out
+                        staging_record.status = 'PENDING'
+                    else:
+                        staging_record = AttendanceStaging(
+                            employee_id=emp_code,
+                            attendance_date=attendance_date,
+                            first_in=first_in,
+                            last_out=last_out,
+                            source='PAYTIME',
+                            status='PENDING'
+                        )
+                        db.session.add(staging_record)
+                        existing_map[(emp_code, attendance_date)] = staging_record
                 inserted += 1
             except Exception as e:
                 failed += 1
