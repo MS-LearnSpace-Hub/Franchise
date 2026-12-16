@@ -6,5 +6,6 @@
    "database": "PayTime",
    "username": "",
    "password": "",
-   "sync_interval": 60
+   "sync_interval": 60,
+   "sync_days": 30
 }
