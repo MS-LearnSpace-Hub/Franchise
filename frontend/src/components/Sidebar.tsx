@@ -44,11 +44,11 @@ const SidebarBody: React.FC<SidebarBodyProps> = ({ sections, currentPage, active
             onNavigate(section.page);
           }}
           className={`group flex min-h-[2.5rem] min-w-0 items-center gap-3 rounded-lg text-sm font-medium ${collapsed ? 'justify-center px-0' : 'px-3'} ${
-            isActive ? 'bg-primary-50 text-primary-800' : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
+            isActive ? 'nav-active bg-primary-50 text-primary-800' : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
           }`}
         >
           <Icon
-            className={`h-[1.125rem] w-[1.125rem] shrink-0 ${isActive ? 'text-primary-600' : 'text-neutral-500 group-hover:text-neutral-700'}`}
+            className={`h-[1.125rem] w-[1.125rem] shrink-0 ${isActive ? 'nav-active-icon text-primary-600' : 'text-neutral-500 group-hover:text-neutral-700'}`}
             strokeWidth={1.9}
             aria-hidden="true"
           />

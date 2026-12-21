@@ -27,6 +27,9 @@
 
   /* Set at runtime from the active school's theme colour (see Dashboard.tsx) */
   --school-accent: #0f9753;
+  /* Accent for the sidebar's active item. Header.tsx sets it from the selected
+     school's theme colour; the default is the MS LearnSpace navy. */
+  --tint-a: #334ca8;
 
   --header-h: 3.5rem;
   --bottom-nav-h: 3.75rem;
@@ -816,5 +819,109 @@ tspan {
   * {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   School-coloured chrome
+   --------------------------------------------------------------------------
+   Header.tsx publishes three variables on <html>:
+     --chrome-bg  the school theme colour as one flat fill (brand navy when no
+                  colour is set)
+     --chrome-fg  white or near-black, whichever reads on that colour
+     --tint-a     the accent used for the sidebar's active item
+   The classes below are applied only to elements that sit directly on the bar,
+   never to the white menus that open from it. */
+.chrome-solid {
+  background: var(--chrome-bg, #334ca8);
+  color: var(--chrome-fg, #fff);
+  border-color: transparent;
+}
+
+.chrome-solid .on-chrome-text {
+  color: var(--chrome-fg, #fff);
+}
+
+.chrome-solid .on-chrome-muted {
+  color: var(--chrome-fg, #fff);
+  opacity: 0.8;
+}
+
+.chrome-solid .on-chrome-divider {
+  background-color: var(--chrome-fg, #fff);
+  opacity: 0.28;
+}
+
+.chrome-solid .on-chrome-btn,
+.chrome-solid .on-chrome-icon {
+  color: var(--chrome-fg, #fff);
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.chrome-solid .on-chrome-btn {
+  background-color: rgb(255 255 255 / 0.14);
+  border-color: rgb(255 255 255 / 0.26);
+}
+
+.chrome-solid .on-chrome-btn:hover,
+.chrome-solid .on-chrome-icon:hover {
+  background-color: rgb(255 255 255 / 0.24);
+  color: var(--chrome-fg, #fff);
+}
+
+.chrome-solid[data-chrome='light'] {
+  border-color: rgb(0 0 0 / 0.12);
+}
+
+.chrome-solid[data-chrome='light'] .on-chrome-btn {
+  background-color: rgb(0 0 0 / 0.06);
+  border-color: rgb(0 0 0 / 0.16);
+}
+
+.chrome-solid[data-chrome='light'] .on-chrome-btn:hover,
+.chrome-solid[data-chrome='light'] .on-chrome-icon:hover {
+  background-color: rgb(0 0 0 / 0.12);
+}
+
+.chrome-solid .on-chrome-btn :is(svg, span, kbd) {
+  color: inherit;
+}
+
+.chrome-solid .on-chrome-btn kbd {
+  background-color: transparent;
+  border-color: currentColor;
+  opacity: 0.75;
+}
+
+/* Breadcrumbs are a shared component; recolour them only inside the bar. */
+.chrome-solid nav[aria-label='Breadcrumb'] :is(span, button, svg) {
+  color: var(--chrome-fg, #fff);
+  opacity: 0.8;
+}
+
+.chrome-solid nav[aria-label='Breadcrumb'] [aria-current='page'] {
+  opacity: 1;
+}
+
+.chrome-solid :focus-visible {
+  outline-color: var(--chrome-fg, #fff) !important;
+}
+
+/* Sidebar: white, with the active module picked out in the school colour. */
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .nav-active {
+    background-color: color-mix(in srgb, var(--tint-a) 13%, #fff);
+    color: color-mix(in srgb, var(--tint-a) 72%, #000);
+  }
+
+  .nav-active .nav-active-icon {
+    color: color-mix(in srgb, var(--tint-a) 88%, #000);
+  }
+}
+
+@media print {
+  .chrome-solid {
+    background: none;
   }
 }

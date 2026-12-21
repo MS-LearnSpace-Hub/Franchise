@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { GraduationCap, ChevronDown } from "lucide-react";
+import { GraduationCap, ChevronDown, ChevronRight } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { EmptyState } from "../ui";
 import SubjectMaster from "./SubjectMaster";
@@ -96,7 +96,7 @@ const NavDropdown: React.FC<DropdownProps> = ({ title, items }) => {
                     id={menuId}
                     role="menu"
                     aria-label={title}
-                    className="menu absolute left-0 right-0 top-full z-50 max-h-[60dvh] overflow-y-auto sm:left-auto sm:w-64"
+                    className="menu absolute left-0 right-0 top-full z-50 max-h-[60dvh] overflow-y-auto sm:right-auto sm:w-64"
                 >
                     {items.map((item, idx) => (
                         <button
@@ -168,11 +168,72 @@ const Academics: React.FC = () => {
         ...(canReportCard ? [{ label: "Student Report Card", onClick: () => setView("STUDENT_REPORT_CARD") }] : []),
     ];
 
+    // Breadcrumb trail: built from the same menu lists, so it only names screens
+    // the user can actually reach.
+    const menuGroups = [
+        { title: "Enter Marks", items: enterMarksItems },
+        { title: "Academic Actions", items: academicActionItems },
+        { title: "Masters", items: mastersItems },
+        { title: "Reports", items: reportsItems },
+    ];
+    const viewLabels: Partial<Record<AcademicView, string>> = {
+        MARKS_ENTRY_SUBJECT: "Subject Wise",
+        MARKS_ENTRY_ALL_SUBJECTS: "Enter All Subject Marks",
+        MARKS_ENTRY_UPLOAD: "Upload Exam Marks",
+        ASSIGN_SUBJECTS: "Assign Class Subjects",
+        ASSIGN_STUDENT_SUBJECTS: "Assign Student Subjects",
+        ASSIGN_SUBJECT_TESTS: "Assign Subject Tests",
+        ASSIGN_STUDENT_TESTS: "Assign Test to Students",
+        SET_EXAM_ATTENDANCE: "Set Exam Attendance",
+        SUBJECTS: "Subjects",
+        CREATE_TEST: "Create Test",
+        ADD_EXAM: "Add Exam",
+        GRADING: "Grading",
+        STUDENT_REPORT_CARD: "Student Report Card",
+    };
+    const currentLabel = viewLabels[view];
+    const currentGroup = currentLabel
+        ? menuGroups.find((g) => g.items.some((i) => i.label === currentLabel))?.title
+        : undefined;
+
+    const breadcrumb = (
+        <nav aria-label="Breadcrumb" className="no-print mb-3 min-w-0">
+            <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-neutral-500">
+                <li>
+                    <a href="#academic" className="rounded hover:text-neutral-900 hover:underline">Academic</a>
+                </li>
+                <li className="flex items-center gap-1">
+                    <ChevronRight size={14} className="shrink-0 text-neutral-400" aria-hidden="true" />
+                    {view === "HOME" ? (
+                        <span aria-current="page" className="font-semibold text-neutral-900">Academics Management</span>
+                    ) : (
+                        <button type="button" onClick={() => setView("HOME")} className="rounded hover:text-neutral-900 hover:underline">
+                            Academics Management
+                        </button>
+                    )}
+                </li>
+                {view !== "HOME" && currentGroup && (
+                    <li className="flex items-center gap-1">
+                        <ChevronRight size={14} className="shrink-0 text-neutral-400" aria-hidden="true" />
+                        <span>{currentGroup}</span>
+                    </li>
+                )}
+                {view !== "HOME" && currentLabel && (
+                    <li className="flex min-w-0 items-center gap-1">
+                        <ChevronRight size={14} className="shrink-0 text-neutral-400" aria-hidden="true" />
+                        <span aria-current="page" className="truncate font-semibold text-neutral-900">{currentLabel}</span>
+                    </li>
+                )}
+            </ol>
+        </nav>
+    );
+
     return (
         <div className="flex flex-col">
             {/* Header - Only show if NO sub-view is selected (HOME) */}
             {view === "HOME" && (
                 <div className="px-3 pt-3 sm:px-6 sm:pt-6">
+                    {breadcrumb}
                     <div className="page-header !mb-0">
                         <div className="flex min-w-0 items-center gap-3">
                             <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
@@ -205,6 +266,8 @@ const Academics: React.FC = () => {
 
             {/* Content Area */}
             <div className={`min-w-0 ${view === 'ADD_EXAM' ? 'p-2' : 'p-3 sm:p-6'}`}>
+
+                {view !== "HOME" && breadcrumb}
 
                 {view !== "HOME" && (
                     <button

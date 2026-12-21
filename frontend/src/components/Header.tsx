@@ -69,9 +69,55 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, o
     }
   }
 
-  const schoolLogo = (isAllSchools || !rawLogo) ? Learnspacelogo1 : (rawLogo.startsWith('/static') ? rawLogo : (rawLogo.startsWith('/') ? `${API_BASE}${rawLogo}` : rawLogo));
-  const schoolName = isAllSchools ? 'LearnSpace' : (selectedSchool !== 'All' ? selectedSchool : (user.school_name || 'LearnSpace'));
+  // "All" with a single school behind it (for example a branch admin viewing all
+  // branches of their own school) still shows that school's identity; only a
+  // genuine multi-school view falls back to the MS LearnSpace mark.
+  const showGenericBrand = isAllSchools && !(allowedSchools.length <= 1 && !!user.school_name);
+  const schoolLogo = (showGenericBrand || !rawLogo) ? Learnspacelogo1 : (rawLogo.startsWith('/static') ? rawLogo : (rawLogo.startsWith('/') ? `${API_BASE}${rawLogo}` : rawLogo));
+  const schoolName = showGenericBrand ? 'LearnSpace' : (!isAllSchools && selectedSchool !== 'All' ? selectedSchool : (user.school_name || 'LearnSpace'));
   const themeColor = isAllSchools ? '#2b8144' : (user.school_theme || '#009746');
+
+  const [chromeMode, setChromeMode] = useState('dark');
+
+  // Top bar colour. It follows the selected school's
+  // theme colour as one flat colour; when there is no single school or no colour
+  // is set, it uses the MS LearnSpace navy. Presentation only.
+  useEffect(() => {
+    const BRAND_A = '#334ca8';
+    const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(showGenericBrand ? '' : user.school_theme || '').trim());
+    let accent = BRAND_A;
+    let chromeBg = BRAND_A;
+    let chromeFg = '#ffffff';
+    let mode = 'dark';
+    if (hex) {
+      const raw = hex[1].length === 3 ? hex[1].split('').map((c) => c + c).join('') : hex[1];
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16));
+      const lightness = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      const spread = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      // The bar is always exactly the selected colour, as one flat fill.
+      chromeBg = `#${raw}`;
+      // Bright colours (yellow, lime, white ...) need dark text to stay readable.
+      if (lightness > 0.6) {
+        chromeFg = '#101828';
+        mode = 'light';
+      }
+      // Near-white or washed-out greys would be invisible as a highlight on the
+      // white sidebar, so only there the brand navy is kept as the accent.
+      if (!(lightness > 0.85 || (lightness > 0.7 && spread < 0.12))) {
+        accent = `#${raw}`;
+      }
+    }
+    const root = document.documentElement;
+    root.style.setProperty('--tint-a', accent);
+    root.style.setProperty('--chrome-bg', chromeBg);
+    root.style.setProperty('--chrome-fg', chromeFg);
+    setChromeMode(mode);
+    return () => {
+      root.style.removeProperty('--tint-a');
+      root.style.removeProperty('--chrome-bg');
+      root.style.removeProperty('--chrome-fg');
+    };
+  }, [showGenericBrand, user.school_theme]);
 
   // Initialize selected location on mount
   const canManageGlobal = canWrite(user, 'system.franchise.franchise-management');
@@ -485,13 +531,13 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, o
 
   return (
     <header
-      className="app-chrome relative z-header shrink-0 border-b border-neutral-200 bg-white"
+      className="app-chrome chrome-solid relative z-header shrink-0 border-b"
+      data-chrome={chromeMode}
       style={{ '--school-accent': themeColor, paddingTop: 'var(--safe-top)' } as React.CSSProperties}
     >
-      <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: 'var(--school-accent)' }} aria-hidden="true" />
       <div className="flex h-[var(--header-h)] items-center gap-2 px-3 sm:gap-3 sm:px-4">
         {/* Menu (phone / tablet) */}
-        <button type="button" onClick={onOpenMenu} className="btn-icon lg:hidden" aria-label="Open navigation menu">
+        <button type="button" onClick={onOpenMenu} className="btn-icon on-chrome-icon lg:hidden" aria-label="Open navigation menu">
           <MenuIcon className="h-5 w-5" />
         </button>
 
@@ -499,22 +545,22 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, o
         <a
           href="#dashboard"
           onClick={(e) => { e.preventDefault(); navigateTo('dashboard'); }}
-          className={`hidden min-w-0 shrink-0 items-center gap-2.5 rounded-lg sm:flex ${isAllSchools ? 'lg:hidden' : ''}`}
+          className={`hidden min-w-0 shrink-0 items-center gap-2.5 rounded-lg sm:flex`}
           aria-label={`${schoolName} home`}
         >
           <img
             src={schoolLogo}
             alt=""
-            className="h-9 w-auto max-w-[5.5rem] rounded object-contain"
+            className="h-9 w-auto max-w-[5.5rem] rounded-md bg-white object-contain p-0.5"
             onError={(e) => { (e.target as HTMLImageElement).src = Learnspacelogo1; }}
           />
           <span className="hidden min-w-0 leading-tight xl:block">
-            <span className="block max-w-[13rem] truncate text-sm font-semibold text-neutral-900">{schoolName}</span>
-            {branchLabel && <span className="block max-w-[13rem] truncate text-xs text-neutral-500">{branchLabel}</span>}
+            <span className="on-chrome-text block max-w-[13rem] truncate text-sm font-semibold">{schoolName}</span>
+            {branchLabel && <span className="on-chrome-muted block max-w-[13rem] truncate text-xs">{branchLabel}</span>}
           </span>
         </a>
 
-        <span className={`hidden h-6 w-px shrink-0 bg-neutral-200 sm:block ${isAllSchools ? 'lg:hidden' : ''}`} aria-hidden="true" />
+        <span className="on-chrome-divider hidden h-6 w-px shrink-0 sm:block" aria-hidden="true" />
 
         {/* Breadcrumbs (page title on small screens) */}
         <Breadcrumbs items={crumbs} className="flex-1" />
@@ -523,15 +569,15 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, o
         <button
           type="button"
           onClick={onOpenSearch}
-          className="hidden h-9 w-56 shrink-0 items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 text-left text-sm text-neutral-500 hover:border-neutral-300 hover:bg-white xl:flex"
+          className="on-chrome-btn hidden h-9 w-56 shrink-0 items-center gap-2 rounded-md border px-3 text-left text-sm xl:flex"
           aria-label="Search modules"
           aria-keyshortcuts="Control+K Meta+K"
         >
           <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1 truncate">Search modules…</span>
-          <kbd className="rounded border border-neutral-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-neutral-500">Ctrl K</kbd>
+          <kbd className="rounded border px-1.5 py-0.5 text-[10px] font-medium">Ctrl K</kbd>
         </button>
-        <button type="button" onClick={onOpenSearch} className="btn-icon xl:hidden" aria-label="Search modules">
+        <button type="button" onClick={onOpenSearch} className="btn-icon on-chrome-icon xl:hidden" aria-label="Search modules">
           <Search className="h-5 w-5" aria-hidden="true" />
         </button>
 
@@ -545,13 +591,13 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, o
               type="button"
               {...props}
               aria-label={`Workspace: ${branchDisplay}, ${selectedYear}. Change`}
-              className="flex h-9 max-w-[17rem] items-center gap-2 rounded-md border border-neutral-200 bg-white px-2.5 text-sm text-neutral-800 hover:border-neutral-300 hover:bg-neutral-50"
+              className="on-chrome-btn flex h-9 max-w-[17rem] items-center gap-2 rounded-md border px-2.5 text-sm"
             >
-              <Building2 className="h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />
+              <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="truncate font-medium">{branchDisplay}</span>
-              <span className="shrink-0 text-neutral-300" aria-hidden="true">·</span>
-              <span className="shrink-0 tabular-nums text-neutral-600">{selectedYear}</span>
-              <ChevronDownIcon className="h-4 w-4 shrink-0 text-neutral-400" />
+              <span className="shrink-0 opacity-60" aria-hidden="true">·</span>
+              <span className="shrink-0 tabular-nums">{selectedYear}</span>
+              <ChevronDownIcon className="h-4 w-4 shrink-0 opacity-80" />
             </button>
           )}
         >
@@ -565,7 +611,7 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, o
         <button
           type="button"
           onClick={() => setWorkspaceSheetOpen(true)}
-          className="btn-icon md:hidden"
+          className="btn-icon on-chrome-icon md:hidden"
           aria-label={`Workspace: ${branchDisplay}, ${selectedYear}. Change`}
         >
           <Building2 className="h-5 w-5" aria-hidden="true" />
@@ -586,18 +632,18 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, o
             <button
               type="button"
               {...props}
-              className="flex h-9 shrink-0 items-center gap-2 rounded-full pl-0.5 pr-0.5 hover:bg-neutral-100 lg:pr-2"
+              className="on-chrome-icon flex h-9 shrink-0 items-center gap-2 rounded-full pl-0.5 pr-0.5 lg:pr-2"
               aria-label={`Account menu for ${username}`}
             >
               <span
-                className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold text-white"
-                style={{ backgroundColor: 'var(--school-accent)' }}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-semibold shadow-xs"
+                style={{ color: 'var(--tint-a)' }}
                 aria-hidden="true"
               >
                 {initials}
               </span>
-              <span className="hidden max-w-[8rem] truncate text-sm font-medium text-neutral-800 lg:inline">{username}</span>
-              <ChevronDownIcon className="hidden h-4 w-4 text-neutral-400 lg:block" />
+              <span className="hidden max-w-[8rem] truncate text-sm font-medium lg:inline">{username}</span>
+              <ChevronDownIcon className="hidden h-4 w-4 opacity-80 lg:block" />
             </button>
           )}
         >

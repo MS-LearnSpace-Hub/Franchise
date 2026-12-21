@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { useAuth } from '../contexts/AuthContext';
 import { Alert, EmptyState, LoadingState } from '../ui';
+import AttendanceMobileView from './hr/AttendanceMobileView';
 
 const generateMonthOptions = () => {
   const options = [];
@@ -271,11 +272,11 @@ const HRAttendanceSummary: React.FC = () => {
           <h1 className="page-title">Attendance Summary</h1>
           <p className="page-subtitle">Daily in and out times for each staff member in the selected month.</p>
         </div>
-        <div className="flex flex-col gap-2 xs:flex-row">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <button
             onClick={exportToExcel}
             disabled={loading || groupedData.length === 0}
-            className="btn btn-secondary w-full xs:w-auto"
+            className="btn btn-secondary w-full sm:w-auto"
           >
             Download Excel
           </button>
@@ -292,7 +293,7 @@ const HRAttendanceSummary: React.FC = () => {
               }
             }}
             disabled={isSyncing || loading}
-            className="btn btn-primary w-full xs:w-auto"
+            className="btn btn-primary w-full sm:w-auto"
           >
             {isSyncing ? 'Processing...' : 'Process & Refresh'}
           </button>
@@ -301,8 +302,8 @@ const HRAttendanceSummary: React.FC = () => {
 
       <div className="space-y-4">
         {/* Filters */}
-        <div className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="sm:col-span-2 lg:col-span-1">
+        <div className="card grid grid-cols-2 gap-3 p-3 sm:p-4 lg:grid-cols-3">
+          <div className="col-span-2 lg:col-span-1">
             <label htmlFor="att-summary-month" className="label">-Select- Month</label>
             <select id="att-summary-month" value={selectedMonth} onChange={handleMonthChange} className="select">
               <option value="">-Select-</option>
@@ -311,7 +312,8 @@ const HRAttendanceSummary: React.FC = () => {
               ))}
             </select>
           </div>
-          <div>
+          {/* Staff viewing their own attendance cannot change this field, so it is left out on phones. */}
+          <div className={!isManager ? 'max-md:hidden' : 'max-xs:col-span-2'}>
             <label htmlFor="att-summary-employee" className="label">Employee Search</label>
             <input id="att-summary-employee" type="text" name="employee" placeholder="Name or ID..." value={filters.employee} onChange={handleFilterChange} disabled={!isManager} className={`input ${!isManager ? 'bg-neutral-100 cursor-not-allowed' : ''}`} />
           </div>
@@ -335,7 +337,13 @@ const HRAttendanceSummary: React.FC = () => {
           ) : groupedData.length === 0 ? (
             <div className="card"><EmptyState title="No attendance records found for the selected period." /></div>
           ) : (
-            <div className="table-wrap max-h-[calc(100dvh-15rem)] min-h-[16rem] overflow-y-auto">
+            <>
+            {/* Phones: month summary and day-by-day list */}
+            <div className="md:hidden">
+              <AttendanceMobileView records={records} dateFrom={filters.date_from} dateTo={filters.date_to} />
+            </div>
+            {/* Tablet and desktop: full grid */}
+            <div className="table-wrap hidden max-h-[calc(100dvh-15rem)] min-h-[16rem] overflow-y-auto md:block">
               <table className="w-full text-xs text-center whitespace-nowrap table-fixed border-collapse" style={{ minWidth: 'max-content' }}>
                 <thead className="bg-neutral-50 text-neutral-800 font-bold border-b border-neutral-300 sticky top-0 z-10">
                   <tr>
@@ -428,6 +436,7 @@ const HRAttendanceSummary: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       </div>

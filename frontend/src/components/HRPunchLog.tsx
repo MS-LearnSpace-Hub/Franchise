@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { hr } from '../api';
 import { Alert, EmptyState, LoadingState } from '../ui';
+import AttendanceMobileView from './hr/AttendanceMobileView';
 
 const generateMonthOptions = () => {
   const options = [];
@@ -197,8 +198,8 @@ const HRPunchLog: React.FC = () => {
 
       <div className="space-y-4">
         {/* Filters */}
-        <div className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="sm:col-span-2 lg:col-span-1">
+        <div className="card grid grid-cols-2 gap-3 p-3 sm:p-4 lg:grid-cols-3">
+          <div className="col-span-2 lg:col-span-1">
             <label htmlFor="punch-log-month" className="label">-Select- Month</label>
             <select id="punch-log-month" value={selectedMonth} onChange={handleMonthChange} className="select">
               <option value="">-Select-</option>
@@ -231,7 +232,13 @@ const HRPunchLog: React.FC = () => {
           ) : records.length === 0 ? (
             <div className="card"><EmptyState title="No attendance records found for the selected period." /></div>
           ) : (
-            <div className="table-wrap max-h-[calc(100dvh-15rem)] min-h-[16rem] overflow-y-auto">
+            <>
+            {/* Phones: month summary and day-by-day list */}
+            <div className="md:hidden">
+              <AttendanceMobileView records={records} dateFrom={filters.date_from} dateTo={filters.date_to} />
+            </div>
+            {/* Tablet and desktop: full table */}
+            <div className="table-wrap hidden max-h-[calc(100dvh-15rem)] min-h-[16rem] overflow-y-auto md:block">
               <table className="data-table table-compact table-sticky whitespace-nowrap" style={{ minWidth: '960px' }}>
                 <thead>
                   <tr>
@@ -294,6 +301,7 @@ const HRPunchLog: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       </div>

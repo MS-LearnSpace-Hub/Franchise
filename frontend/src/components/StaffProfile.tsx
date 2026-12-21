@@ -49,6 +49,17 @@ export interface StaffProfileData {
     last_login?: string | null;
 }
 
+/** "09:05:00" -> "9:05 AM"; display only. */
+const formatPunchTime = (value?: string | null) => {
+    if (!value) return '--:--';
+    const [h, m] = (value.includes('T') ? value.split('T')[1] : value).split(':');
+    let hour = parseInt(h, 10);
+    if (Number.isNaN(hour) || m === undefined) return value;
+    const suffix = hour >= 12 ? 'PM' : 'AM';
+    hour = hour % 12 || 12;
+    return `${hour}:${m} ${suffix}`;
+};
+
 interface StaffProfileProps {
     staffId?: number;
     onBack?: () => void;
@@ -192,6 +203,51 @@ const StaffProfile: React.FC<StaffProfileProps> = ({ staffId, onBack, navigateTo
                     ))}
                 </div>
             </div>
+
+            {/* Today's attendance (from the profile response), with a shortcut to the full record */}
+            {activeTab === 'overview' && profile.today_attendance !== undefined && (
+                <section className="card overflow-hidden" aria-label="Today's attendance">
+                    <div className="flex items-center justify-between gap-3 px-4 pt-3">
+                        <h3 className="section-title">Today</h3>
+                        <Badge
+                            dot
+                            tone={(() => {
+                                const s = (profile.today_attendance?.status || '').toUpperCase();
+                                if (s === 'PRESENT') return 'success';
+                                if (s === 'HALF_DAY') return 'warning';
+                                if (s === 'ABSENT' || s.includes('LEAVE')) return 'danger';
+                                return 'neutral';
+                            })()}
+                            className="capitalize"
+                        >
+                            {profile.today_attendance?.status
+                                ? profile.today_attendance.status.replace(/_/g, ' ').toLowerCase()
+                                : 'Not marked yet'}
+                        </Badge>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-3 px-4 py-3">
+                        <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 px-3 py-2.5">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">In</dt>
+                            <dd className="mt-0.5 text-lg font-semibold tabular-nums text-neutral-900">{formatPunchTime(profile.today_attendance?.first_in)}</dd>
+                        </div>
+                        <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 px-3 py-2.5">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">Out</dt>
+                            <dd className="mt-0.5 text-lg font-semibold tabular-nums text-neutral-900">{formatPunchTime(profile.today_attendance?.last_out)}</dd>
+                        </div>
+                    </dl>
+                    {navigateTo && hasPermission('hr.attendance.summary', 'read') && (
+                        <div className="border-t border-neutral-200 p-3">
+                            <button
+                                type="button"
+                                onClick={() => navigateTo('hr-attendance-summary')}
+                                className="btn btn-secondary w-full sm:w-auto"
+                            >
+                                View my attendance
+                            </button>
+                        </div>
+                    )}
+                </section>
+            )}
 
             {/* Tab Content Area */}
             <div>
