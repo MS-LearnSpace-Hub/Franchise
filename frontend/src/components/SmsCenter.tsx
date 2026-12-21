@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Page } from '../App';
 import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
+import { Alert, EmptyState, LoadingState, Modal, PageHeader, notify, confirmDialog } from '../ui';
 
 interface SmsCenterProps {
     navigateTo: (page: Page) => void;
@@ -34,7 +35,7 @@ const TAB_DEFS: { id: SmsTab; label: string; permission: string | string[]; acti
 const ResultBar: React.FC<{ result: { sent: number; failed: number; skipped: number } | null }> = ({ result }) => {
     if (!result) return null;
     return (
-        <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-800 flex gap-4">
+        <div className="alert alert-success flex-wrap gap-x-4 gap-y-1" role="status">
             <span>✅ Sent: <strong>{result.sent}</strong></span>
             <span>⏭ Skipped: <strong>{result.skipped}</strong></span>
             {result.failed > 0 && <span>❌ Failed: <strong>{result.failed}</strong></span>}
@@ -78,9 +79,9 @@ const exportToExcel = (records: SmsReportRow[], fromDate: string, toDate: string
 };
 
 const STATUS_COLORS: Record<string, string> = {
-    sent:    'bg-emerald-100 text-emerald-700',
-    failed:  'bg-red-100 text-red-700',
-    skipped: 'bg-amber-100 text-amber-700',
+    sent:    'badge-success',
+    failed:  'badge-danger',
+    skipped: 'badge-warning',
 };
 
 interface SmsReportRow {
@@ -151,7 +152,7 @@ const SmsReportsTab: React.FC = () => {
             setTotalPages(d.total_pages || 1);
             setPage(p);
         } catch (e: any) {
-            alert(`Failed to load report: ${e.response?.data?.error || e.message}`);
+            notify(`Failed to load report: ${e.response?.data?.error || e.message}`, 'error');
         } finally {
             setLoading(false);
         }
@@ -163,98 +164,100 @@ const SmsReportsTab: React.FC = () => {
     const maxDaily = Math.max(...daily.map(d => d.total), 1);
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-4">
             {/* ── Filters ── */}
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">From Date</label>
-                    <input type="date" value={fromDate} max={toDate}
-                        onChange={e => setFromDate(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm" />
+            <div className="card card-body">
+                <div className="grid grid-cols-1 items-end gap-3 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+                    <div>
+                        <label htmlFor="sms-rep-from" className="label">From Date</label>
+                        <input id="sms-rep-from" type="date" value={fromDate} max={toDate}
+                            onChange={e => setFromDate(e.target.value)}
+                            className="input" />
+                    </div>
+                    <div>
+                        <label htmlFor="sms-rep-to" className="label">To Date</label>
+                        <input id="sms-rep-to" type="date" value={toDate} max={today} min={fromDate}
+                            onChange={e => setToDate(e.target.value)}
+                            className="input" />
+                    </div>
+                    <div>
+                        <label htmlFor="sms-rep-branch" className="label">Branch</label>
+                        <select id="sms-rep-branch" value={branchFilter} onChange={e => setBranchFilter(e.target.value)}
+                            className="select">
+                            <option value="">All Branches</option>
+                            {branchOptions.map(b => (
+                                <option key={b.id} value={b.id}>{b.branch_name}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="sms-rep-type" className="label">SMS Type</label>
+                        <select id="sms-rep-type" value={smsType} onChange={e => setSmsType(e.target.value)}
+                            className="select">
+                            <option value="">All Types</option>
+                            {Object.entries(SMS_TYPE_LABELS).map(([code, label]) => (
+                                <option key={code} value={code}>{label}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="sms-rep-status" className="label">Status</label>
+                        <select id="sms-rep-status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+                            className="select">
+                            <option value="">All Statuses</option>
+                            <option value="sent">Sent</option>
+                            <option value="failed">Failed</option>
+                            <option value="skipped">Skipped</option>
+                        </select>
+                    </div>
+                    <button type="button" onClick={() => fetchReport(1)} disabled={loading}
+                        className="btn btn-primary w-full">
+                        {loading ? 'Loading…' : '🔍 Run Report'}
+                    </button>
                 </div>
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">To Date</label>
-                    <input type="date" value={toDate} max={today} min={fromDate}
-                        onChange={e => setToDate(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Branch</label>
-                    <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                        <option value="">All Branches</option>
-                        {branchOptions.map(b => (
-                            <option key={b.id} value={b.id}>{b.branch_name}</option>
-                        ))}
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">SMS Type</label>
-                    <select value={smsType} onChange={e => setSmsType(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                        <option value="">All Types</option>
-                        {Object.entries(SMS_TYPE_LABELS).map(([code, label]) => (
-                            <option key={code} value={code}>{label}</option>
-                        ))}
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
-                    <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                        <option value="">All Statuses</option>
-                        <option value="sent">Sent</option>
-                        <option value="failed">Failed</option>
-                        <option value="skipped">Skipped</option>
-                    </select>
-                </div>
-                <button onClick={() => fetchReport(1)} disabled={loading}
-                    className="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-md text-sm font-medium disabled:bg-gray-400">
-                    {loading ? 'Loading…' : '🔍 Run Report'}
-                </button>
             </div>
 
             {grand && (
                 <>
                     {/* ── Grand KPI Cards ── */}
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
                         {[
-                            { label: 'Total Sent',      value: grand.total,         bg: 'bg-slate-800',   text: 'text-white' },
-                            { label: '✅ Delivered',    value: grand.sent,          bg: 'bg-emerald-600', text: 'text-white' },
-                            { label: '❌ Failed',       value: grand.failed,        bg: 'bg-red-500',     text: 'text-white' },
-                            { label: '⏭ Skipped',      value: grand.skipped,       bg: 'bg-amber-400',   text: 'text-white' },
-                            { label: '📈 Delivery Rate', value: `${grand.delivery_rate}%`, bg: 'bg-teal-600', text: 'text-white' },
+                            { label: 'Total Sent',      value: grand.total,         tone: 'text-neutral-900' },
+                            { label: '✅ Delivered',    value: grand.sent,          tone: 'text-accent-700' },
+                            { label: '❌ Failed',       value: grand.failed,        tone: 'text-danger-700' },
+                            { label: '⏭ Skipped',      value: grand.skipped,       tone: 'text-warning-700' },
+                            { label: '📈 Delivery Rate', value: `${grand.delivery_rate}%`, tone: 'text-primary-700' },
                         ].map(c => (
-                            <div key={c.label} className={`${c.bg} rounded-xl p-4 flex flex-col items-center justify-center shadow-sm`}>
-                                <span className={`text-2xl font-bold ${c.text}`}>{c.value}</span>
-                                <span className={`text-xs mt-1 opacity-80 ${c.text}`}>{c.label}</span>
+                            <div key={c.label} className="card p-3 last:col-span-2 sm:p-4 md:last:col-span-1">
+                                <div className="kpi-label">{c.label}</div>
+                                <div className={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${c.tone}`}>{c.value}</div>
                             </div>
                         ))}
                     </div>
 
                     {/* ── Per-Type Breakdown ── */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                         {Object.entries(SMS_TYPE_LABELS).map(([type, label]) => {
                             const s = summary[type];
                             if (!s) return null;
                             const rate = s.total ? Math.round(s.sent / s.total * 100) : 0;
                             return (
-                                <div key={type} className="border rounded-xl p-4 bg-white shadow-sm">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <span className="text-sm font-semibold text-gray-700">{label}</span>
-                                        <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-mono">
+                                <div key={type} className="card p-4">
+                                    <div className="mb-3 flex items-center justify-between gap-2">
+                                        <span className="text-sm font-semibold text-neutral-800">{label}</span>
+                                        <span className="badge badge-neutral tabular-nums">
                                             {s.total} msgs
                                         </span>
                                     </div>
-                                    <div className="w-full bg-gray-100 rounded-full h-2 mb-3">
-                                        <div className="bg-emerald-500 h-2 rounded-full transition-all"
+                                    <div className="mb-3 h-2 w-full rounded-full bg-neutral-100">
+                                        <div className="h-2 rounded-full bg-accent-500 transition-all"
                                              style={{ width: `${rate}%` }} />
                                     </div>
-                                    <div className="flex justify-between text-xs text-gray-500">
-                                        <span className="text-emerald-600 font-medium">✅ {s.sent}</span>
-                                        <span className="text-red-500 font-medium">❌ {s.failed}</span>
-                                        <span className="text-amber-500 font-medium">⏭ {s.skipped}</span>
-                                        <span className="text-teal-600 font-bold">{rate}%</span>
+                                    <div className="flex justify-between text-xs tabular-nums text-neutral-500">
+                                        <span className="font-medium text-accent-700">✅ {s.sent}</span>
+                                        <span className="font-medium text-danger-600">❌ {s.failed}</span>
+                                        <span className="font-medium text-warning-600">⏭ {s.skipped}</span>
+                                        <span className="font-bold text-primary-700">{rate}%</span>
                                     </div>
                                 </div>
                             );
@@ -263,108 +266,112 @@ const SmsReportsTab: React.FC = () => {
 
                     {/* ── Daily Activity Bar Chart ── */}
                     {daily.length > 0 && (
-                        <div className="border rounded-xl p-4 bg-white shadow-sm">
-                            <h4 className="text-sm font-semibold text-gray-700 mb-4">Daily SMS Activity</h4>
-                            <div className="flex items-end gap-1 h-20 overflow-x-auto">
+                        <div className="card p-4">
+                            <h3 className="section-title mb-4">Daily SMS Activity</h3>
+                            <div className="flex h-24 items-end gap-1 overflow-x-auto">
                                 {daily.map(d => {
                                     const heightPct = Math.round((d.total / maxDaily) * 100);
                                     const sentPct   = d.total ? Math.round((d.sent  / d.total) * 100) : 0;
                                     return (
-                                        <div key={d.day} className="flex flex-col items-center flex-shrink-0 group relative" style={{ minWidth: '28px' }}>
-                                            <div className="absolute bottom-full mb-1 hidden group-hover:block bg-gray-800 text-white text-xs rounded px-2 py-1 whitespace-nowrap z-10">
+                                        <div key={d.day} className="flex flex-col items-center flex-shrink-0 group relative" style={{ minWidth: '28px' }}
+                                            title={`${d.day} · Total: ${d.total} | Sent: ${d.sent}`}>
+                                            <div className="absolute bottom-full mb-1 hidden group-hover:block bg-neutral-800 text-white text-xs rounded px-2 py-1 whitespace-nowrap z-10">
                                                 {d.day}<br />Total: {d.total} | Sent: {d.sent}
                                             </div>
                                             <div className="w-5 rounded-t overflow-hidden flex flex-col-reverse"
                                                  style={{ height: `${Math.max(heightPct, 4)}%`, minHeight: '4px' }}>
-                                                <div className="bg-emerald-500" style={{ height: `${sentPct}%` }} />
-                                                <div className="bg-slate-300 flex-1" />
+                                                <div className="bg-accent-500" style={{ height: `${sentPct}%` }} />
+                                                <div className="bg-neutral-300 flex-1" />
                                             </div>
-                                            <span className="text-gray-400 mt-1" style={{ fontSize: '9px' }}>
+                                            <span className="mt-1 text-[11px] leading-none text-neutral-500">
                                                 {d.day.slice(8)}
                                             </span>
                                         </div>
                                     );
                                 })}
                             </div>
-                            <div className="flex gap-4 mt-2 text-xs text-gray-400">
-                                <span className="flex items-center gap-1"><span className="w-3 h-2 bg-emerald-500 inline-block rounded" /> Delivered</span>
-                                <span className="flex items-center gap-1"><span className="w-3 h-2 bg-slate-300 inline-block rounded" /> Other</span>
+                            <div className="mt-2 flex gap-4 text-xs text-neutral-500">
+                                <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded bg-accent-500" aria-hidden="true" /> Delivered</span>
+                                <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded bg-neutral-300" aria-hidden="true" /> Other</span>
                             </div>
                         </div>
                     )}
 
                     {/* ── Detail Table ── */}
-                    <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
-                        <div className="px-4 py-3 bg-gray-50 border-b flex items-center justify-between">
-                            <span className="text-sm font-semibold text-gray-700">
+                    <div className="card overflow-hidden">
+                        <div className="card-header">
+                            <h3 className="section-title">
                                 SMS Log &nbsp;
-                                <span className="text-gray-400 font-normal">({totalRecords.toLocaleString()} records)</span>
-                            </span>
-                            <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => exportToExcel(records, fromDate, toDate)}
-                                disabled={records.length === 0}
-                                className="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded-md font-medium disabled:opacity-40 flex items-center gap-1">
-                                ⬇ Export Excel
-                            </button>
-                            <span className="text-xs text-gray-400">Page {page} of {totalPages}</span>
+                                <span className="text-sm font-normal text-neutral-500">({totalRecords.toLocaleString()} records)</span>
+                            </h3>
+                            <div className="flex items-center justify-between gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => exportToExcel(records, fromDate, toDate)}
+                                    disabled={records.length === 0}
+                                    className="btn btn-secondary btn-sm">
+                                    ⬇ Export Excel
+                                </button>
+                                <span className="text-xs text-neutral-500">Page {page} of {totalPages}</span>
+                            </div>
                         </div>
-                        </div>
-                        <div className="overflow-x-auto max-h-96">
-                            <table className="min-w-full text-sm divide-y divide-gray-100">
-                                <thead className="bg-gray-50 sticky top-0">
-                                    <tr>
-                                                                                {['Sent At', 'Type', 'Event', 'Student', 'Phone', 'Branch', 'Status', 'Reason'].map(h => (
-                                            <th key={h} className="px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                                                {h}
-                                            </th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-50">
-                                    {records.map(r => (
-                                        <tr key={r.id} className="hover:bg-gray-50 transition-colors">
-                                            <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">{r.sent_at}</td>
-                                            <td className="px-3 py-2">
-                                                <span className="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-medium">
-                                                    {SMS_TYPE_LABELS[r.sms_type] || r.sms_type}
-                                                </span>
-                                            </td>
-                                                                                        <td className="px-3 py-2 text-xs text-gray-700">{r.event_name || '—'}</td>
-                                            <td className="px-3 py-2 text-sm font-medium text-gray-800">
-                                                {r.student_name || <span className="text-gray-300">—</span>}
-                                            </td>
-                                            <td className="px-3 py-2 text-xs font-mono text-gray-600">{r.phone}</td>
-                                            <td className="px-3 py-2 text-xs text-gray-500">{r.branch_name || '—'}</td>
-                                            <td className="px-3 py-2">
-                                                <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[r.status] || 'bg-gray-100 text-gray-600'}`}>
-                                                    {r.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-3 py-2 text-xs text-gray-400 max-w-xs truncate">
-                                                {r.reason || <span className="text-gray-200">—</span>}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                    {records.length === 0 && (
+                        <div className="p-3 sm:p-0">
+                            <div className="table-wrap rounded-none border-0 sm:max-h-96">
+                                <table className="data-table table-sticky table-stack">
+                                    <thead>
                                         <tr>
-                                                <td colSpan={8} className="px-3 py-10 text-center text-gray-400 text-sm">
-                                                No SMS records found for this period.
-                                            </td>
+                                            {['Sent At', 'Type', 'Event', 'Student', 'Phone', 'Branch', 'Status', 'Reason'].map(h => (
+                                                <th key={h}>
+                                                    {h}
+                                                </th>
+                                            ))}
                                         </tr>
-                                    )}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        {records.map(r => (
+                                            <tr key={r.id}>
+                                                <td data-label="Sent At" className="text-xs text-neutral-500 sm:whitespace-nowrap">{r.sent_at}</td>
+                                                <td data-label="Type">
+                                                    <span className="badge badge-neutral">
+                                                        {SMS_TYPE_LABELS[r.sms_type] || r.sms_type}
+                                                    </span>
+                                                </td>
+                                                <td data-label="Event" className="text-xs text-neutral-700">{r.event_name || '—'}</td>
+                                                <td data-label="Student" data-primary className="font-medium text-neutral-800">
+                                                    {r.student_name || <span className="text-neutral-400">—</span>}
+                                                </td>
+                                                <td data-label="Phone" className="text-xs tabular-nums text-neutral-600">{r.phone}</td>
+                                                <td data-label="Branch" className="text-xs text-neutral-500">{r.branch_name || '—'}</td>
+                                                <td data-label="Status">
+                                                    <span className={`badge ${STATUS_COLORS[r.status] || 'badge-neutral'}`}>
+                                                        {r.status}
+                                                    </span>
+                                                </td>
+                                                <td data-label="Reason" className="text-xs text-neutral-500 sm:max-w-xs sm:truncate" title={r.reason || undefined}>
+                                                    {r.reason || <span className="text-neutral-400">—</span>}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        {records.length === 0 && (
+                                            <tr>
+                                                <td colSpan={8}>
+                                                    <EmptyState title="No SMS records found for this period." />
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                         {totalPages > 1 && (
-                            <div className="px-4 py-3 border-t flex items-center justify-between bg-gray-50">
-                                <button onClick={() => fetchReport(page - 1)} disabled={page <= 1 || loading}
-                                    className="px-3 py-1.5 text-xs border rounded-md hover:bg-white disabled:opacity-40">
+                            <div className="card-footer">
+                                <button type="button" onClick={() => fetchReport(page - 1)} disabled={page <= 1 || loading}
+                                    className="btn btn-secondary btn-sm">
                                     ← Prev
                                 </button>
-                                <span className="text-xs text-gray-500">{page} / {totalPages}</span>
-                                <button onClick={() => fetchReport(page + 1)} disabled={page >= totalPages || loading}
-                                    className="px-3 py-1.5 text-xs border rounded-md hover:bg-white disabled:opacity-40">
+                                <span className="text-xs tabular-nums text-neutral-500">{page} / {totalPages}</span>
+                                <button type="button" onClick={() => fetchReport(page + 1)} disabled={page >= totalPages || loading}
+                                    className="btn btn-secondary btn-sm">
                                     Next →
                                 </button>
                             </div>
@@ -374,8 +381,8 @@ const SmsReportsTab: React.FC = () => {
             )}
 
             {!grand && !loading && (
-                <div className="text-center py-16 text-gray-400 text-sm">
-                    Select a date range and click <strong>Run Report</strong>
+                <div className="card">
+                    <EmptyState title={<>Select a date range and click <strong>Run Report</strong></>} />
                 </div>
             )}
         </div>
@@ -557,12 +564,12 @@ const TemplatesTab: React.FC = () => {
 
     const toggleActive = async (t: SmsTemplateRow) => {
         const action = t.is_active ? 'Deactivate' : 'Activate';
-        if (!window.confirm(`${action} template "${t.name}"?`)) return;
+        if (!(await confirmDialog(`${action} template "${t.name}"?`))) return;
         try {
             await api.patch(`/sms/templates/${t.id}/active`, { is_active: !t.is_active });
             await load();
         } catch (e: any) {
-            alert(e.response?.data?.error || e.message);
+            notify(e.response?.data?.error || e.message, 'error');
         }
     };
 
@@ -573,12 +580,12 @@ const TemplatesTab: React.FC = () => {
             const res = await api.get(`/sms/templates/${t.id}/history`);
             setHistory(res.data || []);
         } catch (e: any) {
-            alert(e.response?.data?.error || e.message);
+            notify(e.response?.data?.error || e.message, 'error');
             setHistoryFor(null);
         }
     };
 
-    const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-md text-sm disabled:bg-gray-100';
+    const inputCls = 'input disabled:bg-neutral-100';
 
     // ── Editor view ──────────────────────────────────────────────────────────
     if (showForm) {
@@ -589,13 +596,13 @@ const TemplatesTab: React.FC = () => {
             : data?.branch ? `Only ${data.branch.name}` : 'Only one branch (select it in the top bar)';
 
         return (
-            <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                    <h3 className="text-base font-semibold text-gray-800">
+            <div className="card card-body space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="section-title min-w-0 break-words">
                         {editing ? `Edit template: ${editing.name}` : 'New template'}
                     </h3>
-                    <button onClick={() => setShowForm(false)}
-                        className="text-sm text-gray-500 border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-50">
+                    <button type="button" onClick={() => setShowForm(false)}
+                        className="btn btn-secondary btn-sm">
                         ← Back to list
                     </button>
                 </div>
@@ -603,10 +610,10 @@ const TemplatesTab: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {/* Left: form */}
                     <div className="space-y-3">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Event</label>
-                                <select value={form.event_id} disabled={!!editing}
+                                <label htmlFor="sms-tpl-event" className="label">Event</label>
+                                <select id="sms-tpl-event" value={form.event_id} disabled={!!editing}
                                     onChange={e => changeEvent(Number(e.target.value))} className={inputCls}>
                                     {editing && <option value={editing.event_id}>{editing.event_name}</option>}
                                     {!editing && events.map(ev => (
@@ -615,43 +622,43 @@ const TemplatesTab: React.FC = () => {
                                         </option>
                                     ))}
                                 </select>
-                                {editing && <p className="text-xs text-gray-400 mt-1">Event can't be changed after creation.</p>}
+                                {editing && <p className="field-hint">Event can't be changed after creation.</p>}
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Template name</label>
-                                <input value={form.name} maxLength={150} placeholder="e.g. Absent – English"
+                                <label htmlFor="sms-tpl-name" className="label">Template name</label>
+                                <input id="sms-tpl-name" value={form.name} maxLength={150} placeholder="e.g. Absent – English"
                                     onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className={inputCls} />
                             </div>
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Applies to</label>
+                            <label className="label">Applies to</label>
                             <div className="flex flex-wrap gap-5">
-                                <label className="flex items-center gap-2 text-sm text-gray-700">
+                                <label className="flex items-center gap-2 text-sm text-neutral-700">
                                     <input type="radio" name="tpl-scope" checked={form.is_common} disabled={commonDisabled}
-                                        onChange={() => setForm(f => ({ ...f, is_common: true }))} className="h-4 w-4 accent-violet-600" />
+                                        onChange={() => setForm(f => ({ ...f, is_common: true }))} className="h-4 w-4 accent-primary-600" />
                                     Common for all branches
                                 </label>
-                                <label className="flex items-center gap-2 text-sm text-gray-700">
+                                <label className="flex items-center gap-2 text-sm text-neutral-700">
                                     <input type="radio" name="tpl-scope" checked={!form.is_common} disabled={branchDisabled}
-                                        onChange={() => setForm(f => ({ ...f, is_common: false }))} className="h-4 w-4 accent-violet-600" />
+                                        onChange={() => setForm(f => ({ ...f, is_common: false }))} className="h-4 w-4 accent-primary-600" />
                                     {branchLabel}
                                 </label>
                             </div>
-                            <p className="text-xs text-gray-400 mt-1">
+                            <p className="field-hint">
                                 {editing ? "\"Applies to\" can't be changed after creation."
                                          : 'A branch template is used instead of the common one for that branch.'}
                             </p>
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Variables <span className="text-gray-400 font-normal">(click to insert)</span>
+                            <label className="label">
+                                Variables <span className="text-neutral-500 font-normal">(click to insert)</span>
                             </label>
                             <div className="flex flex-wrap gap-1.5">
                                 {variables.map(v => (
                                     <button key={v} type="button" onClick={() => insertVariable(v)}
-                                        className="px-2 py-1 text-xs font-mono rounded-md bg-violet-50 text-violet-700 border border-violet-200 hover:bg-violet-100">
+                                        className="inline-flex min-h-[2rem] items-center rounded-md border border-primary-200 bg-primary-50 px-2 font-mono text-xs text-primary-700 hover:bg-primary-100">
                                         {`{${v}}`}
                                     </button>
                                 ))}
@@ -659,64 +666,64 @@ const TemplatesTab: React.FC = () => {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Message</label>
-                            <textarea ref={bodyRef} rows={5} maxLength={1000} value={form.body}
+                            <label htmlFor="sms-tpl-body" className="label">Message</label>
+                            <textarea id="sms-tpl-body" ref={bodyRef} rows={5} maxLength={1000} value={form.body}
                                 onChange={e => setForm(f => ({ ...f, body: e.target.value }))}
                                 placeholder="Dear Parent, your ward {student_name} was absent on {date}..."
-                                className={`${inputCls} font-mono`} />
+                                className="textarea font-mono disabled:bg-neutral-100" />
                             {unknownVars.length > 0 && (
-                                <p className="text-xs text-red-600 mt-1">
+                                <p className="field-error">
                                     Not allowed for this event: {unknownVars.map(v => `{${v}}`).join(', ')}
                                 </p>
                             )}
-                            <p className="text-xs text-amber-700 mt-1">
+                            <p className="field-hint text-warning-700">
                                 ⚠ The text must match your DLT-approved template exactly, or the operator will reject the SMS.
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Send to</label>
-                                <select value={form.recipient} onChange={e => setForm(f => ({ ...f, recipient: e.target.value }))} className={inputCls}>
+                                <label htmlFor="sms-tpl-recipient" className="label">Send to</label>
+                                <select id="sms-tpl-recipient" value={form.recipient} onChange={e => setForm(f => ({ ...f, recipient: e.target.value }))} className={inputCls}>
                                     {RECIPIENT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">DLT Template ID</label>
-                                <input value={form.dlt_template_id} inputMode="numeric" placeholder="Digits only"
+                                <label htmlFor="sms-tpl-dlt" className="label">DLT Template ID</label>
+                                <input id="sms-tpl-dlt" value={form.dlt_template_id} inputMode="numeric" placeholder="Digits only"
                                     onChange={e => setForm(f => ({ ...f, dlt_template_id: e.target.value.replace(/\D/g, '') }))}
                                     className={inputCls} />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Sender ID</label>
-                                <input value={form.sender_id} maxLength={20} placeholder="Blank = account default"
+                                <label htmlFor="sms-tpl-sender" className="label">Sender ID</label>
+                                <input id="sms-tpl-sender" value={form.sender_id} maxLength={20} placeholder="Blank = account default"
                                     onChange={e => setForm(f => ({ ...f, sender_id: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))}
                                     className={inputCls} />
                             </div>
                         </div>
 
-                        <div className="flex gap-6">
-                            <label className="flex items-center gap-2 text-sm text-gray-700">
-                                <input type="checkbox" checked={form.is_default} className="h-4 w-4 accent-violet-600"
+                        <div className="flex flex-wrap gap-x-6 gap-y-2">
+                            <label className="flex items-center gap-2 text-sm text-neutral-700">
+                                <input type="checkbox" checked={form.is_default} className="h-4 w-4 accent-primary-600"
                                     onChange={e => setForm(f => ({ ...f, is_default: e.target.checked }))} />
                                 Default for this event
                             </label>
-                            <label className="flex items-center gap-2 text-sm text-gray-700">
-                                <input type="checkbox" checked={form.is_active} className="h-4 w-4 accent-violet-600"
+                            <label className="flex items-center gap-2 text-sm text-neutral-700">
+                                <input type="checkbox" checked={form.is_active} className="h-4 w-4 accent-primary-600"
                                     onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} />
                                 Active
                             </label>
                         </div>
 
-                        {formError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{formError}</div>}
+                        {formError && <Alert tone="danger">{formError}</Alert>}
 
-                        <div className="flex gap-3">
-                            <button onClick={handleSave} disabled={saving}
-                                className="bg-violet-600 hover:bg-violet-700 text-white px-5 py-2 rounded-md text-sm font-medium disabled:bg-gray-400">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+                            <button type="button" onClick={handleSave} disabled={saving}
+                                className="btn btn-primary">
                                 {saving ? 'Saving…' : editing ? 'Save changes' : 'Create template'}
                             </button>
-                            <button onClick={() => setShowForm(false)}
-                                className="px-5 py-2 rounded-md text-sm border border-gray-300 hover:bg-gray-50">
+                            <button type="button" onClick={() => setShowForm(false)}
+                                className="btn btn-secondary">
                                 Cancel
                             </button>
                         </div>
@@ -724,19 +731,19 @@ const TemplatesTab: React.FC = () => {
 
                     {/* Right: live preview */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Preview (sample data)</label>
-                        <div className="rounded-2xl bg-gray-100 p-4 min-h-[160px]">
-                            <div className="bg-white rounded-xl rounded-tl-none shadow-sm p-3 text-sm text-gray-800 whitespace-pre-wrap break-words">
-                                {preview || <span className="text-gray-300">Your message will appear here…</span>}
+                        <p className="label">Preview (sample data)</p>
+                        <div className="rounded-2xl bg-neutral-100 p-4 min-h-[160px]">
+                            <div className="whitespace-pre-wrap break-words rounded-xl rounded-tl-none border border-neutral-200 bg-white p-3 text-sm text-neutral-800">
+                                {preview || <span className="text-neutral-400">Your message will appear here…</span>}
                             </div>
                         </div>
-                        <div className="flex justify-between text-xs text-gray-500 mt-2">
+                        <div className="mt-2 flex flex-wrap justify-between gap-x-3 text-xs text-neutral-500">
                             <span>{stats.len} characters{stats.unicode ? ' (Unicode)' : ''}</span>
-                            <span className={stats.parts > 1 ? 'text-amber-600 font-medium' : ''}>
+                            <span className={stats.parts > 1 ? 'text-warning-600 font-medium' : ''}>
                                 ≈ {stats.parts} SMS {stats.parts === 1 ? 'credit' : 'credits'} per recipient
                             </span>
                         </div>
-                        <p className="text-xs text-gray-400 mt-2">
+                        <p className="text-xs text-neutral-500 mt-2">
                             Extra fields show as [field_name]. Real values can make the message longer.
                         </p>
                     </div>
@@ -751,110 +758,122 @@ const TemplatesTab: React.FC = () => {
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap items-end gap-3">
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Event</label>
-                    <select value={eventFilter} onChange={e => setEventFilter(e.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-md text-sm">
-                        <option value="">All events</option>
-                        {events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
-                    </select>
+            <div className="card card-body">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                    <div className="w-full sm:w-56">
+                        <label htmlFor="sms-tpl-filter-event" className="label">Event</label>
+                        <select id="sms-tpl-filter-event" value={eventFilter} onChange={e => setEventFilter(e.target.value)}
+                            className="select">
+                            <option value="">All events</option>
+                            {events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+                        </select>
+                    </div>
+                    <div className="w-full sm:w-40">
+                        <label htmlFor="sms-tpl-filter-status" className="label">Status</label>
+                        <select id="sms-tpl-filter-status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+                            className="select">
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                    {data && (
+                        <span className="text-sm text-neutral-500 sm:pb-2.5">
+                            {data.school_name}{data.branch ? ` › ${data.branch.name}` : ' › All branches'}
+                        </span>
+                    )}
+                    <div className="hidden flex-1 sm:block" />
+                    <div className="flex gap-2">
+                        <button type="button" onClick={load} disabled={loading}
+                            className="btn btn-secondary flex-1 sm:flex-none">
+                            ↻ Refresh
+                        </button>
+                        {canCreate && (
+                            <button type="button" onClick={openNew}
+                                className="btn btn-primary flex-1 sm:flex-none">
+                                + New template
+                            </button>
+                        )}
+                    </div>
                 </div>
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
-                    <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-md text-sm">
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="all">All</option>
-                    </select>
-                </div>
-                {data && (
-                    <span className="text-sm text-gray-500 pb-2">
-                        {data.school_name}{data.branch ? ` › ${data.branch.name}` : ' › All branches'}
-                    </span>
-                )}
-                <div className="flex-1" />
-                <button onClick={load} disabled={loading}
-                    className="text-xs text-gray-500 border border-gray-300 px-3 py-2 rounded-md hover:bg-gray-50">
-                    ↻ Refresh
-                </button>
-                {canCreate && (
-                    <button onClick={openNew}
-                        className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded-md text-sm font-medium">
-                        + New template
-                    </button>
-                )}
             </div>
 
-            {error && <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">{error}</div>}
+            {error && <Alert tone="warning">{error}</Alert>}
 
             {!error && data && events.length === 0 && !loading && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+                <Alert tone="warning">
                     No active events yet. Create an event in the <strong>Events</strong> tab first.
-                </div>
+                </Alert>
             )}
 
             {!error && (
-                <div className="border rounded-lg overflow-x-auto">
-                    <table className="min-w-full text-sm divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
+                <div className="table-wrap">
+                    <table className="data-table table-stack">
+                        <thead>
                             <tr>
                                 {['Name', 'Event', 'Applies to', 'Send to', 'DLT ID', 'Default', 'Status', 'Updated', ''].map(h => (
-                                    <th key={h} className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                                    <th key={h} className={h ? undefined : 'actions'}>{h || <span className="sr-only">Actions</span>}</th>
                                 ))}
                             </tr>
                         </thead>
-                        <tbody className="bg-white divide-y divide-gray-100">
+                        <tbody>
                             {rows.map(t => (
-                                <tr key={t.id} className="hover:bg-gray-50">
-                                    <td className="px-3 py-2">
-                                        <div className="font-medium text-gray-800">{t.name}</div>
-                                        <div className="text-xs text-gray-400 truncate max-w-xs">{t.body}</div>
+                                <tr key={t.id}>
+                                    <td data-label="Name" data-primary>
+                                        <div className="min-w-0">
+                                            <div className="font-medium text-neutral-900">{t.name}</div>
+                                            <div className="max-w-xs truncate text-xs font-normal text-neutral-500">{t.body}</div>
+                                        </div>
                                     </td>
-                                    <td className="px-3 py-2 text-gray-600">{t.event_name}</td>
-                                    <td className="px-3 py-2">
-                                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${t.is_common ? 'bg-blue-50 text-blue-700' : 'bg-violet-50 text-violet-700'}`}>
+                                    <td data-label="Event" className="text-neutral-600">{t.event_name}</td>
+                                    <td data-label="Applies to">
+                                        <span className={`badge ${t.is_common ? 'badge-primary' : 'badge-neutral'}`}>
                                             {t.applies_to}
                                         </span>
                                     </td>
-                                    <td className="px-3 py-2 text-gray-600">{RECIPIENT_LABEL[t.recipient] || t.recipient}</td>
-                                    <td className="px-3 py-2 text-xs font-mono text-gray-500">{t.dlt_template_id || '—'}</td>
-                                    <td className="px-3 py-2 space-y-1">
-                                        {t.is_default && <div><span className="text-xs bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full font-medium">Default</span></div>}
-                                        {t.in_use && <div><span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">✓ Used for this branch</span></div>}
-                                    </td>
-                                    <td className="px-3 py-2 space-y-1">
-                                        <div>
-                                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${t.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
-                                                {t.is_active ? 'Active' : 'Inactive'}
-                                            </span>
+                                    <td data-label="Send to" className="text-neutral-600">{RECIPIENT_LABEL[t.recipient] || t.recipient}</td>
+                                    <td data-label="DLT ID" className="text-xs tabular-nums text-neutral-500">{t.dlt_template_id || '—'}</td>
+                                    <td data-label="Default">
+                                        <div className="space-y-1">
+                                            {t.is_default && <div><span className="badge badge-primary">Default</span></div>}
+                                            {t.in_use && <div><span className="badge badge-success">✓ Used for this branch</span></div>}
                                         </div>
-                                        {!t.event_active && <div><span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium whitespace-nowrap">Event off</span></div>}
                                     </td>
-                                    <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">
+                                    <td data-label="Status">
+                                        <div className="space-y-1">
+                                            <div>
+                                                <span className={`badge badge-dot ${t.is_active ? 'badge-success' : 'badge-neutral'}`}>
+                                                    {t.is_active ? 'Active' : 'Inactive'}
+                                                </span>
+                                            </div>
+                                            {!t.event_active && <div><span className="badge badge-warning">Event off</span></div>}
+                                        </div>
+                                    </td>
+                                    <td data-label="Updated" className="text-xs text-neutral-500 sm:whitespace-nowrap">
                                         {t.updated_at}{t.updated_by ? ` · ${t.updated_by}` : ''}
                                     </td>
-                                    <td className="px-3 py-2 whitespace-nowrap text-right space-x-2">
-                                        {canEdit && <button onClick={() => openEdit(t)} className="text-xs text-violet-600 hover:underline">Edit</button>}
-                                        {canToggle && (
-                                            <button onClick={() => toggleActive(t)} className="text-xs text-gray-600 hover:underline">
-                                                {t.is_active ? 'Deactivate' : 'Activate'}
-                                            </button>
-                                        )}
-                                        <button onClick={() => openHistory(t)} className="text-xs text-gray-500 hover:underline">History</button>
+                                    <td className="actions">
+                                        <div className="inline-flex flex-wrap justify-end gap-1">
+                                            {canEdit && <button type="button" onClick={() => openEdit(t)} className="btn btn-ghost btn-sm text-primary-700">Edit</button>}
+                                            {canToggle && (
+                                                <button type="button" onClick={() => toggleActive(t)} className="btn btn-ghost btn-sm">
+                                                    {t.is_active ? 'Deactivate' : 'Activate'}
+                                                </button>
+                                            )}
+                                            <button type="button" onClick={() => openHistory(t)} className="btn btn-ghost btn-sm">History</button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
                             {rows.length === 0 && !loading && events.length > 0 && (
                                 <tr>
-                                    <td colSpan={9} className="px-3 py-10 text-center text-gray-400 text-sm">
-                                        No templates yet. SMS for an event is sent only when it has an active template.
+                                    <td colSpan={9}>
+                                        <EmptyState title="No templates yet." description="SMS for an event is sent only when it has an active template." />
                                     </td>
                                 </tr>
                             )}
                             {loading && (
-                                <tr><td colSpan={9} className="px-3 py-6 text-center text-gray-400 text-sm">Loading…</td></tr>
+                                <tr><td colSpan={9}><LoadingState className="!py-6" /></td></tr>
                             )}
                         </tbody>
                     </table>
@@ -862,35 +881,29 @@ const TemplatesTab: React.FC = () => {
             )}
 
             {historyFor && (
-                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setHistoryFor(null)}>
-                    <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto p-5" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-between mb-4">
-                            <h4 className="font-semibold text-gray-800">History: {historyFor.name}</h4>
-                            <button onClick={() => setHistoryFor(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
-                        </div>
-                        {history.length === 0 && <p className="text-sm text-gray-400">Loading…</p>}
-                        <div className="space-y-3">
-                            {history.map((h, i) => (
-                                <div key={i} className="border rounded-lg p-3">
-                                    <div className="flex justify-between text-xs text-gray-500 mb-1">
-                                        <span><strong className="text-gray-700">{h.user}</strong> · {h.action}</span>
-                                        <span>{h.when}</span>
-                                    </div>
-                                    {Object.entries(h.changes).map(([field, c]) => (
-                                        <div key={field} className="text-xs text-gray-600 mt-1">
-                                            <span className="font-medium">{HISTORY_FIELD_LABEL[field] || field}:</span>{' '}
-                                            <span className="line-through text-red-400">{String(c.from ?? '—')}</span>{' → '}
-                                            <span className="text-emerald-700">{String(c.to ?? '—')}</span>
-                                        </div>
-                                    ))}
-                                    {h.action === 'CREATE' && Object.keys(h.changes).length === 0 && (
-                                        <div className="text-xs text-gray-400">Template created</div>
-                                    )}
+                <Modal open onClose={() => setHistoryFor(null)} title={`History: ${historyFor.name}`} size="md">
+                    {history.length === 0 && <LoadingState className="!py-6" />}
+                    <div className="space-y-3">
+                        {history.map((h, i) => (
+                            <div key={i} className="rounded-lg border border-neutral-200 p-3">
+                                <div className="mb-1 flex flex-wrap justify-between gap-x-3 text-xs text-neutral-500">
+                                    <span><strong className="text-neutral-800">{h.user}</strong> · {h.action}</span>
+                                    <span>{h.when}</span>
                                 </div>
-                            ))}
-                        </div>
+                                {Object.entries(h.changes).map(([field, c]) => (
+                                    <div key={field} className="mt-1 break-words text-xs text-neutral-600">
+                                        <span className="font-medium">{HISTORY_FIELD_LABEL[field] || field}:</span>{' '}
+                                        <span className="text-danger-500 line-through">{String(c.from ?? '—')}</span>{' → '}
+                                        <span className="text-accent-700">{String(c.to ?? '—')}</span>
+                                    </div>
+                                ))}
+                                {h.action === 'CREATE' && Object.keys(h.changes).length === 0 && (
+                                    <div className="text-xs text-neutral-500">Template created</div>
+                                )}
+                            </div>
+                        ))}
                     </div>
-                </div>
+                </Modal>
             )}
         </div>
     );
@@ -966,7 +979,7 @@ const AccountCard: React.FC<{
         if (!form.auth_key.trim())          { setError('Auth key / account ID is required.'); return; }
         if (!account?.has_token && !form.auth_token.trim()) { setError('Auth token / password is required for a new account.'); return; }
         if (!form.default_sender_id.trim()) { setError('Sender ID is required.'); return; }
-        if (!window.confirm(`Save ${title}?`)) return;
+        if (!(await confirmDialog(`Save ${title}?`))) return;
         setSaving(true);
         try {
             await onSave(form);
@@ -978,92 +991,93 @@ const AccountCard: React.FC<{
     };
 
     const badge = !account
-        ? { text: 'Not set up', cls: 'bg-gray-100 text-gray-500' }
+        ? { text: 'Not set up', cls: 'badge-neutral' }
         : account.is_active
-            ? { text: 'Saved · Active', cls: 'bg-emerald-100 text-emerald-700' }
-            : { text: 'Saved · Off', cls: 'bg-amber-100 text-amber-700' };
+            ? { text: 'Saved · Active', cls: 'badge-success' }
+            : { text: 'Saved · Off', cls: 'badge-warning' };
 
-    const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-md text-sm disabled:bg-gray-100';
+    const inputCls = 'input disabled:bg-neutral-100';
+    const fieldId = React.useId();
 
     return (
-        <div className="border rounded-xl p-4 space-y-3 bg-white">
+        <div className="card card-body space-y-3">
             <div className="flex items-start justify-between gap-2">
-                <div>
-                    <h4 className="font-semibold text-gray-800">{title}</h4>
-                    <p className="text-xs text-gray-500">{subtitle}</p>
+                <div className="min-w-0">
+                    <h3 className="section-title break-words">{title}</h3>
+                    <p className="text-xs text-neutral-500">{subtitle}</p>
                     {account?.updated_at && (
-                        <p className="text-xs text-gray-400 mt-1">
+                        <p className="field-hint">
                             Last updated {account.updated_at}{account.updated_by ? ` by ${account.updated_by}` : ''}
                         </p>
                     )}
                 </div>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap ${badge.cls}`}>{badge.text}</span>
+                <span className={`badge shrink-0 ${badge.cls}`}>{badge.text}</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Provider</label>
-                    <select value={form.provider} disabled={!canEdit} onChange={e => set('provider', e.target.value)} className={inputCls}>
+                    <label htmlFor={`${fieldId}-provider`} className="label">Provider</label>
+                    <select id={`${fieldId}-provider`} value={form.provider} disabled={!canEdit} onChange={e => set('provider', e.target.value)} className={inputCls}>
                         {providers.map(p => <option key={p.code} value={p.code}>{p.label}</option>)}
                     </select>
                 </div>
                 <div>
-                                        <label className="block text-xs font-medium text-gray-600 mb-1">{meta?.key_label || 'Auth key / Account ID'}</label>
-                    <input value={form.auth_key} disabled={!canEdit} autoComplete="off" maxLength={120}
+                                        <label htmlFor={`${fieldId}-key`} className="label">{meta?.key_label || 'Auth key / Account ID'}</label>
+                    <input id={`${fieldId}-key`} value={form.auth_key} disabled={!canEdit} autoComplete="off" maxLength={120}
                         onChange={e => set('auth_key', e.target.value.trim())} className={inputCls} />
                 </div>
                 <div className="md:col-span-2">
-                                        <label className="block text-xs font-medium text-gray-600 mb-1">{meta?.token_label || 'Auth token / Password'}</label>
+                                        <label htmlFor={`${fieldId}-token`} className="label">{meta?.token_label || 'Auth token / Password'}</label>
                     <div className="flex gap-2">
-                        <input type={showToken ? 'text' : 'password'} value={form.auth_token}
+                        <input id={`${fieldId}-token`} type={showToken ? 'text' : 'password'} value={form.auth_token}
                             disabled={!canEdit} autoComplete="new-password" maxLength={500}
                             placeholder={account?.has_token ? '•••••••• saved (leave blank to keep)' : 'Enter auth token'}
                             onChange={e => set('auth_token', e.target.value)} className={inputCls} />
                         {canEdit && (
                             <button type="button" onClick={() => setShowToken(s => !s)}
-                                className="px-3 text-xs border border-gray-300 rounded-md hover:bg-gray-50 whitespace-nowrap">
+                                className="btn btn-secondary">
                                 {showToken ? 'Hide' : 'Show'}
                             </button>
                         )}
                     </div>
-                    <p className="text-xs text-gray-400 mt-1">Stored encrypted. Never shown again after saving.</p>
+                    <p className="field-hint">Stored encrypted. Never shown again after saving.</p>
                 </div>
                 <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Default Sender ID</label>
-                    <input value={form.default_sender_id} disabled={!canEdit} maxLength={20} placeholder="e.g. MSACAD"
+                    <label htmlFor={`${fieldId}-sender`} className="label">Default Sender ID</label>
+                    <input id={`${fieldId}-sender`} value={form.default_sender_id} disabled={!canEdit} maxLength={20} placeholder="e.g. MSACAD"
                         onChange={e => set('default_sender_id', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
                         className={inputCls} />
                 </div>
                                 {(meta?.uses_route ?? true) && (
                 <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Route</label>
-                    <input value={form.route} disabled={!canEdit} maxLength={20} placeholder="Trans"
+                    <label htmlFor={`${fieldId}-route`} className="label">Route</label>
+                    <input id={`${fieldId}-route`} value={form.route} disabled={!canEdit} maxLength={20} placeholder="Trans"
                         onChange={e => set('route', e.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} className={inputCls} />
                 </div>
                 )}
                 <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">DLT Entity ID (PE ID)</label>
-                    <input value={form.dlt_entity_id} disabled={!canEdit} inputMode="numeric" placeholder="Digits only"
+                    <label htmlFor={`${fieldId}-dlt`} className="label">DLT Entity ID (PE ID)</label>
+                    <input id={`${fieldId}-dlt`} value={form.dlt_entity_id} disabled={!canEdit} inputMode="numeric" placeholder="Digits only"
                         onChange={e => set('dlt_entity_id', e.target.value.replace(/\D/g, ''))} className={inputCls} />
                 </div>
                 <div className="flex items-end">
-                    <label className="flex items-center gap-2 text-sm text-gray-700 pb-2">
+                    <label className="flex min-h-[2.5rem] items-center gap-2 text-sm text-neutral-700">
                         <input type="checkbox" checked={form.is_active} disabled={!canEdit}
-                            onChange={e => set('is_active', e.target.checked)} className="h-4 w-4 accent-violet-600" />
+                            onChange={e => set('is_active', e.target.checked)} className="h-4 w-4 accent-primary-600" />
                         Active
                     </label>
                 </div>
             </div>
 
-            {error && <div className="p-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
+            {error && <Alert tone="danger">{error}</Alert>}
 
             {canEdit ? (
-                <button onClick={handleSave} disabled={saving}
-                    className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded-md text-sm font-medium disabled:bg-gray-400">
+                <button type="button" onClick={handleSave} disabled={saving}
+                    className="btn btn-primary w-full sm:w-auto">
                     {saving ? 'Saving…' : account ? 'Save changes' : 'Save account'}
                 </button>
             ) : (
-                <p className="text-xs text-gray-400">You can view this account but not change it.</p>
+                <p className="text-xs text-neutral-500">You can view this account but not change it.</p>
             )}
         </div>
     );
@@ -1113,7 +1127,7 @@ const AccountTab: React.FC = () => {
         const label = source === 'SCHOOL' ? 'the school account'
                     : source === 'OWN'    ? 'its own account'
                     : 'no account (SMS will NOT be sent)';
-        if (!window.confirm(`Set ${data.branch.name} to use ${label}?`)) return;
+        if (!(await confirmDialog(`Set ${data.branch.name} to use ${label}?`))) return;
         setSwitching(true);
         setNotice('');
         setError('');
@@ -1128,62 +1142,62 @@ const AccountTab: React.FC = () => {
     };
 
     if (loading && !data) {
-        return <p className="text-center text-gray-400 text-sm py-8">Loading…</p>;
+        return <div className="card"><LoadingState /></div>;
     }
     if (!data) {
         return (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+            <Alert tone="warning">
                 {error || 'Could not load SMS accounts.'}
-            </div>
+            </Alert>
         );
     }
 
     const status = data.branch_status;
 
     return (
-        <div className="space-y-5">
+        <div className="space-y-4">
             <div className="flex justify-end">
-                <button onClick={load} disabled={loading}
-                    className="text-xs text-gray-500 border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-50">
+                <button type="button" onClick={load} disabled={loading}
+                    className="btn btn-secondary btn-sm">
                     {loading ? 'Refreshing…' : '↻ Refresh'}
                 </button>
             </div>
 
             {data.branch ? (
-                <div className={`p-4 rounded-xl border ${status?.ready ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
-                    <div className="text-sm text-gray-800 mb-2">
+                <div className={`rounded-xl border p-4 ${status?.ready ? 'border-accent-200 bg-accent-50' : 'border-warning-200 bg-warning-50'}`}>
+                    <div className="text-sm text-neutral-800 mb-2">
                         Branch <strong>{data.branch.name}</strong> uses:
                     </div>
-                    <div className="flex flex-wrap gap-5 mb-2">
+                    <div className="mb-2 flex flex-wrap gap-x-5 gap-y-1" role="radiogroup" aria-label="Account used by this branch">
                         {ACCOUNT_SOURCE_OPTIONS.map(o => (
-                            <label key={o.value} className="flex items-center gap-2 text-sm text-gray-700">
+                            <label key={o.value} className="flex items-center gap-2 text-sm text-neutral-700">
                                 <input type="radio" name="sms-account-source"
                                     checked={status?.account_source === o.value}
                                     disabled={!data.can_change_choice || switching}
                                     onChange={() => changeSource(o.value)}
-                                    className="h-4 w-4 accent-violet-600" />
+                                    className="h-4 w-4 accent-primary-600" />
                                 {o.label}
                             </label>
                         ))}
                     </div>
-                                        <div className={`text-sm ${status?.ready ? 'text-emerald-800' : 'text-amber-800'}`}>
+                                        <div className={`text-sm ${status?.ready ? 'text-accent-800' : 'text-warning-800'}`}>
                         {status?.ready ? '✅ ' : '⚠ '}{status?.message}
                     </div>
                     {!data.can_change_choice && (
-                        <div className="text-xs text-gray-500 mt-1">You can see this choice but not change it.</div>
+                        <div className="text-xs text-neutral-500 mt-1">You can see this choice but not change it.</div>
                     )}
                 </div>
             ) : (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+                <Alert tone="warning">
                     Select a branch in the top bar to choose which account it uses. Showing the school account only.
-                </div>
+                </Alert>
             )}
 
-            {error  && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
-            {notice && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-700">{notice}</div>}
+            {error  && <Alert tone="danger">{error}</Alert>}
+            {notice && <Alert tone="success">{notice}</Alert>}
 
                         {!data.can_view_school && !(data.branch && data.can_view_branch) && (
-                <p className="text-sm text-gray-400">You don't have access to view any SMS account details.</p>
+                <p className="text-sm text-neutral-500">You don't have access to view any SMS account details.</p>
             )}
 
             <div className={`grid grid-cols-1 ${data.can_view_school && data.branch && data.can_view_branch ? 'lg:grid-cols-2' : ''} gap-4`}>
@@ -1287,7 +1301,7 @@ const FeeReceiptCard: React.FC = () => {
         const event_id = which === 'common' ? commonEvent : branchEvent;
         if (mode === 'ON' && !event_id) { setError('Please choose a Fee receipt event.'); return; }
         const label = which === 'common' ? 'the common fee receipt setting' : `fee receipt for ${data?.branch?.name}`;
-        if (!window.confirm(`Save ${label}?`)) return;
+        if (!(await confirmDialog(`Save ${label}?`))) return;
         setSaving(which);
         try {
             const res = await api.put(`/sms/fee-receipt-settings/${which}`, { mode, event_id: event_id || null });
@@ -1302,93 +1316,100 @@ const FeeReceiptCard: React.FC = () => {
 
     if (!data) {
         return error
-            ? <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">{error}</div>
+            ? <Alert tone="warning">{error}</Alert>
             : null;
     }
 
-    const selectCls = 'px-3 py-2 border border-gray-300 rounded-md text-sm disabled:bg-gray-100';
+    const selectCls = 'select w-full sm:w-auto sm:min-w-[14rem] disabled:bg-neutral-100';
     const status = data.status;
 
     return (
-        <div className="border rounded-xl p-4 bg-white space-y-4">
-            <div className="flex items-start justify-between">
-                <div>
-                    <h4 className="font-semibold text-gray-800">💰 Automatic fee receipt SMS</h4>
-                    <p className="text-xs text-gray-500">Sent after a fee payment. Payments are never affected by SMS.</p>
+        <section className="card">
+            <header className="card-header">
+                <div className="min-w-0">
+                    <h3 className="section-title">💰 Automatic fee receipt SMS</h3>
+                    <p className="mt-0.5 text-xs text-neutral-500">Sent after a fee payment. Payments are never affected by SMS.</p>
                 </div>
-                <button onClick={load} className="text-xs text-gray-500 border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-50">
+                <button type="button" onClick={load} className="btn btn-secondary btn-sm self-start sm:self-auto">
                     ↻ Refresh
                 </button>
-            </div>
-
-            {/* School common setting */}
-            <div className="flex flex-wrap items-center gap-4">
-                <span className="text-sm font-medium text-gray-700 w-56">School (common for all branches):</span>
-                {(['ON', 'OFF'] as FeeCommonMode[]).map(m => (
-                    <label key={m} className="flex items-center gap-1.5 text-sm text-gray-700">
-                        <input type="radio" name="fee-common-mode" checked={commonMode === m}
-                            disabled={!data.can_edit_common} onChange={() => setCommonMode(m)}
-                            className="h-4 w-4 accent-violet-600" />
-                        {m === 'ON' ? 'On' : 'Off'}
-                    </label>
-                ))}
-                <select value={commonEvent} disabled={!data.can_edit_common || data.common_events.length === 0}
-                    onChange={e => setCommonEvent(Number(e.target.value))} className={selectCls}>
-                    {data.common_events.length === 0 && <option value={0}>No common Fee receipt event</option>}
-                    {data.common_events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
-                </select>
-                {data.can_edit_common && (
-                    <button onClick={() => save('common')} disabled={saving !== ''}
-                        className="bg-violet-600 hover:bg-violet-700 text-white px-3 py-1.5 rounded-md text-xs font-medium disabled:bg-gray-400">
-                        {saving === 'common' ? 'Saving…' : 'Save'}
-                    </button>
-                )}
-            </div>
-
-            {/* Branch setting */}
-            {data.branch ? (
-                <div className="flex flex-wrap items-center gap-4">
-                    <span className="text-sm font-medium text-gray-700 w-56">This branch ({data.branch.name}):</span>
-                    {(['COMMON', 'ON', 'OFF'] as FeeBranchMode[]).map(m => (
-                        <label key={m} className="flex items-center gap-1.5 text-sm text-gray-700">
-                            <input type="radio" name="fee-branch-mode" checked={branchMode === m}
-                                disabled={!data.can_edit_branch} onChange={() => setBranchMode(m)}
-                                className="h-4 w-4 accent-violet-600" />
-                            {m === 'COMMON' ? 'Use common' : m === 'ON' ? 'On' : 'Off'}
-                        </label>
-                    ))}
-                    {branchMode === 'ON' && (
-                        <select value={branchEvent} disabled={!data.can_edit_branch || data.branch_events.length === 0}
-                            onChange={e => setBranchEvent(Number(e.target.value))} className={selectCls}>
-                            {data.branch_events.length === 0 && <option value={0}>No Fee receipt event</option>}
-                            {data.branch_events.map(ev => (
-                                <option key={ev.id} value={ev.id}>{ev.name}{ev.is_common ? ' (common)' : ''}</option>
-                            ))}
-                        </select>
-                    )}
-                    {data.can_edit_branch && (
-                        <button onClick={() => save('branch')} disabled={saving !== ''}
-                            className="bg-violet-600 hover:bg-violet-700 text-white px-3 py-1.5 rounded-md text-xs font-medium disabled:bg-gray-400">
-                            {saving === 'branch' ? 'Saving…' : 'Save'}
+            </header>
+            <div className="card-body space-y-4">
+                {/* School common setting */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+                    <span className="text-sm font-medium text-neutral-700 sm:w-56">School (common for all branches):</span>
+                    <div className="flex flex-wrap items-center gap-x-4" role="radiogroup" aria-label="School fee receipt SMS">
+                        {(['ON', 'OFF'] as FeeCommonMode[]).map(m => (
+                            <label key={m} className="flex min-h-[2.25rem] items-center gap-1.5 text-sm text-neutral-700">
+                                <input type="radio" name="fee-common-mode" checked={commonMode === m}
+                                    disabled={!data.can_edit_common} onChange={() => setCommonMode(m)}
+                                    className="h-4 w-4 accent-primary-600" />
+                                {m === 'ON' ? 'On' : 'Off'}
+                            </label>
+                        ))}
+                    </div>
+                    <select value={commonEvent} disabled={!data.can_edit_common || data.common_events.length === 0}
+                        aria-label="Common fee receipt event"
+                        onChange={e => setCommonEvent(Number(e.target.value))} className={selectCls}>
+                        {data.common_events.length === 0 && <option value={0}>No common Fee receipt event</option>}
+                        {data.common_events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+                    </select>
+                    {data.can_edit_common && (
+                        <button type="button" onClick={() => save('common')} disabled={saving !== ''}
+                            className="btn btn-primary btn-sm w-full sm:w-auto">
+                            {saving === 'common' ? 'Saving…' : 'Save'}
                         </button>
                     )}
                 </div>
-            ) : (
-                <p className="text-xs text-gray-500">Select a branch in the top bar to set its fee receipt option.</p>
-            )}
 
-            {status && (
-                <div className={`p-2 rounded-lg text-sm ${
-                    status.ready ? 'bg-emerald-50 text-emerald-800'
-                    : status.on ? 'bg-amber-50 text-amber-800'
-                    : 'bg-gray-50 text-gray-600'}`}>
-                    {status.ready ? '✅ ' : status.on ? '⚠ ' : 'ℹ '}{status.message}
-                </div>
-            )}
+                {/* Branch setting */}
+                {data.branch ? (
+                    <div className="flex flex-col gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+                        <span className="text-sm font-medium text-neutral-700 sm:w-56">This branch ({data.branch.name}):</span>
+                        <div className="flex flex-wrap items-center gap-x-4" role="radiogroup" aria-label="Branch fee receipt SMS">
+                            {(['COMMON', 'ON', 'OFF'] as FeeBranchMode[]).map(m => (
+                                <label key={m} className="flex min-h-[2.25rem] items-center gap-1.5 text-sm text-neutral-700">
+                                    <input type="radio" name="fee-branch-mode" checked={branchMode === m}
+                                        disabled={!data.can_edit_branch} onChange={() => setBranchMode(m)}
+                                        className="h-4 w-4 accent-primary-600" />
+                                    {m === 'COMMON' ? 'Use common' : m === 'ON' ? 'On' : 'Off'}
+                                </label>
+                            ))}
+                        </div>
+                        {branchMode === 'ON' && (
+                            <select value={branchEvent} disabled={!data.can_edit_branch || data.branch_events.length === 0}
+                                aria-label="Branch fee receipt event"
+                                onChange={e => setBranchEvent(Number(e.target.value))} className={selectCls}>
+                                {data.branch_events.length === 0 && <option value={0}>No Fee receipt event</option>}
+                                {data.branch_events.map(ev => (
+                                    <option key={ev.id} value={ev.id}>{ev.name}{ev.is_common ? ' (common)' : ''}</option>
+                                ))}
+                            </select>
+                        )}
+                        {data.can_edit_branch && (
+                            <button type="button" onClick={() => save('branch')} disabled={saving !== ''}
+                                className="btn btn-primary btn-sm w-full sm:w-auto">
+                                {saving === 'branch' ? 'Saving…' : 'Save'}
+                            </button>
+                        )}
+                    </div>
+                ) : (
+                    <p className="text-xs text-neutral-500">Select a branch in the top bar to set its fee receipt option.</p>
+                )}
 
-            {error  && <div className="p-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
-            {notice && <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-sm text-emerald-700">{notice}</div>}
-        </div>
+                {status && (
+                    <div className={`rounded-lg px-3 py-2 text-sm ${
+                        status.ready ? 'bg-accent-50 text-accent-800'
+                        : status.on ? 'bg-warning-50 text-warning-800'
+                        : 'bg-neutral-50 text-neutral-600'}`}>
+                        {status.ready ? '✅ ' : status.on ? '⚠ ' : 'ℹ '}{status.message}
+                    </div>
+                )}
+
+                {error  && <Alert tone="danger">{error}</Alert>}
+                {notice && <Alert tone="success">{notice}</Alert>}
+            </div>
+        </section>
     );
 };
 
@@ -1496,12 +1517,12 @@ const EventsTab: React.FC = () => {
 
     const toggleActive = async (ev: SmsEventRow) => {
         const action = ev.is_active ? 'Deactivate' : 'Activate';
-        if (!window.confirm(`${action} event "${ev.name}"?`)) return;
+        if (!(await confirmDialog(`${action} event "${ev.name}"?`))) return;
         try {
             await api.patch(`/sms/events/${ev.id}/active`, { is_active: !ev.is_active });
             await load();
         } catch (e: any) {
-            alert(e.response?.data?.error || e.message);
+            notify(e.response?.data?.error || e.message, 'error');
         }
     };
 
@@ -1512,91 +1533,91 @@ const EventsTab: React.FC = () => {
             const res = await api.get(`/sms/events/${ev.id}/history`);
             setHistory(res.data || []);
         } catch (e: any) {
-            alert(e.response?.data?.error || e.message);
+            notify(e.response?.data?.error || e.message, 'error');
             setHistoryFor(null);
         }
     };
 
-    const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-md text-sm disabled:bg-gray-100';
+    const inputCls = 'input disabled:bg-neutral-100';
 
     // ── Editor view ──────────────────────────────────────────────────────────
     if (showForm) {
         const allVars = [...(currentType?.variables || []),
                          ...(currentType?.allows_custom_fields ? form.custom_fields : [])];
         return (
-            <div className="space-y-4 max-w-3xl">
-                <div className="flex items-center justify-between">
-                    <h3 className="text-base font-semibold text-gray-800">
+            <div className="card card-body max-w-3xl space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="section-title min-w-0 break-words">
                         {editing ? `Edit event: ${editing.name}` : 'New event'}
                     </h3>
-                    <button onClick={() => setShowForm(false)}
-                        className="text-sm text-gray-500 border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-50">
+                    <button type="button" onClick={() => setShowForm(false)}
+                        className="btn btn-secondary btn-sm">
                         ← Back to list
                     </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Event name</label>
-                        <input value={form.name} maxLength={150} placeholder="e.g. Circular, PTM Reminder"
+                        <label htmlFor="sms-ev-name" className="label">Event name</label>
+                        <input id="sms-ev-name" value={form.name} maxLength={150} placeholder="e.g. Circular, PTM Reminder"
                             onChange={e => setForm(x => ({ ...x, name: e.target.value }))} className={inputCls} />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-                        <select value={form.event_type} disabled={!!editing}
+                        <label htmlFor="sms-ev-type" className="label">Type</label>
+                        <select id="sms-ev-type" value={form.event_type} disabled={!!editing}
                             onChange={e => setForm(x => ({ ...x, event_type: e.target.value }))} className={inputCls}>
                             {types.map(t => <option key={t.code} value={t.code}>{t.label}</option>)}
                         </select>
-                        <p className="text-xs text-gray-400 mt-1">
+                        <p className="field-hint">
                             {editing ? "Type can't be changed after creation." : currentType?.description}
                         </p>
                     </div>
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Applies to</label>
+                    <label className="label">Applies to</label>
                     <div className="flex flex-wrap gap-5">
-                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <label className="flex items-center gap-2 text-sm text-neutral-700">
                             <input type="radio" name="event-scope" checked={form.is_common}
                                 disabled={!!editing || !data?.can_create_common}
                                 onChange={() => setForm(x => ({ ...x, is_common: true }))}
-                                className="h-4 w-4 accent-violet-600" />
+                                className="h-4 w-4 accent-primary-600" />
                             Common for all branches
                         </label>
-                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <label className="flex items-center gap-2 text-sm text-neutral-700">
                             <input type="radio" name="event-scope" checked={!form.is_common}
                                 disabled={!!editing || !data?.can_create_branch}
                                 onChange={() => setForm(x => ({ ...x, is_common: false }))}
-                                className="h-4 w-4 accent-violet-600" />
+                                className="h-4 w-4 accent-primary-600" />
                             {editing && !editing.is_common
                                 ? `Only ${editing.applies_to}`
                                 : data?.branch ? `Only ${data.branch.name}` : 'Only one branch (select it in the top bar)'}
                         </label>
                     </div>
-                    {editing && <p className="text-xs text-gray-400 mt-1">"Applies to" can't be changed after creation.</p>}
+                    {editing && <p className="field-hint">"Applies to" can't be changed after creation.</p>}
                 </div>
 
                 {currentType?.allows_custom_fields && (
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Extra fields <span className="text-gray-400 font-normal">(typed when sending, max {MAX_EVENT_FIELDS})</span>
+                        <label className="label">
+                            Extra fields <span className="text-neutral-500 font-normal">(typed when sending, max {MAX_EVENT_FIELDS})</span>
                         </label>
                         <div className="flex flex-wrap gap-1.5 mb-2">
                             {form.custom_fields.map(f => (
-                                <span key={f} className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono rounded-md bg-violet-50 text-violet-700 border border-violet-200">
+                                <span key={f} className="inline-flex items-center gap-1 px-2 py-1 text-xs font-mono rounded-md bg-primary-50 text-primary-700 border border-primary-200">
                                     {`{${f}}`}
-                                    <button type="button" onClick={() => removeField(f)} className="text-violet-400 hover:text-red-500">✕</button>
+                                    <button type="button" onClick={() => removeField(f)} aria-label={`Remove field ${f}`} className="-mr-1 inline-flex h-6 w-6 items-center justify-center rounded text-primary-500 hover:bg-primary-100 hover:text-danger-600"><span aria-hidden="true">✕</span></button>
                                 </span>
                             ))}
-                            {form.custom_fields.length === 0 && <span className="text-xs text-gray-400">No extra fields yet.</span>}
+                            {form.custom_fields.length === 0 && <span className="text-xs text-neutral-500">No extra fields yet.</span>}
                         </div>
                         <div className="flex gap-2 max-w-md">
-                            <input value={newField} placeholder="e.g. circular_text"
+                            <input value={newField} placeholder="e.g. circular_text" aria-label="New extra field name"
                                 onChange={e => setNewField(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addField(); } }}
                                 className={inputCls} />
                             <button type="button" onClick={addField}
-                                className="px-3 text-sm border border-gray-300 rounded-md hover:bg-gray-50 whitespace-nowrap">
+                                className="btn btn-secondary">
                                 + Add
                             </button>
                         </div>
@@ -1604,37 +1625,37 @@ const EventsTab: React.FC = () => {
                 )}
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Variables templates can use <span className="text-gray-400 font-normal">(for information)</span>
+                    <label className="label">
+                        Variables templates can use <span className="text-neutral-500 font-normal">(for information)</span>
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                         {allVars.map(v => (
-                            <span key={v} className="px-2 py-1 text-xs font-mono rounded-md bg-gray-50 text-gray-600 border border-gray-200">{`{${v}}`}</span>
+                            <span key={v} className="px-2 py-1 text-xs font-mono rounded-md bg-neutral-50 text-neutral-600 border border-neutral-200">{`{${v}}`}</span>
                         ))}
                     </div>
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Description (optional)</label>
-                    <input value={form.description} maxLength={255}
+                    <label htmlFor="sms-ev-desc" className="label">Description (optional)</label>
+                    <input id="sms-ev-desc" value={form.description} maxLength={255}
                         onChange={e => setForm(x => ({ ...x, description: e.target.value }))} className={inputCls} />
                 </div>
 
-                <label className="flex items-center gap-2 text-sm text-gray-700">
-                    <input type="checkbox" checked={form.is_active} className="h-4 w-4 accent-violet-600"
+                <label className="flex items-center gap-2 text-sm text-neutral-700">
+                    <input type="checkbox" checked={form.is_active} className="h-4 w-4 accent-primary-600"
                         onChange={e => setForm(x => ({ ...x, is_active: e.target.checked }))} />
                     Active
                 </label>
 
-                {formError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{formError}</div>}
+                {formError && <Alert tone="danger">{formError}</Alert>}
 
-                <div className="flex gap-3">
-                    <button onClick={handleSave} disabled={saving}
-                        className="bg-violet-600 hover:bg-violet-700 text-white px-5 py-2 rounded-md text-sm font-medium disabled:bg-gray-400">
+                <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+                    <button type="button" onClick={handleSave} disabled={saving}
+                        className="btn btn-primary">
                         {saving ? 'Saving…' : editing ? 'Save changes' : 'Create event'}
                     </button>
-                    <button onClick={() => setShowForm(false)}
-                        className="px-5 py-2 rounded-md text-sm border border-gray-300 hover:bg-gray-50">
+                    <button type="button" onClick={() => setShowForm(false)}
+                        className="btn btn-secondary">
                         Cancel
                     </button>
                 </div>
@@ -1645,93 +1666,101 @@ const EventsTab: React.FC = () => {
     // ── List view ────────────────────────────────────────────────────────────
     const canCreate = !!data && (data.can_create_common || data.can_create_branch);
     return (
-                <div className="space-y-4">
+        <div className="space-y-4">
             <FeeReceiptCard key={(data?.events || []).map(e => `${e.id}${e.is_active ? 'a' : 'i'}`).join(',')} />
 
-            <div className="flex flex-wrap items-end gap-3">
-                <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
-                    <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-                        className="px-3 py-2 border border-gray-300 rounded-md text-sm">
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="all">All</option>
-                    </select>
+            <div className="card card-body">
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                    <div className="w-full sm:w-40">
+                        <label htmlFor="sms-ev-filter-status" className="label">Status</label>
+                        <select id="sms-ev-filter-status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
+                            className="select">
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="all">All</option>
+                        </select>
+                    </div>
+                    {data && (
+                        <span className="text-sm text-neutral-500 sm:pb-2.5">
+                            {data.school_name}{data.branch ? ` › ${data.branch.name}` : ' › All branches'}
+                        </span>
+                    )}
+                    <div className="hidden flex-1 sm:block" />
+                    <div className="flex gap-2">
+                        <button type="button" onClick={load} disabled={loading}
+                            className="btn btn-secondary flex-1 sm:flex-none">
+                            ↻ Refresh
+                        </button>
+                        {canCreate && (
+                            <button type="button" onClick={openNew} disabled={types.length === 0}
+                                className="btn btn-primary flex-1 sm:flex-none">
+                                + New event
+                            </button>
+                        )}
+                    </div>
                 </div>
-                {data && (
-                    <span className="text-sm text-gray-500 pb-2">
-                        {data.school_name}{data.branch ? ` › ${data.branch.name}` : ' › All branches'}
-                    </span>
-                )}
-                <div className="flex-1" />
-                <button onClick={load} disabled={loading}
-                    className="text-xs text-gray-500 border border-gray-300 px-3 py-2 rounded-md hover:bg-gray-50">
-                    ↻ Refresh
-                </button>
-                {canCreate && (
-                    <button onClick={openNew} disabled={types.length === 0}
-                        className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded-md text-sm font-medium disabled:bg-gray-300">
-                        + New event
-                    </button>
-                )}
             </div>
 
-            {error && <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">{error}</div>}
+            {error && <Alert tone="warning">{error}</Alert>}
 
             {!error && (
-                <div className="border rounded-lg overflow-x-auto">
-                    <table className="min-w-full text-sm divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
+                <div className="table-wrap">
+                    <table className="data-table table-stack">
+                        <thead>
                             <tr>
                                 {['Name', 'Type', 'Applies to', 'Extra fields', 'Status', 'Updated', ''].map(h => (
-                                    <th key={h} className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">{h}</th>
+                                    <th key={h} className={h ? undefined : 'actions'}>{h || <span className="sr-only">Actions</span>}</th>
                                 ))}
                             </tr>
                         </thead>
-                        <tbody className="bg-white divide-y divide-gray-100">
+                        <tbody>
                             {(data?.events || []).map(ev => (
-                                <tr key={ev.id} className="hover:bg-gray-50">
-                                    <td className="px-3 py-2">
-                                        <div className="font-medium text-gray-800">{ev.name}</div>
-                                        {ev.description && <div className="text-xs text-gray-400 truncate max-w-xs">{ev.description}</div>}
+                                <tr key={ev.id}>
+                                    <td data-label="Name" data-primary>
+                                        <div className="min-w-0">
+                                            <div className="font-medium text-neutral-900">{ev.name}</div>
+                                            {ev.description && <div className="max-w-xs truncate text-xs font-normal text-neutral-500">{ev.description}</div>}
+                                        </div>
                                     </td>
-                                    <td className="px-3 py-2 text-gray-600">{ev.type_label}</td>
-                                    <td className="px-3 py-2">
-                                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ev.is_common ? 'bg-blue-50 text-blue-700' : 'bg-violet-50 text-violet-700'}`}>
+                                    <td data-label="Type" className="text-neutral-600">{ev.type_label}</td>
+                                    <td data-label="Applies to">
+                                        <span className={`badge ${ev.is_common ? 'badge-primary' : 'badge-neutral'}`}>
                                             {ev.applies_to}
                                         </span>
                                     </td>
-                                    <td className="px-3 py-2 text-xs font-mono text-gray-500">
+                                    <td data-label="Extra fields" className="font-mono text-xs text-neutral-500">
                                         {ev.custom_fields.length ? ev.custom_fields.map(f => `{${f}}`).join(' ') : '—'}
                                     </td>
-                                    <td className="px-3 py-2">
-                                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ev.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                                    <td data-label="Status">
+                                        <span className={`badge badge-dot ${ev.is_active ? 'badge-success' : 'badge-neutral'}`}>
                                             {ev.is_active ? 'Active' : 'Inactive'}
                                         </span>
                                     </td>
-                                    <td className="px-3 py-2 text-xs text-gray-500 whitespace-nowrap">
+                                    <td data-label="Updated" className="text-xs text-neutral-500 sm:whitespace-nowrap">
                                         {ev.updated_at}{ev.updated_by ? ` · ${ev.updated_by}` : ''}
                                     </td>
-                                    <td className="px-3 py-2 whitespace-nowrap text-right space-x-2">
-                                        {canEdit && <button onClick={() => openEdit(ev)} className="text-xs text-violet-600 hover:underline">Edit</button>}
-                                        {canToggle && (
-                                            <button onClick={() => toggleActive(ev)} className="text-xs text-gray-600 hover:underline">
-                                                {ev.is_active ? 'Deactivate' : 'Activate'}
-                                            </button>
-                                        )}
-                                        <button onClick={() => openHistory(ev)} className="text-xs text-gray-500 hover:underline">History</button>
+                                    <td className="actions">
+                                        <div className="inline-flex flex-wrap justify-end gap-1">
+                                            {canEdit && <button type="button" onClick={() => openEdit(ev)} className="btn btn-ghost btn-sm text-primary-700">Edit</button>}
+                                            {canToggle && (
+                                                <button type="button" onClick={() => toggleActive(ev)} className="btn btn-ghost btn-sm">
+                                                    {ev.is_active ? 'Deactivate' : 'Activate'}
+                                                </button>
+                                            )}
+                                            <button type="button" onClick={() => openHistory(ev)} className="btn btn-ghost btn-sm">History</button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}
                             {(data?.events || []).length === 0 && !loading && (
                                 <tr>
-                                    <td colSpan={7} className="px-3 py-10 text-center text-gray-400 text-sm">
-                                        No events yet. Create one to start sending this kind of SMS.
+                                    <td colSpan={7}>
+                                        <EmptyState title="No events yet." description="Create one to start sending this kind of SMS." />
                                     </td>
                                 </tr>
                             )}
                             {loading && (
-                                <tr><td colSpan={7} className="px-3 py-6 text-center text-gray-400 text-sm">Loading…</td></tr>
+                                <tr><td colSpan={7}><LoadingState className="!py-6" /></td></tr>
                             )}
                         </tbody>
                     </table>
@@ -1739,35 +1768,29 @@ const EventsTab: React.FC = () => {
             )}
 
             {historyFor && (
-                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={() => setHistoryFor(null)}>
-                    <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto p-5" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-between mb-4">
-                            <h4 className="font-semibold text-gray-800">History: {historyFor.name}</h4>
-                            <button onClick={() => setHistoryFor(null)} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
-                        </div>
-                        {history.length === 0 && <p className="text-sm text-gray-400">Loading…</p>}
-                        <div className="space-y-3">
-                            {history.map((h, i) => (
-                                <div key={i} className="border rounded-lg p-3">
-                                    <div className="flex justify-between text-xs text-gray-500 mb-1">
-                                        <span><strong className="text-gray-700">{h.user}</strong> · {h.action}</span>
-                                        <span>{h.when}</span>
-                                    </div>
-                                    {Object.entries(h.changes).map(([field, c]) => (
-                                        <div key={field} className="text-xs text-gray-600 mt-1">
-                                            <span className="font-medium">{EVENT_HISTORY_LABEL[field] || field}:</span>{' '}
-                                            <span className="line-through text-red-400">{JSON.stringify(c.from ?? '—')}</span>{' → '}
-                                            <span className="text-emerald-700">{JSON.stringify(c.to ?? '—')}</span>
-                                        </div>
-                                    ))}
-                                    {h.action === 'CREATE' && Object.keys(h.changes).length === 0 && (
-                                        <div className="text-xs text-gray-400">Event created</div>
-                                    )}
+                <Modal open onClose={() => setHistoryFor(null)} title={`History: ${historyFor.name}`} size="md">
+                    {history.length === 0 && <LoadingState className="!py-6" />}
+                    <div className="space-y-3">
+                        {history.map((h, i) => (
+                            <div key={i} className="rounded-lg border border-neutral-200 p-3">
+                                <div className="mb-1 flex flex-wrap justify-between gap-x-3 text-xs text-neutral-500">
+                                    <span><strong className="text-neutral-800">{h.user}</strong> · {h.action}</span>
+                                    <span>{h.when}</span>
                                 </div>
-                            ))}
-                        </div>
+                                {Object.entries(h.changes).map(([field, c]) => (
+                                    <div key={field} className="mt-1 break-words text-xs text-neutral-600">
+                                        <span className="font-medium">{EVENT_HISTORY_LABEL[field] || field}:</span>{' '}
+                                        <span className="text-danger-500 line-through">{JSON.stringify(c.from ?? '—')}</span>{' → '}
+                                        <span className="text-accent-700">{JSON.stringify(c.to ?? '—')}</span>
+                                    </div>
+                                ))}
+                                {h.action === 'CREATE' && Object.keys(h.changes).length === 0 && (
+                                    <div className="text-xs text-neutral-500">Event created</div>
+                                )}
+                            </div>
+                        ))}
                     </div>
-                </div>
+                </Modal>
             )}
         </div>
     );
@@ -1923,7 +1946,7 @@ const SendSmsTab: React.FC<{ canSend: boolean }> = ({ canSend }) => {
 
     const handleSend = async () => {
         if (!preview) return;
-        if (!window.confirm(`Send "${event?.name}" SMS to ${preview.count} parent(s)?`)) return;
+        if (!(await confirmDialog(`Send "${event?.name}" SMS to ${preview.count} parent(s)?`))) return;
         setBusy(true);
         setError('');
         try {
@@ -1938,212 +1961,212 @@ const SendSmsTab: React.FC<{ canSend: boolean }> = ({ canSend }) => {
         }
     };
 
-    const inputCls = 'w-full px-3 py-2 border border-gray-300 rounded-md text-sm';
-
-    if (loadingOptions && !options) return <p className="text-center text-gray-400 text-sm py-8">Loading…</p>;
+    if (loadingOptions && !options) return <div className="card"><LoadingState /></div>;
     if (!options) {
-        return <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">{optionsError || 'Could not load SMS options.'}</div>;
+        return <Alert tone="warning">{optionsError || 'Could not load SMS options.'}</Alert>;
     }
 
     return (
-        <div className="space-y-5">
-            {/* Branch / account status */}
-            {!options.branch ? (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">{options.account_message}</div>
-            ) : !options.account_ready ? (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-                    ⚠ {options.account_message}. Ask your admin to set it up in <strong>SMS Account</strong>.
-                </div>
-            ) : null}
+        <div className="card">
+            <div className="card-body space-y-5">
+                {/* Branch / account status */}
+                {!options.branch ? (
+                    <Alert tone="warning">{options.account_message}</Alert>
+                ) : !options.account_ready ? (
+                    <Alert tone="warning">
+                        ⚠ {options.account_message}. Ask your admin to set it up in <strong>SMS Account</strong>.
+                    </Alert>
+                ) : null}
 
-            {!canSend && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-                    You can view this screen but don't have permission to send SMS.
-                </div>
-            )}
+                {!canSend && (
+                    <Alert tone="warning">
+                        You can view this screen but don't have permission to send SMS.
+                    </Alert>
+                )}
 
-            {/* Step 1: event */}
-            <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-[280px]">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">1. Event</label>
-                    <select value={eventId} onChange={e => setEventId(Number(e.target.value))} className={inputCls}
-                        disabled={options.events.length === 0}>
-                        {options.events.length === 0 && <option value={0}>No events available</option>}
-                        {options.events.map(ev => (
-                            <option key={ev.id} value={ev.id}>
-                                {ev.name} · {ev.type_label}{ev.ready ? '' : ' (not ready)'}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-                <button onClick={loadOptions} disabled={loadingOptions}
-                    className="text-xs text-gray-500 border border-gray-300 px-3 py-2 rounded-md hover:bg-gray-50">
-                    ↻ Refresh
-                </button>
-            </div>
-
-            {options.branch && options.events.length === 0 && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-                    No events for this branch yet. Create events in <strong>Events</strong> and templates in <strong>Templates</strong>.
-                </div>
-            )}
-
-            {event && !event.ready && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-                    <div className="font-medium mb-1">This event can't be sent yet:</div>
-                    <ul className="list-disc ml-5">{event.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
-                </div>
-            )}
-
-            {event && event.ready && (
-                <>
-                    {/* Step 2: recipients */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-                        {event.event_type === 'ABSENT' && (
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">2. Attendance date</label>
-                                <input type="date" value={date} max={todayStr()} className={inputCls}
-                                    onChange={e => { setDate(e.target.value); resetList(); }} />
-                            </div>
-                        )}
-                        {event.event_type === 'FEE_DUE' && (
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">2. Dues up to</label>
-                                <input type="date" value={cutoffDate} max={todayStr()} className={inputCls}
-                                    onChange={e => { setCutoffDate(e.target.value); resetList(); }} />
-                            </div>
-                        )}
-                        {event.event_type !== 'FEE_DUE' && (
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    {event.event_type === 'GENERAL' ? '2. Class' : 'Class (optional)'}
-                                </label>
-                                <select value={selectedClass} className={inputCls}
-                                    onChange={e => { setSelectedClass(e.target.value); resetList(); }}>
-                                    <option value="">All classes</option>
-                                    {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                                </select>
-                            </div>
-                        )}
-                        <button onClick={loadRecipients} disabled={loadingList}
-                            className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded-md text-sm disabled:bg-gray-400">
-                            {loadingList ? 'Loading…'
-                                : event.event_type === 'ABSENT' ? 'Get absent students'
-                                : event.event_type === 'FEE_DUE' ? 'Get overdue students'
-                                : 'Load students'}
-                        </button>
+                {/* Step 1: event */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="w-full sm:w-80">
+                        <label htmlFor="sms-send-event" className="label">1. Event</label>
+                        <select id="sms-send-event" value={eventId} onChange={e => setEventId(Number(e.target.value))} className="select"
+                            disabled={options.events.length === 0}>
+                            {options.events.length === 0 && <option value={0}>No events available</option>}
+                            {options.events.map(ev => (
+                                <option key={ev.id} value={ev.id}>
+                                    {ev.name} · {ev.type_label}{ev.ready ? '' : ' (not ready)'}
+                                </option>
+                            ))}
+                        </select>
                     </div>
-
-                    {/* Step 3: extra fields (General) */}
-                    {event.custom_fields.length > 0 && (
-                        <div className="space-y-2">
-                            <label className="block text-sm font-medium text-gray-700">3. Message details</label>
-                            {event.custom_fields.map(f => (
-                                <div key={f}>
-                                    <label className="block text-xs text-gray-500 mb-1 font-mono">{`{${f}}`}</label>
-                                    <textarea rows={2} maxLength={500} value={fields[f] || ''} className={inputCls}
-                                        onChange={e => { setPreview(null); setFields(x => ({ ...x, [f]: e.target.value })); }} />
-                                </div>
-                            ))}
-                            <p className="text-xs text-amber-700">⚠ Your DLT template may limit how long each variable can be.</p>
-                        </div>
-                    )}
-
-                    {/* Recipient list */}
-                    {recipients.length > 0 && (
-                        <div className="border rounded-lg overflow-hidden">
-                            <div className="p-2 bg-gray-50 border-b flex items-center gap-3">
-                                <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer select-none">
-                                    <input type="checkbox" checked={selected.size === recipients.length}
-                                        ref={el => { if (el) el.indeterminate = selected.size > 0 && selected.size < recipients.length; }}
-                                        onChange={e => toggleAll(e.target.checked)} className="h-3.5 w-3.5 accent-violet-600" />
-                                    Select all ({recipients.length})
-                                </label>
-                                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">{selected.size} selected</span>
-                            </div>
-                            <div className="max-h-80 overflow-y-auto">
-                                <table className="min-w-full text-sm divide-y divide-gray-200">
-                                    <thead className="bg-gray-50 sticky top-0">
-                                        <tr>
-                                            <th className="px-3 py-2 w-8"></th>
-                                            <th className="px-3 py-2 text-left font-medium text-gray-500">Name</th>
-                                            <th className="px-3 py-2 text-left font-medium text-gray-500">Class</th>
-                                            <th className="px-3 py-2 text-left font-medium text-gray-500">Phone</th>
-                                            {event.event_type === 'FEE_DUE' && <th className="px-3 py-2 text-right font-medium text-gray-500">Overdue</th>}
-                                        </tr>
-                                    </thead>
-                                    <tbody className="bg-white divide-y divide-gray-100">
-                                        {recipients.map(r => (
-                                            <tr key={r.student_id} className="hover:bg-gray-50">
-                                                <td className="px-3 py-2">
-                                                    <input type="checkbox" checked={selected.has(r.student_id)}
-                                                        onChange={() => toggleOne(r.student_id)} className="h-4 w-4 accent-violet-600 cursor-pointer" />
-                                                </td>
-                                                <td className="px-3 py-2 font-medium">{r.name}</td>
-                                                <td className="px-3 py-2 text-gray-600">{r.cls}</td>
-                                                <td className="px-3 py-2 text-gray-500">{r.phone}</td>
-                                                {event.event_type === 'FEE_DUE' && <td className="px-3 py-2 text-right text-red-600 font-semibold">{r.info}</td>}
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    )}
-                    {listLoaded && recipients.length === 0 && (
-                        <p className="text-center text-gray-400 text-sm py-6">No students found.</p>
-                    )}
-
-                    {/* Step 4: preview → send */}
-                    {recipients.length > 0 && (
-                        <div className="flex flex-wrap gap-3">
-                            <button onClick={handlePreview} disabled={busy || selected.size === 0}
-                                className="border border-violet-600 text-violet-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-violet-50 disabled:opacity-40">
-                                {busy && !preview ? 'Checking…' : '👁 Preview'}
-                            </button>
-                            <button onClick={handleSend}
-                                disabled={!canSend || busy || !preview || !!preview.problem}
-                                className="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-md text-sm font-medium disabled:bg-gray-300">
-                                {busy && preview ? 'Sending…' : `📱 Send${preview ? ` to ${preview.count}` : ''}`}
-                            </button>
-                        </div>
-                    )}
-
-                    {preview && (
-                        <div className="border rounded-xl p-4 bg-gray-50 space-y-2 max-w-2xl">
-                            <div className="text-xs text-gray-500">
-                                Preview for <strong>{preview.student}</strong> · {preview.count} parent(s) will receive this SMS
-                            </div>
-                            {preview.text && (
-                                <div className="bg-white rounded-xl rounded-tl-none shadow-sm p-3 text-sm text-gray-800 whitespace-pre-wrap break-words">
-                                    {preview.text}
-                                </div>
-                            )}
-                            {preview.problem && (
-                                <div className="text-sm text-red-600">⚠ {preview.problem}</div>
-                            )}
-                        </div>
-                    )}
-                </>
-            )}
-
-            {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">{error}</div>}
-
-            {result && (
-                <div className="space-y-2">
-                    <ResultBar result={result} />
-                    {result.results.filter(r => r.status !== 'sent').length > 0 && (
-                        <div className="border rounded-lg p-3 text-sm max-h-60 overflow-y-auto">
-                            <div className="font-medium text-gray-700 mb-1">Not sent:</div>
-                            {result.results.filter(r => r.status !== 'sent').map(r => (
-                                <div key={r.student_id} className="text-gray-600">
-                                    {r.name} — <span className={r.status === 'failed' ? 'text-red-600' : 'text-amber-600'}>{r.status}</span>: {r.reason}
-                                </div>
-                            ))}
-                        </div>
-                    )}
+                    <button type="button" onClick={loadOptions} disabled={loadingOptions}
+                        className="btn btn-secondary w-full sm:w-auto">
+                        ↻ Refresh
+                    </button>
                 </div>
-            )}
+
+                {options.branch && options.events.length === 0 && (
+                    <Alert tone="warning">
+                        No events for this branch yet. Create events in <strong>Events</strong> and templates in <strong>Templates</strong>.
+                    </Alert>
+                )}
+
+                {event && !event.ready && (
+                    <Alert tone="warning" title="This event can't be sent yet:">
+                        <ul className="ml-5 list-disc">{event.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                    </Alert>
+                )}
+
+                {event && event.ready && (
+                    <>
+                        {/* Step 2: recipients */}
+                        <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {event.event_type === 'ABSENT' && (
+                                <div>
+                                    <label htmlFor="sms-send-date" className="label">2. Attendance date</label>
+                                    <input id="sms-send-date" type="date" value={date} max={todayStr()} className="input"
+                                        onChange={e => { setDate(e.target.value); resetList(); }} />
+                                </div>
+                            )}
+                            {event.event_type === 'FEE_DUE' && (
+                                <div>
+                                    <label htmlFor="sms-send-cutoff" className="label">2. Dues up to</label>
+                                    <input id="sms-send-cutoff" type="date" value={cutoffDate} max={todayStr()} className="input"
+                                        onChange={e => { setCutoffDate(e.target.value); resetList(); }} />
+                                </div>
+                            )}
+                            {event.event_type !== 'FEE_DUE' && (
+                                <div>
+                                    <label htmlFor="sms-send-class" className="label">
+                                        {event.event_type === 'GENERAL' ? '2. Class' : 'Class (optional)'}
+                                    </label>
+                                    <select id="sms-send-class" value={selectedClass} className="select"
+                                        onChange={e => { setSelectedClass(e.target.value); resetList(); }}>
+                                        <option value="">All classes</option>
+                                        {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                    </select>
+                                </div>
+                            )}
+                            <button type="button" onClick={loadRecipients} disabled={loadingList}
+                                className="btn btn-primary w-full sm:w-auto sm:justify-self-start">
+                                {loadingList ? 'Loading…'
+                                    : event.event_type === 'ABSENT' ? 'Get absent students'
+                                    : event.event_type === 'FEE_DUE' ? 'Get overdue students'
+                                    : 'Load students'}
+                            </button>
+                        </div>
+
+                        {/* Step 3: extra fields (General) */}
+                        {event.custom_fields.length > 0 && (
+                            <div className="space-y-2">
+                                <p className="label !mb-0">3. Message details</p>
+                                {event.custom_fields.map(f => (
+                                    <div key={f}>
+                                        <label htmlFor={`sms-send-field-${f}`} className="mb-1 block font-mono text-xs text-neutral-500">{`{${f}}`}</label>
+                                        <textarea id={`sms-send-field-${f}`} rows={2} maxLength={500} value={fields[f] || ''} className="textarea"
+                                            onChange={e => { setPreview(null); setFields(x => ({ ...x, [f]: e.target.value })); }} />
+                                    </div>
+                                ))}
+                                <p className="field-hint text-warning-700">⚠ Your DLT template may limit how long each variable can be.</p>
+                            </div>
+                        )}
+
+                        {/* Recipient list */}
+                        {recipients.length > 0 && (
+                            <div className="overflow-hidden rounded-lg border border-neutral-200">
+                                <div className="flex flex-wrap items-center gap-3 border-b border-neutral-200 bg-neutral-50 px-3 py-2">
+                                    <label className="flex min-h-[2.25rem] cursor-pointer select-none items-center gap-2 text-sm text-neutral-700">
+                                        <input type="checkbox" checked={selected.size === recipients.length}
+                                            ref={el => { if (el) el.indeterminate = selected.size > 0 && selected.size < recipients.length; }}
+                                            onChange={e => toggleAll(e.target.checked)} className="h-4 w-4 accent-primary-600" />
+                                        Select all ({recipients.length})
+                                    </label>
+                                    <span className="badge badge-primary">{selected.size} selected</span>
+                                </div>
+                                <div className="table-wrap max-h-80 rounded-none border-0">
+                                    <table className="data-table table-sticky">
+                                        <thead>
+                                            <tr>
+                                                <th className="w-10"><span className="sr-only">Select</span></th>
+                                                <th>Name</th>
+                                                <th>Class</th>
+                                                <th>Phone</th>
+                                                {event.event_type === 'FEE_DUE' && <th className="num">Overdue</th>}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {recipients.map(r => (
+                                                <tr key={r.student_id}>
+                                                    <td>
+                                                        <input type="checkbox" checked={selected.has(r.student_id)}
+                                                            aria-label={`Select ${r.name}`}
+                                                            onChange={() => toggleOne(r.student_id)} className="h-5 w-5 cursor-pointer accent-primary-600 sm:h-4 sm:w-4" />
+                                                    </td>
+                                                    <td className="font-medium">{r.name}</td>
+                                                    <td className="text-neutral-600">{r.cls}</td>
+                                                    <td className="tabular-nums text-neutral-500">{r.phone}</td>
+                                                    {event.event_type === 'FEE_DUE' && <td className="num font-semibold text-danger-600">{r.info}</td>}
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+                        {listLoaded && recipients.length === 0 && (
+                            <EmptyState title="No students found." className="!py-8" />
+                        )}
+
+                        {/* Step 4: preview → send */}
+                        {recipients.length > 0 && (
+                            <div className="grid grid-cols-1 gap-2 xs:grid-cols-2 sm:flex sm:flex-wrap sm:gap-3">
+                                <button type="button" onClick={handlePreview} disabled={busy || selected.size === 0}
+                                    className="btn btn-secondary">
+                                    {busy && !preview ? 'Checking…' : '👁 Preview'}
+                                </button>
+                                <button type="button" onClick={handleSend}
+                                    disabled={!canSend || busy || !preview || !!preview.problem}
+                                    className="btn btn-primary">
+                                    {busy && preview ? 'Sending…' : `📱 Send${preview ? ` to ${preview.count}` : ''}`}
+                                </button>
+                            </div>
+                        )}
+
+                        {preview && (
+                            <div className="max-w-2xl space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                                <div className="text-xs text-neutral-500">
+                                    Preview for <strong>{preview.student}</strong> · {preview.count} parent(s) will receive this SMS
+                                </div>
+                                {preview.text && (
+                                    <div className="whitespace-pre-wrap break-words rounded-xl rounded-tl-none border border-neutral-200 bg-white p-3 text-sm text-neutral-800">
+                                        {preview.text}
+                                    </div>
+                                )}
+                                {preview.problem && (
+                                    <div className="text-sm text-danger-600" role="alert">⚠ {preview.problem}</div>
+                                )}
+                            </div>
+                        )}
+                    </>
+                )}
+
+                {error && <Alert tone="danger">{error}</Alert>}
+
+                {result && (
+                    <div className="space-y-2">
+                        <ResultBar result={result} />
+                        {result.results.filter(r => r.status !== 'sent').length > 0 && (
+                            <div className="max-h-60 overflow-y-auto rounded-lg border border-neutral-200 p-3 text-sm">
+                                <div className="mb-1 font-medium text-neutral-800">Not sent:</div>
+                                {result.results.filter(r => r.status !== 'sent').map(r => (
+                                    <div key={r.student_id} className="break-words text-neutral-600">
+                                        {r.name} — <span className={r.status === 'failed' ? 'text-danger-600' : 'text-warning-600'}>{r.status}</span>: {r.reason}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                )}
+            </div>
         </div>
     );
 };
@@ -2172,52 +2195,47 @@ const SmsCenter: React.FC<SmsCenterProps> = ({ navigateTo }) => {
             case 'account':   return <AccountTab />;
             default:
                 return (
-                    <p className="text-center text-gray-400 text-sm py-8">
-                        You don't have access to any SMS Center tabs. Please contact your administrator.
-                    </p>
+                    <div className="card">
+                        <EmptyState
+                            title="You don't have access to any SMS Center tabs."
+                            description="Please contact your administrator."
+                        />
+                    </div>
                 );
         }
     };
 
     return (
-        <div className="min-h-screen bg-gray-100">
+        <div className="page">
             {/* Header */}
-            <div className="bg-white border-b px-6 py-4 flex items-center justify-between">
-                <div>
-                    <h1 className="text-xl font-semibold text-gray-800">SMS Center</h1>
-                    <p className="text-sm text-gray-500">Send attendance, fee, announcement and custom SMS</p>
-                </div>
-                <button onClick={() => navigateTo('administration')}
-                    className="text-sm text-gray-500 hover:text-gray-700 border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-50">
-                    ← Back
-                </button>
-            </div>
+            <PageHeader
+                title="SMS Center"
+                subtitle="Send attendance, fee, announcement and custom SMS"
+                actions={
+                    <button type="button" onClick={() => navigateTo('administration')} className="btn btn-secondary">
+                        ← Back
+                    </button>
+                }
+            />
 
             {/* Tabs */}
-            <div className="bg-white border-b px-6">
-                <div className="flex gap-1">
-                                        {visibleTabs.map(tab => (
-                        <button
-                            key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
-                                activeTab === tab.id
-                                    ? 'border-violet-600 text-violet-700'
-                                    : 'border-transparent text-gray-500 hover:text-gray-700'
-                            }`}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
+            <div className="tabs mb-4" role="tablist" aria-label="SMS Center sections">
+                {visibleTabs.map(tab => (
+                    <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        className="tab"
+                    >
+                        {tab.label}
+                    </button>
+                ))}
             </div>
 
             {/* Content */}
-            <div className="p-6">
-                <div className="bg-white rounded-lg border shadow-sm p-6">
-                    {renderTab()}
-                </div>
-            </div>
+            {renderTab()}
         </div>
     );
 };

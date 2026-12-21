@@ -2,6 +2,8 @@ import React from "react";
 import Login from "./components/Login";
 import Dashboard from "./components/Dashboard";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { FeedbackHost } from "./ui";
+import { OfflineBanner } from "./pwa/PwaUi";
 
 export type Page =
   | "dashboard"
@@ -88,8 +90,12 @@ const AppInner: React.FC = () => {
       {isAuthenticated ? (
         <Dashboard onLogout={handleLogout} initialPage={defaultPage} />
       ) : (
-        <Login onLoginSuccess={handleLoginSuccess} />
+        <>
+          <OfflineBanner />
+          <Login onLoginSuccess={handleLoginSuccess} />
+        </>
       )}
+      <FeedbackHost />
     </>
   );
 };

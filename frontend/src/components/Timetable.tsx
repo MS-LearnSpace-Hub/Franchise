@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { CalendarClock, Trash2, Plus, Copy, Check, X, Printer } from "lucide-react";
 import api from "../api";
 import { useAuth } from "../contexts/AuthContext";
+import { Alert, EmptyState, LoadingState } from "../ui";
 
 /* =========================================================================
    Timetable Module — single-file implementation
@@ -63,35 +64,35 @@ const ContextBar: React.FC<{
   onBranch: (v: string) => void; onClass: (v: string) => void; onSection: (v: string) => void; onYear: (v: string) => void;
   showSection?: boolean;
 }> = ({ branches, classes, sections, academicYears, branchId, classId, sectionId, yearId, onBranch, onClass, onSection, onYear, showSection = true }) => {
-  const cls = "border rounded px-3 py-2 text-sm w-full";
+  const cls = "select";
   return (
-    <div className={`grid grid-cols-1 sm:grid-cols-2 ${showSection ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3 mb-4`}>
+    <div className={`card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 ${showSection ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
       <div>
-        <label className="block text-xs font-medium text-gray-500 mb-1">Branch</label>
-        <select className={cls} value={branchId} onChange={(e) => onBranch(e.target.value)}>
+        <label htmlFor="tt-ctx-branch" className="label">Branch</label>
+        <select id="tt-ctx-branch" className={cls} value={branchId} onChange={(e) => onBranch(e.target.value)}>
           <option value="">Select Branch</option>
           {branches.map((b) => <option key={b.id} value={b.id}>{b.branch_name}</option>)}
         </select>
       </div>
       <div>
-        <label className="block text-xs font-medium text-gray-500 mb-1">Class</label>
-        <select className={cls} value={classId} onChange={(e) => onClass(e.target.value)}>
+        <label htmlFor="tt-ctx-class" className="label">Class</label>
+        <select id="tt-ctx-class" className={cls} value={classId} onChange={(e) => onClass(e.target.value)}>
           <option value="">Select Class</option>
           {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
       {showSection && (
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Section</label>
-          <select className={cls} value={sectionId} onChange={(e) => onSection(e.target.value)} disabled={!classId}>
+          <label htmlFor="tt-ctx-section" className="label">Section</label>
+          <select id="tt-ctx-section" className={cls} value={sectionId} onChange={(e) => onSection(e.target.value)} disabled={!classId}>
             <option value="">Select Section</option>
             {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
       )}
       <div>
-        <label className="block text-xs font-medium text-gray-500 mb-1">Academic Year</label>
-        <select className={cls} value={yearId} onChange={(e) => onYear(e.target.value)}>
+        <label htmlFor="tt-ctx-year" className="label">Academic Year</label>
+        <select id="tt-ctx-year" className={cls} value={yearId} onChange={(e) => onYear(e.target.value)}>
           <option value="">Select Year</option>
           {academicYears.map((y) => <option key={y.id} value={y.name}>{y.name}</option>)}
         </select>
@@ -247,28 +248,34 @@ const SubjectTeacherAssignmentView: React.FC<{ canWrite: boolean }> = ({ canWrit
         onBranch={ctx.setBranchId} onClass={ctx.setClassId} onSection={ctx.setSectionId} onYear={ctx.setYearName}
       />
 
-      {!ready && <div className="text-gray-400 text-sm py-10 text-center">Select Branch, Class, Section and Academic Year to continue.</div>}
+      {!ready && (
+        <div className="card">
+          <EmptyState title="Select Branch, Class, Section and Academic Year to continue." icon={<CalendarClock className="h-6 w-6" />} />
+        </div>
+      )}
 
       {ready && (
-        <div className="border rounded overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-gray-100">
+        <div className="space-y-3">
+          <div className="table-wrap">
+          <table className="data-table table-stack">
+            <thead>
               <tr>
-                <th className="text-left px-4 py-2">Subject</th>
-                <th className="text-left px-4 py-2">Teacher</th>
+                <th>Subject</th>
+                <th>Teacher</th>
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={2} className="px-4 py-6 text-center text-gray-400">Loading...</td></tr>}
+              {loading && <tr><td colSpan={2}><LoadingState className="w-full py-6" /></td></tr>}
               {!loading && rows.length === 0 && (
-                <tr><td colSpan={2} className="px-4 py-6 text-center text-gray-400">No subjects assigned to this class yet.</td></tr>
+                <tr><td colSpan={2}><EmptyState className="w-full py-8" title="No subjects assigned to this class yet." /></td></tr>
               )}
               {rows.map((r) => (
-                <tr key={r.subject_id} className="border-t">
-                  <td className="px-4 py-2 font-medium">{r.subject_name}</td>
-                  <td className="px-4 py-2">
+                <tr key={r.subject_id}>
+                  <td data-label="Subject" data-primary className="font-medium">{r.subject_name}</td>
+                  <td data-label="Teacher">
                     <select
-                      className="border rounded px-2 py-1 text-sm w-full max-w-xs"
+                      className="select w-full sm:max-w-xs"
+                      aria-label={`Teacher for ${r.subject_name}`}
                       value={r.teacher_id ?? ""}
                       disabled={!canWrite}
                       onChange={(e) => updateTeacher(r.subject_id, e.target.value ? Number(e.target.value) : null)}
@@ -281,13 +288,14 @@ const SubjectTeacherAssignmentView: React.FC<{ canWrite: boolean }> = ({ canWrit
               ))}
             </tbody>
           </table>
+          </div>
 
           {canWrite && rows.length > 0 && (
-            <div className="p-3 bg-gray-50 flex items-center gap-3">
-              <button onClick={save} disabled={saving} className="px-4 py-2 bg-[#337ab7] hover:bg-[#286090] text-white text-sm rounded disabled:opacity-50">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <button type="button" onClick={save} disabled={saving} className="btn btn-primary w-full sm:w-auto">
                 {saving ? "Saving..." : "Save Assignments"}
               </button>
-              {message && <span className="text-sm text-gray-600">{message}</span>}
+              {message && <span role="status" className="text-sm text-neutral-600">{message}</span>}
             </div>
           )}
         </div>
@@ -478,64 +486,70 @@ const TimetableBuilderView: React.FC<{ canWrite: boolean }> = ({ canWrite }) => 
         onBranch={ctx.setBranchId} onClass={ctx.setClassId} onSection={ctx.setSectionId} onYear={ctx.setYearName}
       />
 
-      {!ready && <div className="text-gray-400 text-sm py-10 text-center">Select Branch, Class, Section and Academic Year to continue.</div>}
+      {!ready && (
+        <div className="card">
+          <EmptyState title="Select Branch, Class, Section and Academic Year to continue." icon={<CalendarClock className="h-6 w-6" />} />
+        </div>
+      )}
 
       {ready && (
         <>
           {/* Day tabs */}
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Day of week">
             {DAYS.map((d) => (
               <button
+                type="button"
                 key={d.code}
                 onClick={() => setDay(d.code)}
-                className={`px-3 py-1.5 text-sm rounded-full border ${day === d.code ? "bg-[#337ab7] text-white border-[#337ab7]" : "text-gray-600 hover:bg-gray-100"}`}
+                aria-pressed={day === d.code}
+                className={`btn btn-sm rounded-full ${day === d.code ? "btn-primary" : "btn-secondary"}`}
               >
                 {d.label}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center justify-between mb-3">
-            <label className="flex items-center gap-2 text-sm">
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <label className="flex min-h-[2.25rem] items-center gap-2 text-sm text-neutral-800">
               <input type="checkbox" checked={isWorkingDay} disabled={!canWrite}
                 onChange={(e) => setIsWorkingDay(e.target.checked)} />
               This is a working day
             </label>
 
             {canWrite && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="relative">
-                  <button onClick={openDaysPanel} className="flex items-center gap-1 px-3 py-1.5 text-xs border rounded text-gray-600 hover:bg-gray-100">
-                    <Copy size={13} /> Copy to Other Days
+                  <button type="button" onClick={openDaysPanel} aria-expanded={showDaysPanel} className="btn btn-secondary btn-sm w-full sm:w-auto">
+                    <Copy size={13} aria-hidden="true" /> Copy to Other Days
                   </button>
                   {showDaysPanel && (
-                    <div className="absolute right-0 z-40 bg-white border shadow rounded p-3 w-56">
-                      <div className="text-xs font-semibold text-gray-500 mb-1">Select days ({day} stays as source)</div>
+                    <div className="absolute left-0 right-0 z-40 mt-1 rounded-lg border border-neutral-200 bg-white p-3 shadow-lg sm:left-auto sm:w-56">
+                      <div className="mb-1 text-xs font-semibold text-neutral-500">Select days ({day} stays as source)</div>
                       {DAYS.filter((d) => d.code !== day).map((d) => (
-                        <label key={d.code} className="flex items-center gap-2 text-xs py-1">
+                        <label key={d.code} className="flex items-center gap-2 py-1.5 text-[13px] text-neutral-800">
                           <input type="checkbox" checked={copyTargets.has(d.code)} onChange={() => toggleCopyTarget(d.code)} />
                           {d.label}
                         </label>
                       ))}
-                      <button onClick={copyToOtherDays} className="mt-2 w-full text-xs bg-[#337ab7] text-white rounded py-1">Copy</button>
+                      <button type="button" onClick={copyToOtherDays} className="btn btn-primary btn-sm mt-2 w-full">Copy</button>
                     </div>
                   )}
                 </div>
 
                 <div className="relative">
-                  <button onClick={openSectionsPanel} className="flex items-center gap-1 px-3 py-1.5 text-xs border rounded text-gray-600 hover:bg-gray-100">
-                    <Copy size={13} /> Copy to Classes/Sections
+                  <button type="button" onClick={openSectionsPanel} aria-expanded={showSectionsPanel} className="btn btn-secondary btn-sm w-full sm:w-auto">
+                    <Copy size={13} aria-hidden="true" /> Copy to Classes/Sections
                   </button>
                   {showSectionsPanel && (
-                    <div className="absolute right-0 z-40 bg-white border shadow rounded p-3 w-64 max-h-96 overflow-y-auto">
-                      <div className="text-xs font-semibold text-gray-500 mb-1">Copies the full week (all days built so far). Times &amp; periods only — subject/teacher not included.</div>
+                    <div className="absolute left-0 right-0 z-40 mt-1 max-h-[min(24rem,60dvh)] overflow-y-auto rounded-lg border border-neutral-200 bg-white p-3 shadow-lg sm:left-auto sm:w-64">
+                      <div className="mb-1 text-xs font-semibold text-neutral-500">Copies the full week (all days built so far). Times &amp; periods only — subject/teacher not included.</div>
                       {coverage.filter((c) => !c.has_structure).length === 0 && (
-                        <div className="text-xs text-gray-400 py-1">All sections already have a timetable.</div>
+                        <div className="py-1 text-xs text-neutral-500">All sections already have a timetable.</div>
                       )}
                       {coverage.filter((c) => !c.has_structure).map((c) => {
                         const key = `${c.class_id}:${c.section_id}`;
                         return (
-                          <label key={key} className="flex items-center gap-2 text-xs py-1">
+                          <label key={key} className="flex items-center gap-2 py-1.5 text-[13px] text-neutral-800">
                             <input type="checkbox" checked={copySectionTargets.has(key)}
                               onChange={() => setCopySectionTargets((prev) => {
                                 const next = new Set(prev);
@@ -546,7 +560,7 @@ const TimetableBuilderView: React.FC<{ canWrite: boolean }> = ({ canWrite }) => 
                           </label>
                         );
                       })}
-                      <button onClick={copyToOtherSections} className="mt-2 w-full text-xs bg-[#337ab7] text-white rounded py-1">Copy</button>
+                      <button type="button" onClick={copyToOtherSections} className="btn btn-primary btn-sm mt-2 w-full">Copy</button>
                     </div>
                   )}
                 </div>
@@ -555,74 +569,75 @@ const TimetableBuilderView: React.FC<{ canWrite: boolean }> = ({ canWrite }) => 
           </div>
 
           {isWorkingDay && (
-            <div className="border rounded overflow-x-auto">
-              <table className="w-full text-sm min-w-[900px]">
-                <thead className="bg-gray-100">
+            <div className="card overflow-hidden">
+              <div className="overflow-x-auto">
+              <table className="data-table table-compact min-w-[900px]">
+                <thead>
                   <tr>
-                    <th className="px-2 py-2 text-left w-12">#</th>
-                    <th className="px-2 py-2 text-left w-28">Type</th>
-                    <th className="px-2 py-2 text-left w-32">Label</th>
-                    <th className="px-2 py-2 text-left w-24">Start</th>
-                    <th className="px-2 py-2 text-left w-24">End</th>
-                    <th className="px-2 py-2 text-left">Subject</th>
-                    <th className="px-2 py-2 text-left">Teacher</th>
-                    <th className="px-2 py-2 text-left w-24">Room</th>
-                    {canWrite && <th className="px-2 py-2 w-10"></th>}
+                    <th className="w-12">#</th>
+                    <th className="w-28">Type</th>
+                    <th className="w-32">Label</th>
+                    <th className="w-28">Start</th>
+                    <th className="w-28">End</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
+                    <th className="w-24">Room</th>
+                    {canWrite && <th className="w-10"><span className="sr-only">Actions</span></th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {loading && <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-400">Loading...</td></tr>}
+                  {loading && <tr><td colSpan={9}><LoadingState className="py-6" /></td></tr>}
                   {!loading && slots.length === 0 && (
-                    <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-400">No slots defined for {DAYS.find(d => d.code === day)?.label} yet.</td></tr>
+                    <tr><td colSpan={9}><EmptyState className="py-8" title={<>No slots defined for {DAYS.find(d => d.code === day)?.label} yet.</>} /></td></tr>
                   )}
                   {slots.map((s, idx) => (
-                    <tr key={idx} className="border-t">
-                      <td className="px-2 py-1">{s.slot_order}</td>
-                      <td className="px-2 py-1">
-                        <select className="border rounded px-1 py-1 text-xs w-full" value={s.slot_type} disabled={!canWrite}
+                    <tr key={idx}>
+                      <td>{s.slot_order}</td>
+                      <td>
+                        <select className="select input-sm input-compact" aria-label={`Slot ${s.slot_order} type`} value={s.slot_type} disabled={!canWrite}
                           onChange={(e) => updateSlot(idx, { slot_type: e.target.value as SlotType, subject_id: null, teacher_id: null })}>
                           {SLOT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                         </select>
                       </td>
-                      <td className="px-2 py-1">
-                        <input className="border rounded px-1 py-1 text-xs w-full" value={s.label} disabled={!canWrite}
+                      <td>
+                        <input className="input input-sm input-compact" aria-label={`Slot ${s.slot_order} label`} value={s.label} disabled={!canWrite}
                           placeholder={s.slot_type === "PERIOD" ? `Period ${s.slot_order}` : s.slot_type}
                           onChange={(e) => updateSlot(idx, { label: e.target.value })} />
                       </td>
-                      <td className="px-2 py-1">
-                        <input type="time" lang="en-GB" className="border rounded px-1 py-1 text-xs w-full" value={s.start_time} disabled={!canWrite}
+                      <td>
+                        <input type="time" lang="en-GB" className="input input-sm input-compact" aria-label={`Slot ${s.slot_order} start time`} value={s.start_time} disabled={!canWrite}
                           onChange={(e) => updateSlot(idx, { start_time: e.target.value })} />
                       </td>
-                      <td className="px-2 py-1">
-                        <input type="time" lang="en-GB" className="border rounded px-1 py-1 text-xs w-full" value={s.end_time} disabled={!canWrite}
+                      <td>
+                        <input type="time" lang="en-GB" className="input input-sm input-compact" aria-label={`Slot ${s.slot_order} end time`} value={s.end_time} disabled={!canWrite}
                           onChange={(e) => updateSlot(idx, { end_time: e.target.value })} />
                       </td>
-                      <td className="px-2 py-1">
+                      <td>
                         {s.slot_type === "PERIOD" ? (
-                          <select className="border rounded px-1 py-1 text-xs w-full" value={s.subject_id ?? ""} disabled={!canWrite}
+                          <select className="select input-sm input-compact" aria-label={`Slot ${s.slot_order} subject`} value={s.subject_id ?? ""} disabled={!canWrite}
                             onChange={(e) => onSubjectChange(idx, e.target.value ? Number(e.target.value) : null)}>
                             <option value="">-- Subject --</option>
                             {ctx.subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.subject_name}</option>)}
                           </select>
-                        ) : <span className="text-gray-300 text-xs">—</span>}
+                        ) : <span className="text-xs text-neutral-300">—</span>}
                       </td>
-                      <td className="px-2 py-1">
-  {s.slot_type === "PERIOD" ? (
-    <span className="text-xs text-gray-700">
-      {s.teacher_id
-        ? (ctx.teachers.find((t) => t.id === s.teacher_id)?.name ?? "Unassigned")
-        : <span className="text-amber-600">No teacher assigned</span>}
-    </span>
-  ) : <span className="text-gray-300 text-xs">—</span>}
-</td>
-                      <td className="px-2 py-1">
-                        <input className="border rounded px-1 py-1 text-xs w-full" value={s.room} disabled={!canWrite}
+                      <td>
+                        {s.slot_type === "PERIOD" ? (
+                          <span className="text-[13px] text-neutral-700">
+                            {s.teacher_id
+                              ? (ctx.teachers.find((t) => t.id === s.teacher_id)?.name ?? "Unassigned")
+                              : <span className="text-warning-700">No teacher assigned</span>}
+                          </span>
+                        ) : <span className="text-xs text-neutral-300">—</span>}
+                      </td>
+                      <td>
+                        <input className="input input-sm input-compact" aria-label={`Slot ${s.slot_order} room`} value={s.room} disabled={!canWrite}
                           onChange={(e) => updateSlot(idx, { room: e.target.value })} />
                       </td>
                       {canWrite && (
-                        <td className="px-2 py-1 text-center">
-                          <button onClick={() => removeSlot(idx)} className="text-red-500 hover:text-red-700">
-                            <Trash2 size={14} />
+                        <td className="text-center">
+                          <button type="button" onClick={() => removeSlot(idx)} aria-label={`Remove slot ${s.slot_order}`} className="btn-icon h-8 w-8 text-danger-600 hover:bg-danger-50 hover:text-danger-700">
+                            <Trash2 size={15} aria-hidden="true" />
                           </button>
                         </td>
                       )}
@@ -630,26 +645,27 @@ const TimetableBuilderView: React.FC<{ canWrite: boolean }> = ({ canWrite }) => 
                   ))}
                 </tbody>
               </table>
+              </div>
 
               {canWrite && (
-                <div className="p-3 bg-gray-50 flex flex-wrap items-center gap-3">
-                  <button onClick={addSlot} className="flex items-center gap-1 px-3 py-1.5 text-xs border rounded text-gray-600 hover:bg-gray-100">
-                    <Plus size={13} /> Add Slot
+                <div className="flex flex-col gap-2 border-t border-neutral-200 bg-neutral-50 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+                  <button type="button" onClick={addSlot} className="btn btn-secondary w-full sm:w-auto">
+                    <Plus size={15} aria-hidden="true" /> Add Slot
                   </button>
-                  <button onClick={() => save(false)} disabled={saving} className="px-4 py-2 bg-[#337ab7] hover:bg-[#286090] text-white text-sm rounded disabled:opacity-50">
+                  <button type="button" onClick={() => save(false)} disabled={saving} className="btn btn-primary w-full sm:w-auto">
                     {saving ? "Saving..." : "Save Day"}
                   </button>
-                  {message && <span className="text-sm text-gray-600 flex items-center gap-1"><Check size={14} className="text-green-600" />{message}</span>}
+                  {message && <span role="status" className="flex items-center gap-1 text-sm text-neutral-600"><Check size={14} className="shrink-0 text-accent-600" aria-hidden="true" />{message}</span>}
                 </div>
               )}
 
               {conflicts.length > 0 && (
-                <div className="m-3 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">
-                  <div className="font-medium mb-1 flex items-center gap-1"><X size={14} /> Teacher scheduling conflict:</div>
+                <div role="alert" className="m-3 rounded-lg border border-danger-200 bg-danger-50 p-3 text-sm text-danger-700">
+                  <div className="mb-1 flex items-center gap-1 font-medium"><X size={14} aria-hidden="true" /> Teacher scheduling conflict:</div>
                   <ul className="list-disc pl-5">
                     {conflicts.map((c, i) => <li key={i}>{c}</li>)}
                   </ul>
-                  <button onClick={() => save(true)} className="mt-2 text-xs underline text-red-700">Save anyway</button>
+                  <button type="button" onClick={() => save(true)} className="btn btn-danger-outline btn-sm mt-2">Save anyway</button>
                 </div>
               )}
             </div>
@@ -705,11 +721,17 @@ const ViewTimetableView: React.FC = () => {
         onBranch={ctx.setBranchId} onClass={ctx.setClassId} onSection={ctx.setSectionId} onYear={ctx.setYearName}
       />
 
-      {!ready && <div className="text-gray-400 text-sm py-10 text-center">Select Branch, Class, Section and Academic Year to continue.</div>}
-      {loading && <div className="text-gray-400 text-sm py-10 text-center">Loading timetable...</div>}
+      {!ready && (
+        <div className="card">
+          <EmptyState title="Select Branch, Class, Section and Academic Year to continue." icon={<CalendarClock className="h-6 w-6" />} />
+        </div>
+      )}
+      {loading && <LoadingState label="Loading timetable..." />}
 
       {ready && !loading && maxRows === 0 && (
-        <div className="text-gray-400 text-sm py-10 text-center">No timetable built for this class/section yet.</div>
+        <div className="card">
+          <EmptyState title="No timetable built for this class/section yet." icon={<CalendarClock className="h-6 w-6" />} />
+        </div>
       )}
 
       {ready && !loading && maxRows > 0 && (
@@ -718,8 +740,8 @@ const ViewTimetableView: React.FC = () => {
             <div className="text-sm text-gray-600">
               <span className="font-semibold">{branchName}</span> · Class {className} - {sectionName} · {ctx.yearName}
             </div>
-            <button onClick={() => window.print()} className="flex items-center gap-1 px-3 py-1.5 text-xs border rounded text-gray-600 hover:bg-gray-100 print:hidden">
-              <Printer size={13} /> Print
+            <button type="button" onClick={() => window.print()} className="btn btn-secondary btn-sm shrink-0 print:hidden">
+              <Printer size={14} aria-hidden="true" /> Print
             </button>
           </div>
 
@@ -806,31 +828,33 @@ const MyTimetableView: React.FC = () => {
 
   return (
     <div>
-      <div className="mb-4 max-w-xs">
-        <label className="block text-xs font-medium text-gray-500 mb-1">Academic Year</label>
-        <select className="border rounded px-3 py-2 text-sm w-full" value={yearName} onChange={(e) => setYearName(e.target.value)}>
+      <div className="card mb-4 p-4">
+        <div className="sm:max-w-xs">
+        <label htmlFor="tt-my-year" className="label">Academic Year</label>
+        <select id="tt-my-year" className="select" value={yearName} onChange={(e) => setYearName(e.target.value)}>
           {academicYears.map((y) => <option key={y.id} value={y.name}>{y.name}</option>)}
         </select>
+        </div>
       </div>
 
-      {loading && <div className="text-gray-400 text-sm py-10 text-center">Loading...</div>}
-      {error && <div className="text-red-500 text-sm py-10 text-center">{error}</div>}
+      {loading && <LoadingState />}
+      {error && <Alert tone="danger">{error}</Alert>}
 
       {!loading && !error && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {DAYS.map((d) => (
-            <div key={d.code} className="border rounded">
-              <div className="bg-gray-100 px-3 py-2 font-medium text-sm">{d.label}</div>
+            <div key={d.code} className="card overflow-hidden">
+              <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 text-sm font-semibold text-neutral-900">{d.label}</div>
               {(!schedule[d.code] || schedule[d.code].length === 0) && (
-                <div className="px-3 py-4 text-xs text-gray-400">No periods scheduled.</div>
+                <div className="px-4 py-4 text-[13px] text-neutral-500">No periods scheduled.</div>
               )}
               {schedule[d.code]?.map((p, i) => (
-                <div key={i} className="px-3 py-2 text-xs border-t">
-                  <div className="flex justify-between text-gray-500">
+                <div key={i} className="border-t border-neutral-100 px-4 py-2.5 text-[13px]">
+                  <div className="flex flex-wrap justify-between gap-x-3 text-xs text-neutral-500">
                     <span>{formatTime12h(p.start_time)} - {formatTime12h(p.end_time)}</span>
                     <span>{p.class_name} {p.section_name}</span>
                   </div>
-                  <div className="font-medium mt-0.5">{p.subject_name}{p.room ? ` · ${p.room}` : ""}</div>
+                  <div className="mt-0.5 font-medium text-neutral-900">{p.subject_name}{p.room ? ` · ${p.room}` : ""}</div>
                 </div>
               ))}
             </div>
@@ -871,53 +895,56 @@ const Timetable: React.FC = () => {
   }[v]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <div className="flex-1 flex flex-col">
-        <div className="bg-white flex-1 flex flex-col">
-          {view === "HOME" && (
-            <div className="p-4 flex flex-wrap justify-between border-b">
-              <h1 className="flex items-center gap-2 text-[#337ab7] font-semibold">
-                <CalendarClock className="text-gray-400" />
-                TIMETABLE
-              </h1>
-                            <div className="flex gap-2 flex-wrap">
-                {items.map((item, idx) => (
-                  <button
-                    key={idx}
-                    onClick={item.onClick}
-                    className="px-3 py-2 text-sm font-medium text-white bg-[#337ab7] hover:bg-[#286090] rounded"
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+    <div className="page">
+      {view === "HOME" && (
+        <div className="page-header">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+              <CalendarClock className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="page-title">Timetable</h1>
+              <p className="page-subtitle">Select an action below to manage timetables.</p>
             </div>
-          )}
-
-          <div className="flex-1 bg-slate-50 p-6">
-            {view !== "HOME" && (
-              <div className="flex items-center justify-between mb-4">
-                <button onClick={() => setView("HOME")} className="text-sm text-gray-600 hover:text-[#337ab7] flex items-center gap-1">
-                  ← Back to Menu
-                </button>
-                <h2 className="text-sm font-semibold text-gray-700">{titleFor(view)}</h2>
-              </div>
-            )}
-
-            {view === "HOME" && (
-              <div className="flex flex-col items-center justify-center text-gray-400 h-full py-20">
-                <CalendarClock size={48} className="mb-2 opacity-20" />
-                <p>Select an action from the menu above to manage timetables.</p>
-              </div>
-            )}
-
-            {view === "SUBJECT_TEACHER" && <SubjectTeacherAssignmentView canWrite={canSubjectTeacherWrite} />}
-            {view === "BUILDER" && <TimetableBuilderView canWrite={canBuilderWrite} />}
-            {view === "VIEW" && <ViewTimetableView />}
-            {view === "MY_TIMETABLE" && <MyTimetableView />}
           </div>
         </div>
-      </div>
+      )}
+
+      {view !== "HOME" && (
+        <div className="page-header">
+          <div className="flex min-w-0 items-center gap-3">
+            <button type="button" onClick={() => setView("HOME")} className="btn btn-secondary btn-sm shrink-0">
+              ← Back to Menu
+            </button>
+            <h1 className="page-title min-w-0 truncate">{titleFor(view)}</h1>
+          </div>
+        </div>
+      )}
+
+      {view === "HOME" && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {items.map((item, idx) => (
+            <button
+              type="button"
+              key={idx}
+              onClick={item.onClick}
+              className="module-tile"
+            >
+              <span className="module-tile-icon bg-primary-50 text-primary-700" aria-hidden="true">
+                <CalendarClock className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="module-tile-title whitespace-normal">{item.label}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view === "SUBJECT_TEACHER" && <SubjectTeacherAssignmentView canWrite={canSubjectTeacherWrite} />}
+      {view === "BUILDER" && <TimetableBuilderView canWrite={canBuilderWrite} />}
+      {view === "VIEW" && <ViewTimetableView />}
+      {view === "MY_TIMETABLE" && <MyTimetableView />}
     </div>
   );
 };

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
+import { EmptyState, notify, confirmDialog } from '../ui';
 
 interface FeeType {
     id: number;
@@ -233,7 +234,7 @@ const ClassFeeStructure: React.FC = () => {
 
     const addFeeToStructure = async (feeTypeId: number, totalAmount: number, isNewAdmission: boolean) => {
         if (isAllBranchesMode) {
-            alert('Please select a specific branch to add fee structures.');
+            notify('Please select a specific branch to add fee structures.', 'warning');
             return;
         }
 
@@ -243,7 +244,7 @@ const ClassFeeStructure: React.FC = () => {
         // Check for duplicates
         const currentFees = isNewAdmission ? newAdmissionFees : existingStudentFees;
         if (currentFees.some(f => f.fee_type_id === feeTypeId)) {
-            alert(`Fee type "${feeType.fee_type}" already exists in the list.`);
+            notify(`Fee type "${feeType.fee_type}" already exists in the list.`, 'warning');
             return;
         }
 
@@ -272,12 +273,12 @@ const ClassFeeStructure: React.FC = () => {
                         month_order: inst.installment_no
                     }));
                 } else {
-                    alert('Installments not created for this fee type. Please configure installments first.');
+                    notify('Installments not created for this fee type. Please configure installments first.', 'warning');
                     return;
                 }
             } catch (error) {
                 console.error('Error fetching installments:', error);
-                alert('Error fetching installment schedule. Please try again.');
+                notify('Error fetching installment schedule. Please try again.', 'error');
                 return;
             }
         }
@@ -303,7 +304,7 @@ const ClassFeeStructure: React.FC = () => {
 
         // If the fee has an ID, it's saved in the database - delete it via API
         if (feeToRemove.id) {
-            const confirmDelete = window.confirm(
+            const confirmDelete = await confirmDialog(
                 `Are you sure you want to delete this fee structure? This will also remove it from all students in this class.`
             );
 
@@ -311,10 +312,10 @@ const ClassFeeStructure: React.FC = () => {
 
             try {
                 await api.delete(`/class-fee-structure/${feeToRemove.id}`);
-                alert('Fee structure deleted successfully from database and student records!');
+                notify('Fee structure deleted successfully from database and student records!', 'success');
             } catch (error: any) {
                 console.error('Error deleting fee structure:', error);
-                alert(`Error: ${error.response?.data?.error || 'Failed to delete fee structure'}`);
+                notify(`Error: ${error.response?.data?.error || 'Failed to delete fee structure'}`, 'error');
                 return; // Don't remove from UI if API call failed
             }
         }
@@ -382,14 +383,15 @@ const ClassFeeStructure: React.FC = () => {
 
     const saveFeeStructure = async () => {
         if (isAllBranchesMode) {
-            alert(
-                'Class Fee Structure cannot be created at All Branches level. Please select a specific branch.'
+            notify(
+                'Class Fee Structure cannot be created at All Branches level. Please select a specific branch.',
+                'warning'
             );
             return;
         }
 
         if (!selectedClass || !academicYear) {
-            alert('Please select class and academic year');
+            notify('Please select class and academic year', 'warning');
             return;
         }
 
@@ -425,12 +427,12 @@ const ClassFeeStructure: React.FC = () => {
 
         try {
             await api.post('/class-fee-structure', payload);
-            alert('Fee structure saved successfully!');
+            notify('Fee structure saved successfully!', 'success');
             resetForm();
         } catch (error: any) {
             console.error('Error saving fee structure:', error);
             const errorMessage = error.response?.data?.error || 'Failed to save fee structure';
-            alert(`Error: ${errorMessage}`);
+            notify(`Error: ${errorMessage}`, 'error');
         }
     };
 
@@ -454,12 +456,12 @@ const ClassFeeStructure: React.FC = () => {
 
     const handleCopy = async () => {
         if (copyTargets.size === 0) {
-            alert("Please select at least one branch to copy to.");
+            notify("Please select at least one branch to copy to.", 'warning');
             return;
         }
 
         if (!selectedClass) {
-            alert("Please select a class first.");
+            notify("Please select a class first.", 'warning');
             return;
         }
 
@@ -475,12 +477,12 @@ const ClassFeeStructure: React.FC = () => {
                 academic_year: academicYear,
                 class: selectedClass
             });
-            alert("Fee structure copied successfully!");
+            notify("Fee structure copied successfully!", 'success');
             setCopyTargets(new Set()); // Reset selections
             setIsCopyDropdownOpen(false);
         } catch (error: any) {
             console.error("Copy failed", error);
-            alert(error.response?.data?.error || "Failed to copy fee structure.");
+            notify(error.response?.data?.error || "Failed to copy fee structure.", 'error');
         } finally {
             setCopying(false);
         }
@@ -497,37 +499,37 @@ const ClassFeeStructure: React.FC = () => {
     });
 
     return (
-        <div className="container mx-auto p-6 bg-gray-50 min-h-screen">
-            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-                <h2 className="text-2xl font-bold text-gray-800 mb-6">Create Class Fee Structure</h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h1 className="page-title">Create Class Fee Structure</h1>
+                    <p className="page-subtitle">Set the fees and installments for new admissions and existing students of a class.</p>
+                </div>
+            </div>
 
-                {isAllBranchesMode && (
-                    <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
-                        <div className="flex">
-                            <div className="flex-shrink-0">
-                                <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                                </svg>
-                            </div>
-                            <div className="ml-3">
-                                <p className="text-sm text-yellow-700">
-                                    <span className="font-bold">Cannot create fee structure in "All Branches" mode.</span>
-                                    <br />
-                                    Please select a specific branch from the header to create or modify fee structures.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                )}
+            {isAllBranchesMode && (
+                <div className="alert alert-warning" role="status">
+                    <svg className="mt-0.5 h-5 w-5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                    </svg>
+                    <p className="min-w-0">
+                        <span className="font-semibold">Cannot create fee structure in "All Branches" mode.</span>
+                        <br />
+                        Please select a specific branch from the header to create or modify fee structures.
+                    </p>
+                </div>
+            )}
 
-                {/* Class and Academic Year Selection */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            {/* Class and Academic Year Selection */}
+            <div className="card card-body">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Class *</label>
+                        <label htmlFor="cfs-class" className="label label-required">Class</label>
                         <select
+                            id="cfs-class"
                             value={selectedClass}
                             onChange={(e) => setSelectedClass(e.target.value)}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500"
+                            className="select"
                         >
                             <option value="">Select Class</option>
                             {classes.map(c => <option key={c} value={c}>{c}</option>)}
@@ -535,29 +537,33 @@ const ClassFeeStructure: React.FC = () => {
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">Academic Year *</label>
+                        <label htmlFor="cfs-academic-year" className="label label-required">Academic Year</label>
                         <input
+                            id="cfs-academic-year"
                             type="text"
                             value={academicYear}
                             readOnly
                             disabled
-                            className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed"
+                            className="input cursor-not-allowed bg-neutral-100"
                         />
                     </div>
                 </div>
+            </div>
 
-                {/* Fee Structure for New Admissions */}
-                <div className="mb-6">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-semibold text-gray-800">Fee for New Admissions</h3>
-                        <button
-                            onClick={() => setShowNewAdmissionForm(!showNewAdmissionForm)}
-                            className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600"
-                        >
-                            {showNewAdmissionForm ? 'Cancel' : '+ Add Fee'}
-                        </button>
-                    </div>
+            {/* Fee Structure for New Admissions */}
+            <div className="card">
+                <div className="card-header">
+                    <h2 className="section-title">Fee for New Admissions</h2>
+                    <button
+                        type="button"
+                        onClick={() => setShowNewAdmissionForm(!showNewAdmissionForm)}
+                        className="btn btn-secondary btn-sm"
+                    >
+                        {showNewAdmissionForm ? 'Cancel' : '+ Add Fee'}
+                    </button>
+                </div>
 
+                <div className="card-body">
                     {showNewAdmissionForm && (
                         <AddFeeForm
                             feeTypes={feeTypes}
@@ -578,19 +584,22 @@ const ClassFeeStructure: React.FC = () => {
                         onRecalculate={(index) => recalculateInstallments(index, true)}
                     />
                 </div>
+            </div>
 
-                {/* Fee Structure for Existing Students */}
-                <div className="mb-6">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-semibold text-gray-800">Fee Structure for Existing Students</h3>
-                        <button
-                            onClick={() => setShowExistingStudentForm(!showExistingStudentForm)}
-                            className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600"
-                        >
-                            {showExistingStudentForm ? 'Cancel' : '+ Add Fee'}
-                        </button>
-                    </div>
+            {/* Fee Structure for Existing Students */}
+            <div className="card">
+                <div className="card-header">
+                    <h2 className="section-title">Fee Structure for Existing Students</h2>
+                    <button
+                        type="button"
+                        onClick={() => setShowExistingStudentForm(!showExistingStudentForm)}
+                        className="btn btn-secondary btn-sm"
+                    >
+                        {showExistingStudentForm ? 'Cancel' : '+ Add Fee'}
+                    </button>
+                </div>
 
+                <div className="card-body">
                     {showExistingStudentForm && (
                         <AddFeeForm
                             feeTypes={feeTypes}
@@ -611,87 +620,95 @@ const ClassFeeStructure: React.FC = () => {
                         onRecalculate={(index) => recalculateInstallments(index, false)}
                     />
                 </div>
+            </div>
 
-                {/* Action Buttons */}
-                <div className="flex justify-between items-center gap-4 mt-8 pt-4 border-t">
-                    {/* Copy Section */}
-                    <div>
-                        {!isAllBranchesMode && selectedClass && (
-                            <div className="relative" ref={copyDropdownRef}>
-                                <button
-                                    className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 flex items-center gap-2 shadow-sm"
-                                    onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
-                                >
-                                    <span>Copy to Branches</span>
-                                    <span className="text-xs">▼</span>
-                                </button>
-                                {/* Grouped Dropdown */}
-                                {isCopyDropdownOpen && (
-                                    <div className="absolute bottom-12 left-0 w-80 bg-white border shadow-xl rounded z-50 p-2 max-h-96 overflow-y-auto">
-                                        <div className="mb-2 text-sm font-semibold text-gray-700 pb-2 border-b">
-                                            Select Target Branches
-                                        </div>
-                                        {Object.keys(branchesByLocation).length === 0 ? (
-                                            <div className="text-gray-500 text-sm p-4 text-center">No other branches available</div>
-                                        ) : (
-                                            Object.keys(branchesByLocation).map(loc => (
-                                                <div key={loc} className="mb-1">
-                                                    {/* Header - Clean & Bold */}
-                                                    <div className="text-sm font-bold text-gray-900 px-3 py-2 bg-gray-50 border-b border-gray-100">
-                                                        {loc}
-                                                    </div>
-                                                    {/* Items - Indented */}
-                                                    <div className="py-1">
-                                                        {branchesByLocation[loc].map(b => (
-                                                            <label key={b.id} className="flex items-center gap-3 px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors pl-6">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={copyTargets.has(String(b.id))}
-                                                                    onChange={() => toggleCopyTarget(String(b.id))}
-                                                                    className="w-4 h-4 accent-blue-600 rounded border-gray-300"
-                                                                />
-                                                                <span className="text-sm text-gray-700">{b.name}</span>
-                                                            </label>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            ))
-                                        )}
-                                        <div className="mt-2 pt-2 border-t flex justify-between items-center sticky bottom-0 bg-white">
-                                            <span className="text-xs text-gray-500">{copyTargets.size} selected</span>
-                                            <button
-                                                onClick={handleCopy}
-                                                disabled={copying || copyTargets.size === 0}
-                                                className={`px-3 py-1 text-xs text-white rounded ${copying || copyTargets.size === 0 ? 'bg-gray-400' : 'bg-green-600 hover:bg-green-700'}`}
-                                            >
-                                                {copying ? "Copying..." : "Confirm Copy"}
-                                            </button>
-                                        </div>
+            {/* Action Buttons */}
+            <div className="card card-body flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                {/* Copy Section */}
+                <div>
+                    {!isAllBranchesMode && selectedClass && (
+                        <div className="relative" ref={copyDropdownRef}>
+                            <button
+                                type="button"
+                                className="btn btn-secondary w-full sm:w-auto"
+                                aria-haspopup="dialog"
+                                aria-expanded={isCopyDropdownOpen}
+                                onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
+                            >
+                                <span>Copy to Branches</span>
+                                <span className="text-xs" aria-hidden="true">▼</span>
+                            </button>
+                            {/* Grouped Dropdown */}
+                            {isCopyDropdownOpen && (
+                                <div className="menu absolute bottom-full left-0 mb-1.5 max-h-[min(24rem,60dvh)] w-full overflow-y-auto p-2 sm:w-80">
+                                    <div className="mb-2 border-b border-neutral-200 pb-2 text-sm font-semibold text-neutral-700">
+                                        Select Target Branches
                                     </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                                    {Object.keys(branchesByLocation).length === 0 ? (
+                                        <div className="p-4 text-center text-sm text-neutral-500">No other branches available</div>
+                                    ) : (
+                                        Object.keys(branchesByLocation).map(loc => (
+                                            <div key={loc} className="mb-1">
+                                                {/* Header - Clean & Bold */}
+                                                <div className="rounded bg-neutral-50 px-3 py-2 text-sm font-semibold text-neutral-900">
+                                                    {loc}
+                                                </div>
+                                                {/* Items - Indented */}
+                                                <div className="py-1">
+                                                    {branchesByLocation[loc].map(b => (
+                                                        <label key={b.id} className="flex min-h-[2.25rem] cursor-pointer items-center gap-3 rounded px-4 py-2 pl-6 transition-colors hover:bg-primary-50">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={copyTargets.has(String(b.id))}
+                                                                onChange={() => toggleCopyTarget(String(b.id))}
+                                                                className="h-4 w-4 rounded border-neutral-300 accent-primary-600"
+                                                            />
+                                                            <span className="text-sm text-neutral-700">{b.name}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                    <div className="sticky bottom-0 mt-2 flex items-center justify-between gap-2 border-t border-neutral-200 bg-white pt-2">
+                                        <span className="text-xs text-neutral-500">{copyTargets.size} selected</span>
+                                        <button
+                                            type="button"
+                                            onClick={handleCopy}
+                                            disabled={copying || copyTargets.size === 0}
+                                            className="btn btn-primary btn-sm"
+                                        >
+                                            {copying ? "Copying..." : "Confirm Copy"}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
 
-                    <div className="flex gap-4 items-center">
-                        <label className="flex items-center gap-2 mr-4 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={updateAssignedStudents}
-                                onChange={(e) => setUpdateAssignedStudents(e.target.checked)}
-                                className="w-4 h-4 accent-violet-600 rounded border-gray-300 cursor-pointer"
-                            />
-                            <span className="text-sm text-gray-700 font-medium">Update assigned students (unpaid fees)</span>
-                        </label>
+                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+                    <label className="flex min-h-[2.25rem] cursor-pointer items-center gap-2 sm:mr-2">
+                        <input
+                            type="checkbox"
+                            checked={updateAssignedStudents}
+                            onChange={(e) => setUpdateAssignedStudents(e.target.checked)}
+                            className="h-4 w-4 shrink-0 cursor-pointer rounded border-neutral-300 accent-primary-600"
+                        />
+                        <span className="text-sm font-medium text-neutral-700">Update assigned students (unpaid fees)</span>
+                    </label>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row">
                         <button
+                            type="button"
                             onClick={resetForm}
-                            className="px-6 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400"
+                            className="btn btn-secondary"
                         >
                             Reset
                         </button>
                         <button
+                            type="button"
                             onClick={saveFeeStructure}
-                            className="px-6 py-2 bg-violet-600 text-white rounded-md hover:bg-violet-700 shadow-md"
+                            className="btn btn-primary"
                         >
                             Save Fee Structure
                         </button>
@@ -719,14 +736,14 @@ const AddFeeForm: React.FC<{
     };
 
     return (
-        <div className="bg-gray-50 p-4 rounded-md mb-4 border border-gray-200">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Fee Type</label>
+        <div className="mb-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+                <label className="block">
+                    <span className="label">Fee Type</span>
                     <select
                         value={selectedFeeType}
                         onChange={(e) => setSelectedFeeType(e.target.value)}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                        className="select"
                     >
                         <option value="">Select Fee Type</option>
                         {feeTypes.map(ft => (
@@ -735,21 +752,23 @@ const AddFeeForm: React.FC<{
                             </option>
                         ))}
                     </select>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Total Amount</label>
+                </label>
+                <label className="block">
+                    <span className="label">Total Amount</span>
                     <input
                         type="number"
+                        inputMode="decimal"
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                         placeholder="12000"
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                        className="input"
                     />
-                </div>
+                </label>
                 <div className="flex items-end">
                     <button
+                        type="button"
                         onClick={handleSubmit}
-                        className="w-full px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600"
+                        className="btn btn-primary w-full"
                     >
                         Add Fee
                     </button>
@@ -770,46 +789,51 @@ const FeeStructureTable: React.FC<{
 
     if (fees.length === 0) {
         return (
-            <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-md border border-gray-200">
-                No fees added yet
+            <div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50">
+                <EmptyState title="No fees added yet" className="py-8" />
             </div>
         );
     }
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-3">
             {fees.map((fee, feeIndex) => (
-                <div key={feeIndex} className="border border-gray-200 rounded-md overflow-hidden">
-                    <div className="bg-blue-50 px-4 py-3 flex justify-between items-center">
-                        <div>
-                            <h4 className="font-semibold text-gray-800">{fee.fee_type_name}</h4>
-                            <div className="flex items-center gap-2 mt-1">
-                                <span className="text-sm text-gray-600 font-medium">Total: ₹</span>
+                <div key={feeIndex} className="overflow-hidden rounded-lg border border-neutral-200">
+                    <div className="flex flex-col gap-3 bg-neutral-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                            <h4 className="break-words font-semibold text-neutral-900">{fee.fee_type_name}</h4>
+                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-medium text-neutral-600">Total: ₹</span>
                                 {editingTotalIndex === feeIndex ? (
                                     <>
                                         <input
                                             type="number"
+                                            inputMode="decimal"
+                                            aria-label={`Total amount for ${fee.fee_type_name}`}
                                             value={fee.total_amount}
                                             onChange={(e) => onUpdateTotalAmount(feeIndex, parseFloat(e.target.value) || 0)}
-                                            className="px-2 py-1 border border-gray-300 rounded text-sm w-32"
+                                            className="input input-sm w-32"
                                             autoFocus
                                         />
                                         <button
+                                            type="button"
                                             onClick={() => setEditingTotalIndex(null)}
-                                            className="px-2 py-1 bg-green-100 text-green-700 hover:bg-green-200 rounded text-xs font-medium"
+                                            className="btn btn-secondary btn-sm"
                                         >
                                             Done
                                         </button>
                                     </>
                                 ) : (
                                     <>
-                                        <span className="text-sm font-semibold">{fee.total_amount.toLocaleString()}</span>
+                                        <span className="text-sm font-semibold tabular-nums">{fee.total_amount.toLocaleString()}</span>
                                         <button
+                                            type="button"
                                             onClick={() => setEditingTotalIndex(feeIndex)}
-                                            className="p-1 text-gray-400 hover:text-blue-500 transition-colors"
+                                            className="btn-icon h-8 w-8 text-neutral-500 hover:text-primary-700"
                                             title="Edit Total Amount"
+                                            aria-label="Edit Total Amount"
                                         >
-                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
                                             </svg>
                                         </button>
@@ -817,19 +841,21 @@ const FeeStructureTable: React.FC<{
                                 )}
                             </div>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             {fee.installments.length > 0 && (
                                 <button
+                                    type="button"
                                     onClick={() => onRecalculate(feeIndex)}
-                                    className="px-3 py-1 bg-yellow-500 text-white rounded-md hover:bg-yellow-600 text-sm"
+                                    className="btn btn-secondary btn-sm"
                                     title="Recalculate installments based on total amount"
                                 >
                                     Recalculate
                                 </button>
                             )}
                             <button
+                                type="button"
                                 onClick={() => onRemove(feeIndex)}
-                                className="px-3 py-1 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm"
+                                className="btn btn-danger-outline btn-sm"
                             >
                                 Remove
                             </button>
@@ -837,19 +863,20 @@ const FeeStructureTable: React.FC<{
                     </div>
 
                     {fee.installments.length > 0 && (
-                        <div className="p-4 bg-white">
-                            <h5 className="text-sm font-medium text-gray-700 mb-2">Monthly Installments:</h5>
-                            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                        <div className="border-t border-neutral-200 bg-white p-4">
+                            <h5 className="mb-2 text-sm font-medium text-neutral-700">Monthly Installments:</h5>
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                                 {fee.installments.map((inst, monthIndex) => (
-                                    <div key={monthIndex} className="flex flex-col">
-                                        <label className="text-xs text-gray-600 mb-1">{inst.month}</label>
+                                    <label key={monthIndex} className="flex min-w-0 flex-col">
+                                        <span className="mb-1 truncate text-xs text-neutral-600">{inst.month}</span>
                                         <input
                                             type="number"
+                                            inputMode="decimal"
                                             value={inst.amount}
                                             onChange={(e) => onUpdateInstallment(feeIndex, monthIndex, parseFloat(e.target.value) || 0)}
-                                            className="px-2 py-1 border border-gray-300 rounded text-sm"
+                                            className="input input-sm"
                                         />
-                                    </div>
+                                    </label>
                                 ))}
                             </div>
                         </div>

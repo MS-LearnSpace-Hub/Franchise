@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../api';
+import { Alert, Badge, EmptyState, LoadingState } from '../ui';
 
 interface Shift {
     id: number;
@@ -80,87 +81,104 @@ export const ShiftMaster: React.FC = () => {
     const currentSchoolId = localStorage.getItem('currentSchoolId');
     if (!currentSchoolId || currentSchoolId === 'all') {
         return (
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm text-center">
-                <h2 className="text-lg font-bold text-slate-800 mb-2">Shift Master</h2>
-                <p className="text-slate-500 text-sm">Please select a specific school from the top navigation to view and manage shifts.</p>
+            <div className="card">
+                <EmptyState
+                    title="Shift Master"
+                    description="Please select a specific school from the top navigation to view and manage shifts."
+                />
             </div>
         );
     }
 
     return (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-800 mb-4">Shift Master</h2>
-            
-            {msg && (
-                <div className={`mb-4 p-3 rounded text-sm ${msg.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                    {msg.text}
+        <div>
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Shift Master</h2>
+                    <p className="page-subtitle">Working shifts, timings and grace periods.</p>
                 </div>
-            )}
+            </div>
 
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Code *</label>
-                    <input type="text" required value={form.shift_code} onChange={e => setForm({...form, shift_code: e.target.value})} disabled={!!editingId} className="w-full border rounded p-2 text-sm disabled:bg-gray-100" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Name *</label>
-                    <input type="text" required value={form.shift_name} onChange={e => setForm({...form, shift_name: e.target.value})} className="w-full border rounded p-2 text-sm" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Start Time *</label>
-                    <input type="time" required value={form.start_time} onChange={e => setForm({...form, start_time: e.target.value})} className="w-full border rounded p-2 text-sm" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">End Time *</label>
-                    <input type="time" required value={form.end_time} onChange={e => setForm({...form, end_time: e.target.value})} className="w-full border rounded p-2 text-sm" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Grace In (mins)</label>
-                    <input type="number" value={form.grace_in_minutes} onChange={e => setForm({...form, grace_in_minutes: Number(e.target.value)})} className="w-full border rounded p-2 text-sm" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Grace Out (mins)</label>
-                    <input type="number" value={form.grace_out_minutes} onChange={e => setForm({...form, grace_out_minutes: Number(e.target.value)})} className="w-full border rounded p-2 text-sm" />
-                </div>
-                <div className="md:col-span-4 flex gap-2">
-                    <button type="submit" className="bg-indigo-600 text-white px-4 py-2 rounded text-sm hover:bg-indigo-700">{editingId ? 'Update' : 'Save'} Shift</button>
-                    {editingId && (
-                        <button type="button" onClick={() => { setEditingId(null); setForm({ shift_code: '', shift_name: '', start_time: '', end_time: '', grace_in_minutes: 0, grace_out_minutes: 0, status: 'ACTIVE' }); }} className="bg-gray-200 text-gray-700 px-4 py-2 rounded text-sm hover:bg-gray-300">Cancel</button>
-                    )}
-                </div>
-            </form>
+            <div className="space-y-4">
+                {msg && (
+                    <Alert tone={msg.type === 'success' ? 'success' : 'danger'}>{msg.text}</Alert>
+                )}
 
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                    <thead>
-                        <tr className="bg-slate-50 text-slate-600">
-                            <th className="p-2 border-b">Code</th>
-                            <th className="p-2 border-b">Name</th>
-                            <th className="p-2 border-b">Timings</th>
-                            <th className="p-2 border-b">Status</th>
-                            <th className="p-2 border-b">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading ? <tr><td colSpan={5} className="p-4 text-center">Loading...</td></tr> : 
-                            shifts.map(s => (
-                                <tr key={s.id} className="border-b">
-                                    <td className="p-2">{s.shift_code}</td>
-                                    <td className="p-2">{s.shift_name}</td>
-                                    <td className="p-2">{s.start_time} - {s.end_time}</td>
-                                    <td className="p-2">
-                                        <span className={`px-2 py-1 text-xs rounded-full ${s.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                            {s.status}
-                                        </span>
-                                    </td>
-                                    <td className="p-2">
-                                        <button onClick={() => handleEdit(s)} className="text-blue-500 hover:text-blue-700 text-sm">Edit</button>
-                                    </td>
-                                </tr>
-                            ))
-                        }
-                    </tbody>
-                </table>
+                <section className="card">
+                    <div className="card-header">
+                        <h3 className="section-title">{editingId ? 'Edit Shift' : 'New Shift'}</h3>
+                    </div>
+                    <form onSubmit={handleSubmit} className="card-body space-y-4">
+                        <div className="form-grid">
+                            <div>
+                                <label htmlFor="shift-code" className="label label-required">Code</label>
+                                <input id="shift-code" type="text" required value={form.shift_code} onChange={e => setForm({...form, shift_code: e.target.value})} disabled={!!editingId} className="input disabled:bg-neutral-100" />
+                            </div>
+                            <div>
+                                <label htmlFor="shift-name" className="label label-required">Name</label>
+                                <input id="shift-name" type="text" required value={form.shift_name} onChange={e => setForm({...form, shift_name: e.target.value})} className="input" />
+                            </div>
+                            <div>
+                                <label htmlFor="shift-start" className="label label-required">Start Time</label>
+                                <input id="shift-start" type="time" required value={form.start_time} onChange={e => setForm({...form, start_time: e.target.value})} className="input" />
+                            </div>
+                            <div>
+                                <label htmlFor="shift-end" className="label label-required">End Time</label>
+                                <input id="shift-end" type="time" required value={form.end_time} onChange={e => setForm({...form, end_time: e.target.value})} className="input" />
+                            </div>
+                            <div>
+                                <label htmlFor="shift-grace-in" className="label">Grace In (mins)</label>
+                                <input id="shift-grace-in" type="number" value={form.grace_in_minutes} onChange={e => setForm({...form, grace_in_minutes: Number(e.target.value)})} className="input" />
+                            </div>
+                            <div>
+                                <label htmlFor="shift-grace-out" className="label">Grace Out (mins)</label>
+                                <input id="shift-grace-out" type="number" value={form.grace_out_minutes} onChange={e => setForm({...form, grace_out_minutes: Number(e.target.value)})} className="input" />
+                            </div>
+                        </div>
+                        <div className="form-actions">
+                            {editingId && (
+                                <button type="button" onClick={() => { setEditingId(null); setForm({ shift_code: '', shift_name: '', start_time: '', end_time: '', grace_in_minutes: 0, grace_out_minutes: 0, status: 'ACTIVE' }); }} className="btn btn-secondary">Cancel</button>
+                            )}
+                            <button type="submit" className="btn btn-primary">{editingId ? 'Update' : 'Save'} Shift</button>
+                        </div>
+                    </form>
+                </section>
+
+                <div className="table-wrap">
+                    <table className="data-table table-stack">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Name</th>
+                                <th>Timings</th>
+                                <th>Status</th>
+                                <th className="actions">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading ? <tr><td colSpan={5}><LoadingState className="py-6" /></td></tr> :
+                                shifts.map(s => (
+                                    <tr key={s.id}>
+                                        <td data-label="Code">{s.shift_code}</td>
+                                        <td data-label="Name" data-primary>{s.shift_name}</td>
+                                        <td data-label="Timings">{s.start_time} - {s.end_time}</td>
+                                        <td data-label="Status">
+                                            <Badge tone={s.status === 'ACTIVE' ? 'success' : 'danger'} dot>
+                                                {s.status}
+                                            </Badge>
+                                        </td>
+                                        <td className="actions">
+                                            <button onClick={() => handleEdit(s)} className="btn btn-ghost btn-sm text-primary-700">Edit</button>
+                                        </td>
+                                    </tr>
+                                ))
+                            }
+                            {!loading && shifts.length === 0 && (
+                                <tr><td colSpan={5}><EmptyState title="No shifts found" className="py-8" /></td></tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     );

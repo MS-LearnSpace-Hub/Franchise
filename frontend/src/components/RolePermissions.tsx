@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../api';
+import { LoadingState } from '../ui';
 interface Permission {
   id: number;
   dashboard: string;
@@ -202,27 +203,31 @@ const RolePermissions: React.FC = () => {
     }
   };
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold text-gray-900">Role Permissions</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Select a role and allow access by modules.</p>
+    <div className="page">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h1 className="page-title">Role Permissions</h1>
+          <p className="page-subtitle">Select a role and allow access by modules.</p>
+        </div>
       </div>
       {message && (
-        <div className={`mb-4 p-3 rounded-md text-sm ${message.type === 'success'
-          ? 'bg-green-50 text-green-700 border border-green-200'
-          : 'bg-red-50 text-red-700 border border-red-200'}`}>
+        <div
+          role={message.type === 'success' ? 'status' : 'alert'}
+          className={`alert mb-4 ${message.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+        >
           {message.text}
         </div>
       )}
-      <div className="bg-white border border-gray-200 rounded-md shadow-sm">
-        <div className="p-6 border-b bg-white">
-          <div className="flex flex-wrap items-center gap-4 md:gap-6">
-            <div className="flex items-center gap-2">
-              <label className="text-sm font-medium text-gray-700 whitespace-nowrap">User Type :</label>
+      <div className="card">
+        <div className="card-body border-b border-neutral-200">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto] lg:items-end">
+            <div>
+              <label htmlFor="role-permissions-role" className="label">User Type</label>
               <select
+                id="role-permissions-role"
                 value={selectedRoleValue}
                 onChange={event => handleRoleChange(event.target.value)}
-                className="border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-w-[200px]"
+                className="select"
               >
                 {roles.map(role => (
                   <option key={role.id} value={role.id}>{role.name}</option>
@@ -230,68 +235,68 @@ const RolePermissions: React.FC = () => {
                 <option value={NEW_ROLE_VALUE}>+ Add New UserType</option>
               </select>
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-sm font-medium text-gray-700 whitespace-nowrap">User Type Name :</label>
+            <div>
+              <label htmlFor="role-permissions-name" className="label label-required">User Type Name</label>
               <input
+                id="role-permissions-name"
                 value={roleForm.name}
                 onChange={event => setRoleForm(form => ({ ...form, name: event.target.value }))}
                 disabled={Boolean(selectedRole?.is_system)}
                 placeholder="Role name"
-                className="border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 min-w-[200px]"
+                className="input disabled:bg-neutral-100"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <label className="text-sm font-medium text-gray-700 whitespace-nowrap">User Type Display Text :</label>
+            <div>
+              <label htmlFor="role-permissions-description" className="label">User Type Display Text</label>
               <input
+                id="role-permissions-description"
                 value={roleForm.description}
                 onChange={event => setRoleForm(form => ({ ...form, description: event.target.value }))}
                 placeholder="Display text"
-                className="border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-w-[200px]"
+                className="input"
               />
             </div>
-            <label className="inline-flex items-center gap-2 text-sm text-gray-700 font-medium whitespace-nowrap">
+            <label className="inline-flex min-h-[2.5rem] items-center gap-2 whitespace-nowrap text-sm font-medium text-neutral-700">
               <input
                 type="checkbox"
                 checked={roleForm.is_active}
                 onChange={event => setRoleForm(form => ({ ...form, is_active: event.target.checked }))}
                 disabled={selectedRole?.name === 'SuperAdmin'}
-                className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
               />
               Active
             </label>
           </div>
         </div>
-        <div className="p-6">
-          <div className="mb-6">
-            <h2 className="text-base font-semibold text-gray-800">Modules :</h2>
-          </div>
+        <div className="card-body">
+          <h2 className="section-title mb-3">Modules</h2>
           {loading ? (
-            <div className="py-8 text-sm text-gray-500 text-center">Loading permission matrix...</div>
+            <LoadingState label="Loading permission matrix..." />
           ) : (
-            <div className="space-y-8">
+            <div className="space-y-4">
               {Object.values(groupedPermissions).map(group => (
-                <div key={group.dashboard}>
-                  <div className="flex items-center gap-2 mb-4">
+                <div key={group.dashboard} className="overflow-hidden rounded-lg border border-neutral-200">
+                  <label className="flex min-h-[2.75rem] cursor-pointer items-center gap-3 border-b border-neutral-200 bg-neutral-50 px-3 py-2">
                     <input
                       type="checkbox"
-                      className="w-4 h-4 text-orange-500 rounded border-gray-300 focus:ring-orange-500 focus:ring-2"
+                      className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-2 focus:ring-primary-500"
                       checked={isGroupChecked(group.rows)}
                       onChange={(e) => toggleGroup(group.rows, e.target.checked)}
                     />
-                    <span className="font-bold text-orange-500 uppercase tracking-wide">
+                    <span className="min-w-0 break-words text-[13px] font-semibold uppercase tracking-wide text-neutral-900">
                       {group.dashboard}
                     </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-y-3 gap-x-6 ml-6">
+                  </label>
+                  <div className="grid grid-cols-1 gap-x-4 p-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                     {group.rows.map(permission => (
-                      <label key={permission.id} className="flex items-start gap-2.5 text-sm text-gray-700 cursor-pointer hover:text-gray-900">
+                      <label key={permission.id} className="flex min-h-[2.5rem] cursor-pointer items-start gap-2.5 rounded-md px-2 py-2 text-sm text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900">
                         <input
                           type="checkbox"
-                          className="w-4 h-4 mt-0.5 text-blue-600 rounded border-gray-300 focus:ring-blue-500 focus:ring-2"
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-2 focus:ring-primary-500"
                           checked={isPermissionChecked(permission.id)}
                           onChange={(e) => togglePermission(permission.id, e.target.checked)}
                         />
-                        <span className="leading-snug">{permission.component}</span>
+                        <span className="min-w-0 break-words leading-snug">{permission.component}</span>
                       </label>
                     ))}
                   </div>
@@ -300,23 +305,23 @@ const RolePermissions: React.FC = () => {
             </div>
           )}
         </div>
-        <div className="p-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-md">
+        <div className="flex flex-col-reverse gap-2 rounded-b-xl border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
           <button
             onClick={() => resetMatrix('empty')}
-            className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-50"
+            className="btn btn-secondary w-full sm:w-auto"
           >
             Clear All
           </button>
           <button
             onClick={() => resetMatrix('full')}
-            className="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-md text-sm font-medium hover:bg-gray-50"
+            className="btn btn-secondary w-full sm:w-auto"
           >
             Select All
           </button>
           <button
             onClick={saveRole}
             disabled={saving}
-            className="px-5 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 disabled:opacity-60"
+            className="btn btn-primary w-full sm:w-auto"
           >
             {saving ? 'Saving...' : selectedRoleId ? 'Save Role' : 'Create Role'}
           </button>

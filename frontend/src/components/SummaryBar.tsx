@@ -2,22 +2,27 @@ import React, { useState, useEffect } from 'react';
 import { useSchool } from '../contexts/SchoolContext';
 import { UserIcon, CurrencyRupeeIcon } from './icons';
 import api from '../api';
+import ClassBreakdownChart from './ClassBreakdownChart';
 
-const SummaryCard: React.FC<{ title: string; value: string | number; icon: React.ReactNode; color: string }> = ({ title, value, icon, color }) => (
-    <div className="bg-white p-4 rounded-lg shadow-sm flex items-center space-x-4 border-l-4" style={{ borderColor: color }}>
-        <div className="p-3 rounded-full" style={{ backgroundColor: `${color}1A`, color }}>
+const SummaryCard: React.FC<{ title: string; value: string | number; icon: React.ReactNode; color: string; loading?: boolean }> = ({ title, value, icon, color, loading }) => (
+    <div className="kpi">
+        <div className="kpi-icon" style={{ backgroundColor: `${color}1A`, color }} aria-hidden="true">
             {icon}
         </div>
-        <div>
-            <p className="text-sm text-gray-500">{title}</p>
-            <p className="text-xl font-semibold text-gray-800">{value}</p>
+        <div className="min-w-0">
+            <p className="kpi-label">{title}</p>
+            {loading ? (
+                <span className="skeleton mt-1.5 block h-7 w-24" aria-label="Loading" role="status" />
+            ) : (
+                <p className="kpi-value truncate">{typeof value === 'number' ? value.toLocaleString('en-IN') : value}</p>
+            )}
         </div>
     </div>
 );
 
 
 const SummaryBar: React.FC = () => {
-    const { students } = useSchool();
+    const { students, loading } = useSchool();
     const [presentToday, setPresentToday] = useState(0);
 
     // Read selected branch from localStorage (matches api.ts usage)
@@ -74,29 +79,35 @@ const SummaryBar: React.FC = () => {
     }, [filteredStudents]); // Re-run when filtered students change (e.g. branch change)
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="space-y-4 sm:space-y-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
             <SummaryCard
                 title="Total Students"
                 value={totalStudents}
-                icon={<UserIcon className="w-6 h-6" />}
-                color="#4f46e5"
+                icon={<UserIcon className="w-5 h-5" />}
+                color="#334ca8"
+                loading={loading}
             />
             <SummaryCard
                 title="Total Fee Dues"
                 value={totalDues}
-                icon={<CurrencyRupeeIcon className="w-6 h-6" />}
-                color="#db2777"
+                icon={<CurrencyRupeeIcon className="w-5 h-5" />}
+                color="#bf372e"
+                loading={loading}
             />
 
             <SummaryCard
                 title="Total Present Students"
                 value={presentToday}
-                icon={<UserIcon className="w-6 h-6" />}
-                color="#10b981"
+                icon={<UserIcon className="w-5 h-5" />}
+                color="#077d43"
+                loading={loading}
             />
 
+        </div>
+        {!loading && <ClassBreakdownChart students={filteredStudents} />}
         </div>
     );
 };
 
-export default SummaryBar;
+export default SummaryBar;

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../../api';
+import { Badge, EmptyState, LoadingState, Modal, notify } from '../../ui';
 
 interface DocumentType {
     id: number;
@@ -129,110 +130,114 @@ export const StaffDocuments: React.FC<Props> = ({ staffId, mode }) => {
     };
 
     if (loading && types.length === 0) {
-        return <div className="p-4 text-center text-slate-500">Loading documents...</div>;
+        return <LoadingState label="Loading documents..." />;
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
             {uploadingTypeId !== null && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-bold text-slate-800">Upload Document</h3>
-                            <button onClick={() => setUploadingTypeId(null)} className="text-slate-400 hover:text-slate-600">✕</button>
-                        </div>
-                        {uploadError && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">{uploadError}</div>}
-                        
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-slate-700 mb-1">File *</label>
-                                <input 
-                                    type="file" 
-                                    className="w-full text-sm" 
-                                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                                />
-                            </div>
-                            
-                            {(() => {
-                                const docType = types.find(t => t.id === uploadingTypeId);
-                                return (
-                                    <>
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">Document Number {docType?.requires_document_number ? '*' : ''}</label>
-                                            <input type="text" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" value={metaForm.document_no} onChange={e => setMetaForm({...metaForm, document_no: e.target.value})} />
-                                        </div>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label className="block text-sm font-medium text-slate-700 mb-1">Issue Date</label>
-                                                <input type="date" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" value={metaForm.issue_date} onChange={e => setMetaForm({...metaForm, issue_date: e.target.value})} />
-                                            </div>
-                                            <div>
-                                                <label className="block text-sm font-medium text-slate-700 mb-1">Expiry Date {docType?.requires_expiry ? '*' : ''}</label>
-                                                <input type="date" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" value={metaForm.expiry_date} onChange={e => setMetaForm({...metaForm, expiry_date: e.target.value})} />
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">Notes</label>
-                                            <input type="text" className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" value={metaForm.notes} onChange={e => setMetaForm({...metaForm, notes: e.target.value})} />
-                                        </div>
-                                    </>
-                                );
-                            })()}
-                        </div>
-
-                        <div className="mt-6 flex justify-end gap-3">
-                            <button onClick={() => setUploadingTypeId(null)} className="px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
-                            <button onClick={handleUploadSubmit} disabled={loading} className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 disabled:opacity-50">
+                <Modal
+                    open
+                    onClose={() => setUploadingTypeId(null)}
+                    title="Upload Document"
+                    size="sm"
+                    footer={
+                        <>
+                            <button onClick={() => setUploadingTypeId(null)} className="btn btn-secondary">Cancel</button>
+                            <button onClick={handleUploadSubmit} disabled={loading} className="btn btn-primary">
                                 {loading ? 'Uploading...' : 'Upload'}
                             </button>
+                        </>
+                    }
+                >
+                    {uploadError && <div role="alert" className="alert alert-danger mb-4">{uploadError}</div>}
+
+                    <div className="space-y-4">
+                        <div>
+                            <label htmlFor="staff-doc-file" className="label label-required">File</label>
+                            <input
+                                id="staff-doc-file"
+                                type="file"
+                                className="block w-full text-sm text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-neutral-800"
+                                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                            />
                         </div>
+
+                        {(() => {
+                            const docType = types.find(t => t.id === uploadingTypeId);
+                            return (
+                                <>
+                                    <div>
+                                        <label htmlFor="staff-doc-number" className={`label ${docType?.requires_document_number ? 'label-required' : ''}`}>Document Number</label>
+                                        <input id="staff-doc-number" type="text" className="input" value={metaForm.document_no} onChange={e => setMetaForm({...metaForm, document_no: e.target.value})} />
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-4 xs:grid-cols-2">
+                                        <div>
+                                            <label htmlFor="staff-doc-issue" className="label">Issue Date</label>
+                                            <input id="staff-doc-issue" type="date" className="input" value={metaForm.issue_date} onChange={e => setMetaForm({...metaForm, issue_date: e.target.value})} />
+                                        </div>
+                                        <div>
+                                            <label htmlFor="staff-doc-expiry" className={`label ${docType?.requires_expiry ? 'label-required' : ''}`}>Expiry Date</label>
+                                            <input id="staff-doc-expiry" type="date" className="input" value={metaForm.expiry_date} onChange={e => setMetaForm({...metaForm, expiry_date: e.target.value})} />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label htmlFor="staff-doc-notes" className="label">Notes</label>
+                                        <input id="staff-doc-notes" type="text" className="input" value={metaForm.notes} onChange={e => setMetaForm({...metaForm, notes: e.target.value})} />
+                                    </div>
+                                </>
+                            );
+                        })()}
                     </div>
-                </div>
+                </Modal>
             )}
 
-            <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-                <table className="min-w-full divide-y divide-slate-200">
-                    <thead className="bg-slate-50">
+            <div className="table-wrap">
+                <table className="data-table table-stack">
+                    <thead>
                         <tr>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Document Type</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Details</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Actions</th>
+                            <th>Document Type</th>
+                            <th>Details</th>
+                            <th>Status</th>
+                            <th className="actions">Actions</th>
                         </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-slate-200">
+                    <tbody>
                         {types.map(type => {
                             const existingDoc = documents.find(d => d.document_type_id === type.id);
                             return (
-                                <tr key={type.id} className="hover:bg-slate-50 transition-colors">
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <div className="text-sm font-medium text-slate-900">{type.name}</div>
-                                        {type.is_required && <span className="text-xs text-red-500 font-semibold">Required</span>}
+                                <tr key={type.id}>
+                                    <td data-label="Document Type" data-primary>
+                                        <div>
+                                            <div className="font-medium text-neutral-900">{type.name}</div>
+                                            {type.is_required && <span className="text-xs font-semibold text-danger-600">Required</span>}
+                                        </div>
                                     </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
+                                    <td data-label="Details">
                                         {existingDoc ? (
                                             <div>
                                                 {existingDoc.document_no && <div>No: {existingDoc.document_no}</div>}
                                                 {existingDoc.expiry_date && <div>Expires: {existingDoc.expiry_date}</div>}
                                             </div>
                                         ) : (
-                                            <span className="text-slate-400">N/A</span>
+                                            <span className="text-neutral-500">N/A</span>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 whitespace-nowrap">
+                                    <td data-label="Status">
                                         {existingDoc ? (
-                                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                            <Badge tone="success" dot>
                                                 Uploaded
-                                            </span>
+                                            </Badge>
                                         ) : (
-                                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-slate-100 text-slate-800">
+                                            <Badge tone="neutral" dot>
                                                 Missing
-                                            </span>
+                                            </Badge>
                                         )}
                                     </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                    <td className="actions">
+                                        <div className="inline-flex flex-wrap justify-end gap-1">
                                         {existingDoc && (
-                                            <button 
+                                            <button
                                                 onClick={async () => {
                                                     try {
                                                         const res = await api.get(`/hr/staff/download/${existingDoc.id}`, { responseType: 'blob' });
@@ -242,30 +247,31 @@ export const StaffDocuments: React.FC<Props> = ({ staffId, mode }) => {
                                                         setTimeout(() => URL.revokeObjectURL(url), 10000);
                                                     } catch (err) {
                                                         console.error("Failed to download document:", err);
-                                                        alert("Failed to download document. Please try again.");
+                                                        notify("Failed to download document. Please try again.", 'error');
                                                     }
                                                 }}
-                                                className="text-indigo-600 hover:text-indigo-900 mr-4"
+                                                className="btn btn-ghost btn-sm text-primary-700"
                                             >
                                                 View
                                             </button>
                                         )}
                                         {mode === 'edit' && (
-                                            <button 
+                                            <button
                                                 onClick={() => handleUploadClick(type.id)}
-                                                className="text-emerald-600 hover:text-emerald-900"
+                                                className="btn btn-secondary btn-sm"
                                             >
                                                 {existingDoc ? 'Update' : 'Upload'}
                                             </button>
                                         )}
+                                        </div>
                                     </td>
                                 </tr>
                             );
                         })}
                         {types.length === 0 && (
                             <tr>
-                                <td colSpan={4} className="px-6 py-8 text-center text-slate-500">
-                                    No document types configured for this school.
+                                <td colSpan={4}>
+                                    <EmptyState title="No document types configured for this school." className="py-8" />
                                 </td>
                             </tr>
                         )}

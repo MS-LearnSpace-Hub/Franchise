@@ -1,11 +1,26 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { ChevronDown } from "lucide-react";
 import api from "../api";
 import { UserIcon } from "./icons";
+import { notify } from "../ui";
 
 // --- Constants & Styles ---
-const INPUT_STYLE =
-  "w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm disabled:bg-gray-100 disabled:text-gray-500";
-const LABEL_STYLE = "block text-sm font-medium text-gray-700 mb-1";
+const INPUT_STYLE = "input";
+const LABEL_STYLE = "label";
+
+// Keyboard hints for fields whose change handler already restricts the value
+// to digits (Aadhaar, PIN) or to a "+91" phone number. They do not alter the value.
+const INPUT_MODE_HINTS: Record<string, "numeric" | "tel"> = {
+  Adharcardno: "numeric",
+  FatherAadhar: "numeric",
+  MotherAadhar: "numeric",
+  presentPin: "numeric",
+  phone: "tel",
+  FatherPhone: "tel",
+  SecondaryPhone: "tel",
+  SmsNo: "tel",
+  GuardianContactNo: "tel",
+};
 
 // --- Helper Components ---
 
@@ -22,27 +37,30 @@ const CollapsibleSection = React.memo(
   }) => {
     const [isOpen, setIsOpen] = useState(defaultOpen);
     return (
-      <div className="md:col-span-4 mt-6 border rounded-lg overflow-hidden shadow-sm bg-white">
-        <div
-          className="flex justify-between items-center p-4 bg-gray-50 cursor-pointer border-b hover:bg-gray-100 transition-colors"
+      <section className="card overflow-hidden">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-neutral-50 sm:px-5 ${isOpen ? "border-b border-neutral-200" : ""}`}
           onClick={() => setIsOpen(!isOpen)}
         >
-          <h3 className="text-lg font-semibold text-gray-700 flex items-center">
+          <h3 className="section-title">
             {title}
           </h3>
-          <button
-            type="button"
-            className="text-sm text-blue-600 hover:underline font-medium focus:outline-none"
-          >
+          <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary-700">
             {isOpen ? "Collapse" : "Expand"}
-          </button>
-        </div>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
         {isOpen && (
-          <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4">
+          <div className="card-body form-grid xl:grid-cols-4">
             {children}
           </div>
         )}
-      </div>
+      </section>
     );
   }
 );
@@ -95,19 +113,19 @@ const FormField = React.memo(
 
     if (type === "checkbox") {
       return (
-        <div className={`flex items-center pt-6 ${className || ""}`}>
+        <div className={`flex min-h-[2.5rem] items-center gap-2 ${className || ""}`}>
           <input
             type="checkbox"
             name={name}
             id={inputId}
             checked={checked}
             onChange={onChange}
-            className="h-5 w-5 text-violet-600 border-gray-300 rounded focus:ring-violet-500 cursor-pointer"
+            className="h-5 w-5 cursor-pointer"
             disabled={disabled}
           />
           <label
             htmlFor={inputId}
-            className="ml-2 text-sm text-gray-700 cursor-pointer select-none"
+            className="text-sm text-neutral-700 cursor-pointer select-none"
           >
             {label}
           </label>
@@ -118,8 +136,8 @@ const FormField = React.memo(
 
     return (
       <div className={className}>
-        <label htmlFor={inputId} className={LABEL_STYLE}>
-          {label} {required && <span className="text-red-500">*</span>}
+        <label htmlFor={inputId} className={`${LABEL_STYLE} ${required ? "label-required" : ""}`}>
+          {label}
         </label>
         {as === "input" && (
           <input
@@ -131,6 +149,8 @@ const FormField = React.memo(
             className={INPUT_STYLE}
             disabled={disabled}
             placeholder={placeholder}
+            inputMode={INPUT_MODE_HINTS[name]}
+            aria-required={required || undefined}
           />
         )}
         {as === "select" && (
@@ -139,8 +159,9 @@ const FormField = React.memo(
             id={inputId}
             value={value || ""}
             onChange={onChange}
-            className={INPUT_STYLE}
+            className="select"
             disabled={disabled}
+            aria-required={required || undefined}
           >
             {children}
           </select>
@@ -151,7 +172,7 @@ const FormField = React.memo(
             id={inputId}
             value={value || ""}
             onChange={onChange}
-            className={INPUT_STYLE}
+            className="textarea"
             rows={2}
             disabled={disabled}
             placeholder={placeholder}
@@ -178,9 +199,9 @@ const PhotoUpload = React.memo(
     isViewMode: boolean;
   }) => {
     return (
-      <div className="flex flex-col items-center">
-        <label className={LABEL_STYLE}>{title}</label>
-        <div className="w-28 h-28 rounded-md bg-gray-100 mb-2 flex items-center justify-center overflow-hidden border-2 border-dashed border-gray-300 hover:border-violet-500 transition-colors">
+      <div className="flex w-28 flex-col items-center">
+        <span className={LABEL_STYLE}>{title}</span>
+        <div className="w-28 h-28 rounded-lg bg-neutral-100 mb-2 flex items-center justify-center overflow-hidden border-2 border-dashed border-neutral-300 hover:border-primary-500 transition-colors">
           {photo ? (
             <img
               src={photo}
@@ -188,7 +209,7 @@ const PhotoUpload = React.memo(
               className="w-full h-full object-cover"
             />
           ) : (
-            <UserIcon className="w-12 h-12 text-gray-400" />
+            <UserIcon className="w-12 h-12 text-neutral-400" aria-hidden="true" />
           )}
         </div>
         {!isViewMode && (
@@ -202,7 +223,7 @@ const PhotoUpload = React.memo(
             />
             <label
               htmlFor={id}
-              className="cursor-pointer bg-gray-600 text-white px-3 py-1 rounded-md hover:bg-gray-700 text-xs shadow-sm w-full text-center"
+              className="btn btn-secondary btn-sm w-full cursor-pointer"
             >
               Upload
             </label>
@@ -944,7 +965,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
         !formData.FatherPhone ||
         !formData.Motherfirstname)
     ) {
-      alert("Fill required fields");
+      notify("Fill required fields", "warning");
       return;
     }
 
@@ -962,15 +983,16 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
         if (pendingDocuments.length > 0) {
           try {
             await uploadPendingDocuments(studentId);
-            alert("Student created and documents uploaded successfully!");
+            notify("Student created and documents uploaded successfully!", "success");
           } catch (uploadError: any) {
             console.error('Document upload error:', uploadError);
-            alert(
-              `Student created successfully, but document upload failed: ${uploadError.message}`
+            notify(
+              `Student created successfully, but document upload failed: ${uploadError.message}`,
+              "warning"
             );
           }
         } else {
-          alert("Student created successfully!");
+          notify("Student created successfully!", "success");
         }
 
         if (onSave) onSave(res.data, exit);
@@ -978,7 +1000,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
       } else if (mode === "edit") {
         const id = studentData?.student_id || studentData?.id;
         if (!id) {
-          alert("Error: Student ID is missing for update.");
+          notify("Error: Student ID is missing for update.", "error");
           return;
         }
 
@@ -987,15 +1009,16 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
         if (pendingDocuments.length > 0) {
           try {
             await uploadPendingDocuments(id);
-            alert("Student updated and documents uploaded successfully!");
+            notify("Student updated and documents uploaded successfully!", "success");
           } catch (uploadError: any) {
             console.error('Document upload error:', uploadError);
-            alert(
-              `Student updated successfully, but document upload failed: ${uploadError.message}`
+            notify(
+              `Student updated successfully, but document upload failed: ${uploadError.message}`,
+              "warning"
             );
           }
         } else {
-          alert("Student updated successfully!");
+          notify("Student updated successfully!", "success");
         }
 
         // 🔥 IMPORTANT: use backend response
@@ -1005,36 +1028,45 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
     } catch (error: any) {
       console.error("Error saving student:", error);
       const errorMsg = error.response?.data?.error || error.response?.data?.message || error.message || "Failed to save student";
-      alert(`Failed to save student: ${errorMsg}`);
+      notify(`Failed to save student: ${errorMsg}`, "error");
     }
 
   };
 
   return (
-    <div className="p-4 md:p-6 bg-gray-50 min-h-screen">
+    <div>
       <form ref={formRef} id="create-student-form">
-        <div className="bg-white p-6 rounded-lg shadow-md border space-y-4">
+        <div className="space-y-4">
           {/* HEADER */}
-          <div className="flex justify-between items-center border-b pb-4 mb-4 bg-gray-100 p-4 -m-6 rounded-t-lg">
-            <h2 className="text-xl font-semibold text-gray-700">
-              {mode === "create"
-                ? "Create New Student"
-                : mode === "edit"
-                  ? "Edit Student"
-                  : "Student Details"}
-            </h2>
+          <div className="page-header mb-0 sm:mb-0">
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold text-neutral-900">
+                {mode === "create"
+                  ? "Create New Student"
+                  : mode === "edit"
+                    ? "Edit Student"
+                    : "Student Details"}
+              </h2>
+              {mode !== "view" && (
+                <p className="page-subtitle">
+                  Fields marked <span className="text-danger-600">*</span> are required.
+                </p>
+              )}
+            </div>
             {mode === "view" && (
               <button
                 type="button"
                 onClick={onEdit}
-                className="bg-blue-600 text-white px-4 py-2 rounded shadow hover:bg-blue-700 transition-colors text-sm font-medium"
+                className="btn btn-primary w-full sm:w-auto"
               >
                 Edit Student
               </button>
             )}
           </div>
 
-          <div className="md:col-span-4 border p-4 rounded-md grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 bg-white">
+          <section className="card card-body">
+            <h3 className="section-title mb-4">Admission Details</h3>
+            <div className="form-grid xl:grid-cols-4">
             <FormField
               label="Class"
               name="class"
@@ -1127,7 +1159,6 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               value={formData.location}
               onChange={handleInputChange}
               disabled={isViewMode || !canSelectLocation}
-              className={(isViewMode || !canSelectLocation) ? "bg-gray-100 cursor-not-allowed" : ""}
             >
               <option value="">-- Select --</option>
               {locationOptions.map((loc) => (
@@ -1144,7 +1175,6 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               value={formData.branch}
               onChange={handleInputChange}
               disabled={isViewMode || !canSelectBranch}
-              className={(isViewMode || !canSelectBranch) ? "bg-gray-100 cursor-not-allowed" : ""}
             >
               <option value="">-- Select --</option>
               {branchOptions.map((b) => (
@@ -1172,7 +1202,6 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               value={formData.academic_year}
               onChange={handleInputChange}
               disabled={true}
-              className="bg-gray-100 cursor-not-allowed"
             >
               {academicYearOptions.length > 0 ? (
                 academicYearOptions.map(y => (
@@ -1182,7 +1211,8 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
                 <option value={formData.academic_year}>{formData.academic_year}</option>
               )}
             </FormField>
-          </div>
+            </div>
+          </section>
 
           {/* --- 2. PERSONAL DETAILS --- */}
           <CollapsibleSection
@@ -1342,7 +1372,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               onChange={handleInputChange}
               disabled={isViewMode}
             />
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <FormField
                 label="Present Address"
                 name="presentAddress"
@@ -1368,7 +1398,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
             />
 
 
-            <div className="md:col-span-4">
+            <div className="col-span-full">
               <FormField
                 label="Same as Present Address"
                 name="isSameAddress"
@@ -1379,7 +1409,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <FormField
                 label="Permanent Address"
                 name="permanentAddress"
@@ -1400,7 +1430,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
 
           {/* --- 4. PARENT DETAILS --- */}
           <CollapsibleSection title="Parent Details">
-            <h4 className="md:col-span-4 font-medium text-gray-700 mt-2 mb-2 border-b pb-1">
+            <h4 className="col-span-full eyebrow border-b border-neutral-200 pb-1.5">
               Father's Details
             </h4>
             <FormField
@@ -1470,7 +1500,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               disabled={isViewMode}
             />
 
-            <h4 className="md:col-span-4 font-medium text-gray-700 mt-4 mb-2 border-b pb-1">
+            <h4 className="col-span-full eyebrow mt-2 border-b border-neutral-200 pb-1.5">
               Mother's Details
             </h4>
             <FormField
@@ -1532,7 +1562,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               disabled={isViewMode}
             />
 
-            <h4 className="md:col-span-4 font-medium text-gray-700 mt-4 mb-2 border-b pb-1">
+            <h4 className="col-span-full eyebrow mt-2 border-b border-neutral-200 pb-1.5">
               Guardian's Details
             </h4>
             <FormField
@@ -1613,7 +1643,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
 
           {/* --- 6. PHOTOS & DOCUMENTS --- */}
           <CollapsibleSection title="Upload Photo">
-            <div className="md:col-span-4 grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="col-span-full flex flex-wrap gap-4">
               <PhotoUpload
                 title="Student Photo"
                 photo={studentPhoto}
@@ -1644,18 +1674,18 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               /> */}
             </div>
 
-            <div className="md:col-span-4">
-              <h4 className="font-medium text-gray-700 mb-2">
+            <div className="col-span-full border-t border-neutral-200 pt-4">
+              <h4 className="mb-3 text-sm font-semibold text-neutral-900">
                 Admission Documents
               </h4>
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                   <label className={LABEL_STYLE} htmlFor="document-type">
                     Document Type
                   </label>
                   <select
                     id="document-type"
-                    className={INPUT_STYLE}
+                    className="select"
                     value={selectedDocTypeId}
                     onChange={(e) => setSelectedDocTypeId(e.target.value)}
                     disabled={isViewMode}
@@ -1691,7 +1721,7 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
                   <input
                     id="document-file"
                     type="file"
-                    className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100"
+                    className="block w-full min-w-0 text-sm text-neutral-600 file:mr-3 file:h-10 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary-50 file:px-4 file:text-sm file:font-medium file:text-primary-700 hover:file:bg-primary-100"
                     onChange={handleDocumentFileChange}
                     disabled={isViewMode}
                   />
@@ -1699,37 +1729,37 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               </div>
 
               {!isViewMode && (
-                <div className="flex flex-wrap gap-2 items-center mt-3">
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                   <button
                     type="button"
                     onClick={handleAddPendingDocument}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500"
+                    className="btn btn-secondary w-full sm:w-auto"
                   >
                     Add Document
                   </button>
                   {documentUploadSuccess && (
-                    <span className="text-sm text-green-600">{documentUploadSuccess}</span>
+                    <span role="status" className="text-sm font-medium text-accent-700">{documentUploadSuccess}</span>
                   )}
                   {documentUploadError && (
-                    <span className="text-sm text-red-600">{documentUploadError}</span>
+                    <span role="alert" className="text-sm font-medium text-danger-600">{documentUploadError}</span>
                   )}
                 </div>
               )}
 
               {pendingDocuments.length > 0 && (
-                <div className="mt-4 bg-gray-50 p-3 rounded-lg border">
-                  <h5 className="font-medium text-gray-700 mb-2">Documents queued for upload</h5>
-                  <ul className="space-y-2 text-sm text-gray-700">
+                <div className="mt-4 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+                  <h5 className="mb-2 text-sm font-semibold text-neutral-900">Documents queued for upload</h5>
+                  <ul className="space-y-2 text-sm text-neutral-700">
                     {pendingDocuments.map((doc, index) => (
-                      <li key={`${doc.document_type_id}-${index}`} className="flex items-center justify-between gap-3 bg-white p-3 rounded border">
-                        <div>
+                      <li key={`${doc.document_type_id}-${index}`} className="flex items-center justify-between gap-3 rounded-md border border-neutral-200 bg-white p-3">
+                        <div className="min-w-0">
                           <div className="font-semibold">{doc.document_type_name}</div>
-                          {doc.document_no && <div className="text-xs text-gray-500">No: {doc.document_no}</div>}
-                          <div className="text-xs text-gray-500">{doc.file.name}</div>
+                          {doc.document_no && <div className="text-xs text-neutral-500">No: {doc.document_no}</div>}
+                          <div className="break-all text-xs text-neutral-500">{doc.file.name}</div>
                         </div>
                         <button
                           type="button"
-                          className="text-sm text-red-600 hover:text-red-800"
+                          className="btn btn-danger-outline btn-sm shrink-0"
                           onClick={() => removePendingDocument(index)}
                         >
                           Remove
@@ -1747,32 +1777,32 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
           {/* Promotion History Section */}
           {(mode === 'view' || mode === 'edit') && academicHistory.length > 0 && (
             <CollapsibleSection title="Promotion History" defaultOpen={true}>
-              <div className="md:col-span-4 overflow-x-auto">
-                <table className="min-w-full text-sm divide-y divide-gray-200 border">
-                  <thead className="bg-gray-50">
+              <div className="col-span-full table-wrap">
+                <table className="data-table table-stack">
+                  <thead>
                     <tr>
-                      <th className="px-4 py-2 text-left font-medium text-gray-500">Academic Year</th>
-                      <th className="px-4 py-2 text-left font-medium text-gray-500">Class</th>
-                      <th className="px-4 py-2 text-left font-medium text-gray-500">Section</th>
-                      <th className="px-4 py-2 text-left font-medium text-gray-500">Roll No</th>
-                      <th className="px-4 py-2 text-left font-medium text-gray-500">Status</th>
-                      <th className="px-4 py-2 text-left font-medium text-gray-500">Date</th>
+                      <th>Academic Year</th>
+                      <th>Class</th>
+                      <th>Section</th>
+                      <th>Roll No</th>
+                      <th>Status</th>
+                      <th>Date</th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody>
                     {academicHistory.map((rec) => (
                       <tr key={rec.id}>
-                        <td className="px-4 py-2">{rec.academic_year}</td>
-                        <td className="px-4 py-2">{rec.class}</td>
-                        <td className="px-4 py-2">{rec.section}</td>
-                        <td className="px-4 py-2">{rec.roll_no || '-'}</td>
-                        <td className="px-4 py-2">
+                        <td data-label="Academic Year" data-primary>{rec.academic_year}</td>
+                        <td data-label="Class">{rec.class}</td>
+                        <td data-label="Section">{rec.section}</td>
+                        <td data-label="Roll No">{rec.roll_no || '-'}</td>
+                        <td data-label="Status">
                           {rec.is_promoted ?
-                            <span className="text-green-600 bg-green-50 px-2 py-0.5 rounded text-xs">Promoted</span> :
-                            <span className="text-gray-500 bg-gray-50 px-2 py-0.5 rounded text-xs">Enrolled</span>
+                            <span className="badge badge-success">Promoted</span> :
+                            <span className="badge badge-neutral">Enrolled</span>
                           }
                         </td>
-                        <td className="px-4 py-2 text-gray-500 text-xs">
+                        <td data-label="Date" className="text-neutral-500">
                           {rec.promoted_date ? new Date(rec.promoted_date).toLocaleDateString() :
                             rec.created_at ? new Date(rec.created_at).toLocaleDateString() : '-'}
                         </td>
@@ -1784,12 +1814,12 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
             </CollapsibleSection>
           )}
 
-          {/* FOOTER BUTTONS */}
-          <div className="flex justify-end space-x-4 pt-4 border-t mt-6">
+          {/* FOOTER BUTTONS: kept in reach while scrolling the long form */}
+          <div className="card sticky bottom-2 z-10 flex items-center justify-end gap-2 px-3 py-3 shadow-md sm:px-4">
             <button
               type="button"
               onClick={onCancel}
-              className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500"
+              className="btn btn-secondary px-3 sm:px-4"
             >
               {mode === "view" ? "Back" : "Cancel"}
             </button>
@@ -1798,14 +1828,14 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
                 <button
                   type="button"
                   onClick={handleResetClick}
-                  className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500"
+                  className="btn btn-secondary px-3 sm:px-4"
                 >
                   Reset
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveClick(true)}
-                  className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+                  className="btn btn-primary flex-1 px-3 sm:flex-none sm:px-5"
                 >
                   Save & Exit
                 </button>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { API_URL } from '../config';
+import { ClipboardCheck } from 'lucide-react';
+import { EmptyState, PageHeader, confirmDialog } from '../ui';
 
 const PettyCashApproval: React.FC = () => {
     const globalYear = localStorage.getItem('academicYear') || '2026-2027';
@@ -60,7 +62,7 @@ const PettyCashApproval: React.FC = () => {
     }, [activeTab]);
 
     const handleApproval = async (id: number, type: 'expense' | 'fund', status: 'Approved' | 'Rejected') => {
-        if (!window.confirm(`Are you sure you want to mark this as ${status}?`)) return;
+        if (!(await confirmDialog(`Are you sure you want to mark this as ${status}?`))) return;
         
         setLoading(true);
         setMessage('');
@@ -104,63 +106,63 @@ const PettyCashApproval: React.FC = () => {
     const rejectedAllocations = allocations.filter(a => a.approval_status === 'Rejected');
 
     const renderTransactionTable = (title: string, txns: any[], showActions: boolean) => (
-        <div className="bg-white rounded shadow mb-6">
-            <div className="p-4 border-b bg-gray-50 flex justify-between items-center">
-                <h3 className="text-lg font-medium text-gray-800">{title}</h3>
-                <span className="text-sm text-gray-500">{txns.length} entries</span>
-            </div>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                    <thead className="bg-gray-100">
+        <section className="card overflow-hidden">
+            <header className="card-header !flex-row items-center justify-between">
+                <h2 className="section-title">{title}</h2>
+                <span className="badge badge-neutral">{txns.length} entries</span>
+            </header>
+            <div className="table-wrap rounded-none border-0 p-3 sm:p-0">
+                <table className="data-table table-stack">
+                    <thead>
                         <tr>
-                            <th className="p-3 border">Date</th>
-                            <th className="p-3 border">Voucher</th>
-                            <th className="p-3 border">Type</th>
-                            <th className="p-3 border">Ledger</th>
-                            <th className="p-3 border">Amount</th>
-                            <th className="p-3 border text-center">Status</th>
-                            {showActions && <th className="p-3 border text-center">Actions</th>}
+                            <th>Date</th>
+                            <th>Voucher</th>
+                            <th>Type</th>
+                            <th>Ledger</th>
+                            <th className="num">Amount</th>
+                            <th>Status</th>
+                            {showActions && <th className="actions">Actions</th>}
                         </tr>
                     </thead>
                     <tbody>
                         {txns.length === 0 && (
                             <tr>
-                                <td colSpan={showActions ? 7 : 6} className="text-center p-4 text-gray-500">No records found.</td>
+                                <td colSpan={showActions ? 7 : 6}><EmptyState title="No records found." className="py-6" /></td>
                             </tr>
                         )}
                         {txns.map(t => (
-                            <tr key={t.id} className="hover:bg-gray-50 border-b">
-                                <td className="p-3 border">{t.transaction_date}</td>
-                                <td className="p-3 border">{t.voucher_name}</td>
-                                <td className="p-3 border">
-                                    <span className={`px-2 py-1 rounded text-xs ${t.voucher_type === 'Received' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                            <tr key={t.id}>
+                                <td data-label="Date">{t.transaction_date}</td>
+                                <td data-label="Voucher" data-primary>{t.voucher_name}</td>
+                                <td data-label="Type">
+                                    <span className={`badge ${t.voucher_type === 'Received' ? 'badge-success' : 'badge-danger'}`}>
                                         {t.voucher_type}
                                     </span>
                                 </td>
-                                <td className="p-3 border">{t.ledger_name}</td>
-                                <td className="p-3 border text-right font-semibold">₹{Number(t.amount).toFixed(2)}</td>
-                                <td className="p-3 border text-center">
-                                    <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                        t.approval_status === 'Approved' ? 'bg-green-100 text-green-800' :
-                                        t.approval_status === 'Rejected' ? 'bg-red-100 text-red-800' :
-                                        'bg-yellow-100 text-yellow-800'
+                                <td data-label="Ledger">{t.ledger_name}</td>
+                                <td data-label="Amount" className="num font-semibold">₹{Number(t.amount).toFixed(2)}</td>
+                                <td data-label="Status">
+                                    <span className={`badge badge-dot ${
+                                        t.approval_status === 'Approved' ? 'badge-success' :
+                                        t.approval_status === 'Rejected' ? 'badge-danger' :
+                                        'badge-warning'
                                     }`}>
                                         {t.approval_status || 'Pending'}
                                     </span>
                                 </td>
                                 {showActions && (
-                                    <td className="p-3 border text-center space-x-2">
+                                    <td className="actions space-x-2">
                                         <button 
                                             onClick={() => handleApproval(t.id, 'expense', 'Approved')}
                                             disabled={loading}
-                                            className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-xs transition"
+                                            className="btn btn-success btn-sm"
                                         >
                                             Approve
                                         </button>
                                         <button 
                                             onClick={() => handleApproval(t.id, 'expense', 'Rejected')}
                                             disabled={loading}
-                                            className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs transition"
+                                            className="btn btn-danger-outline btn-sm"
                                         >
                                             Reject
                                         </button>
@@ -171,61 +173,61 @@ const PettyCashApproval: React.FC = () => {
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     );
 
     const renderAllocationTable = (title: string, allcs: any[], showActions: boolean) => (
-        <div className="bg-white rounded shadow mb-6">
-            <div className="p-4 border-b bg-gray-50 flex justify-between items-center">
-                <h3 className="text-lg font-medium text-gray-800">{title}</h3>
-                <span className="text-sm text-gray-500">{allcs.length} entries</span>
-            </div>
-            <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                    <thead className="bg-gray-100">
+        <section className="card overflow-hidden">
+            <header className="card-header !flex-row items-center justify-between">
+                <h2 className="section-title">{title}</h2>
+                <span className="badge badge-neutral">{allcs.length} entries</span>
+            </header>
+            <div className="table-wrap rounded-none border-0 p-3 sm:p-0">
+                <table className="data-table table-stack">
+                    <thead>
                         <tr>
-                            <th className="p-3 border">Date</th>
-                            <th className="p-3 border">Branch</th>
-                            <th className="p-3 border">Amount</th>
-                            <th className="p-3 border">Remarks</th>
-                            <th className="p-3 border text-center">Status</th>
-                            {showActions && <th className="p-3 border text-center">Actions</th>}
+                            <th>Date</th>
+                            <th>Branch</th>
+                            <th className="num">Amount</th>
+                            <th>Remarks</th>
+                            <th>Status</th>
+                            {showActions && <th className="actions">Actions</th>}
                         </tr>
                     </thead>
                     <tbody>
                         {allcs.length === 0 && (
                             <tr>
-                                <td colSpan={showActions ? 6 : 5} className="text-center p-4 text-gray-500">No records found.</td>
+                                <td colSpan={showActions ? 6 : 5}><EmptyState title="No records found." className="py-6" /></td>
                             </tr>
                         )}
                         {allcs.map(a => (
-                            <tr key={a.id} className="hover:bg-gray-50 border-b">
-                                <td className="p-3 border">{a.allocation_date}</td>
-                                <td className="p-3 border">{a.branch_name}</td>
-                                <td className="p-3 border text-green-600 font-semibold">₹{Number(a.amount).toFixed(2)}</td>
-                                <td className="p-3 border">{a.remarks}</td>
-                                <td className="p-3 border text-center">
-                                    <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                        a.approval_status === 'Approved' ? 'bg-green-100 text-green-800' :
-                                        a.approval_status === 'Rejected' ? 'bg-red-100 text-red-800' :
-                                        'bg-yellow-100 text-yellow-800'
+                            <tr key={a.id}>
+                                <td data-label="Date">{a.allocation_date}</td>
+                                <td data-label="Branch" data-primary>{a.branch_name}</td>
+                                <td data-label="Amount" className="num font-semibold text-accent-700">₹{Number(a.amount).toFixed(2)}</td>
+                                <td data-label="Remarks">{a.remarks}</td>
+                                <td data-label="Status">
+                                    <span className={`badge badge-dot ${
+                                        a.approval_status === 'Approved' ? 'badge-success' :
+                                        a.approval_status === 'Rejected' ? 'badge-danger' :
+                                        'badge-warning'
                                     }`}>
                                         {a.approval_status || 'Pending'}
                                     </span>
                                 </td>
                                 {showActions && (
-                                    <td className="p-3 border text-center space-x-2">
+                                    <td className="actions space-x-2">
                                         <button 
                                             onClick={() => handleApproval(a.id, 'fund', 'Approved')}
                                             disabled={loading}
-                                            className="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-xs transition"
+                                            className="btn btn-success btn-sm"
                                         >
                                             Approve
                                         </button>
                                         <button 
                                             onClick={() => handleApproval(a.id, 'fund', 'Rejected')}
                                             disabled={loading}
-                                            className="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded text-xs transition"
+                                            className="btn btn-danger-outline btn-sm"
                                         >
                                             Reject
                                         </button>
@@ -236,41 +238,39 @@ const PettyCashApproval: React.FC = () => {
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     );
 
     return (
-        <div className="p-4 bg-gray-50 min-h-screen space-y-6">
-            <div className="flex justify-between items-center mb-4">
-                <h2 className="text-2xl font-bold text-gray-800">
-                    Petty Cash Approval
-                </h2>
-            </div>
+        <div className="space-y-4">
+            <PageHeader
+                title="Petty Cash Approval"
+                subtitle="Review and approve petty cash expenses and fund allocations"
+                icon={<ClipboardCheck className="h-5 w-5" />}
+            />
             
             {message && (
-                <div className="bg-blue-100 border border-blue-400 text-blue-700 px-4 py-3 rounded mb-4">
+                <div role="status" className="alert alert-info">
                     {message}
                 </div>
             )}
 
             {/* Tabs */}
-            <div className="flex border-b border-gray-200 mb-6">
+            <div className="tabs" role="tablist" aria-label="Approval type">
                 <button
-                    className={`px-6 py-3 font-medium text-sm transition ${
-                        activeTab === 'expenses'
-                            ? 'border-b-2 border-blue-600 text-blue-600 bg-blue-50'
-                            : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                    }`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'expenses'}
+                    className="tab"
                     onClick={() => setActiveTab('expenses')}
                 >
                     Petty Cash Expenses
                 </button>
                 <button
-                    className={`px-6 py-3 font-medium text-sm transition ${
-                        activeTab === 'funds'
-                            ? 'border-b-2 border-blue-600 text-blue-600 bg-blue-50'
-                            : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'
-                    }`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'funds'}
+                    className="tab"
                     onClick={() => setActiveTab('funds')}
                 >
                     Fund Allocations
@@ -279,7 +279,7 @@ const PettyCashApproval: React.FC = () => {
 
             {/* Content */}
             {activeTab === 'expenses' && (
-                <div>
+                <div className="space-y-4">
                     {renderTransactionTable("Pending Expense Approvals", pendingTransactions, true)}
                     {renderTransactionTable("Approved Expenses", approvedTransactions, false)}
                     {renderTransactionTable("Rejected Expenses", rejectedTransactions, false)}
@@ -287,7 +287,7 @@ const PettyCashApproval: React.FC = () => {
             )}
 
             {activeTab === 'funds' && (
-                <div>
+                <div className="space-y-4">
                     {renderAllocationTable("Pending Fund Allocations", pendingAllocations, true)}
                     {renderAllocationTable("Approved Fund Allocations", approvedAllocations, false)}
                     {renderAllocationTable("Rejected Fund Allocations", rejectedAllocations, false)}

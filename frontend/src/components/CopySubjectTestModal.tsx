@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import api from "../api";
+import { EmptyState, LoadingState, Modal, confirmDialog, notify } from "../ui";
 
 interface CopySubjectTestModalProps {
     isOpen: boolean;
@@ -82,7 +83,7 @@ export default function CopySubjectTestModal({
             setOptions(data);
         } catch (err) {
             console.error("Failed to fetch copy targets", err);
-            alert("Failed to load target options");
+            notify("Failed to load target options", "error");
         } finally {
             setLoading(false);
         }
@@ -97,11 +98,11 @@ export default function CopySubjectTestModal({
     const handleCopy = async () => {
         if (!sourceClassTestId) return;
         if (selectedTargets.length === 0) {
-            alert("Please select at least one target.");
+            notify("Please select at least one target.", "warning");
             return;
         }
 
-        if (!confirm(`Are you sure you want to copy assignments to ${selectedTargets.length} targets? Existing assignments will be overwritten.`)) {
+        if (!(await confirmDialog(`Are you sure you want to copy assignments to ${selectedTargets.length} targets? Existing assignments will be overwritten.`))) {
             return;
         }
 
@@ -116,10 +117,10 @@ export default function CopySubjectTestModal({
                 current_class: currentClass,
                 current_test: currentTest
             });
-            alert("Copy successful!");
+            notify("Copy successful!", "success");
             onClose();
         } catch (err: any) {
-            alert(err.response?.data?.error || "Copy failed");
+            notify(err.response?.data?.error || "Copy failed", "error");
         } finally {
             setCopying(false);
         }
@@ -128,18 +129,35 @@ export default function CopySubjectTestModal({
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded p-6 w-[500px] max-h-[80vh] flex flex-col">
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-xl font-bold">Copy Assignments</h3>
-                    <button onClick={onClose} className="text-gray-500 text-xl font-bold">&times;</button>
-                </div>
-
+        <Modal
+            open={isOpen}
+            onClose={onClose}
+            title="Copy Assignments"
+            footer={
+                <>
+                    <button
+                        onClick={onClose}
+                        className="btn btn-secondary"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        onClick={handleCopy}
+                        disabled={copying || selectedTargets.length === 0}
+                        className="btn btn-primary"
+                    >
+                        {copying ? "Copying..." : "Copy"}
+                    </button>
+                </>
+            }
+        >
+            <div className="space-y-4">
                 {/* Mode Selection */}
-                <div className="mb-4">
-                    <label className="block text-sm font-medium mb-1">Copy Mode</label>
+                <div>
+                    <label htmlFor="copy-subject-test-mode" className="label">Copy Mode</label>
                     <select
-                        className="border p-2 rounded w-full"
+                        id="copy-subject-test-mode"
+                        className="select"
                         value={copyMode}
                         onChange={(e: any) => setCopyMode(e.target.value)}
                     >
@@ -150,54 +168,40 @@ export default function CopySubjectTestModal({
                 </div>
 
                 {/* Target Selection */}
-                <div className="flex-1 overflow-auto border p-2 rounded mb-4">
+                <div className="rounded-lg border border-neutral-200">
                     {loading ? (
-                        <p>Loading targets...</p>
+                        <LoadingState label="Loading targets..." className="py-8" />
                     ) : options.length === 0 ? (
-                        <p className="text-gray-500">No targets found.</p>
+                        <EmptyState title="No targets found." className="py-8" />
                     ) : (
-                        <div className="space-y-2">
-                            <div className="flex items-center space-x-2 pb-2 border-b">
+                        <div className="divide-y divide-neutral-100">
+                            <label className="flex min-h-[2.75rem] cursor-pointer items-center gap-3 bg-neutral-50 px-3 py-2">
                                 <input
                                     type="checkbox"
+                                    className="h-4 w-4 shrink-0 accent-primary-600"
                                     checked={selectedTargets.length === options.length}
                                     onChange={(e) => {
                                         if (e.target.checked) setSelectedTargets(options.map(o => o.id));
                                         else setSelectedTargets([]);
                                     }}
                                 />
-                                <span className="font-semibold">Select All</span>
-                            </div>
+                                <span className="text-sm font-semibold text-neutral-900">Select All</span>
+                            </label>
                             {options.map(opt => (
-                                <div key={opt.id} className="flex items-center space-x-2">
+                                <label key={opt.id} className="flex min-h-[2.75rem] cursor-pointer items-center gap-3 px-3 py-2 hover:bg-neutral-50">
                                     <input
                                         type="checkbox"
+                                        className="h-4 w-4 shrink-0 accent-primary-600"
                                         checked={selectedTargets.includes(opt.id)}
                                         onChange={() => handleToggle(opt.id)}
                                     />
-                                    <span>{opt.label}</span>
-                                </div>
+                                    <span className="min-w-0 break-words text-sm text-neutral-800">{opt.label}</span>
+                                </label>
                             ))}
                         </div>
                     )}
                 </div>
-
-                <div className="flex justify-end space-x-2">
-                    <button
-                        onClick={onClose}
-                        className="px-4 py-2 border rounded hover:bg-gray-100"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        onClick={handleCopy}
-                        disabled={copying || selectedTargets.length === 0}
-                        className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
-                    >
-                        {copying ? "Copying..." : "Copy"}
-                    </button>
-                </div>
             </div>
-        </div>
+        </Modal>
     );
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '../api';
 import { UserIcon } from './icons';
+import { EmptyState, LoadingState, StatusBadge } from '../ui';
 
 interface ClassItem {
     id: number;
@@ -366,180 +367,205 @@ const SearchStudent: React.FC = () => {
     }, [monthlySummary]);
 
     return (
-        <div className="p-6 space-y-6">
-            <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-6 py-4">
-                    <h3 className="text-xl font-semibold text-gray-800">Search Student</h3>
-                    <p className="mt-1 text-sm text-gray-500">
-                        View complete student details with month-wise fee and attendance summary.
-                    </p>
+        <div className="space-y-4">
+            <div className="card">
+                <div className="card-header">
+                    <div className="min-w-0">
+                        <h2 className="text-lg font-semibold text-neutral-900">Search Student</h2>
+                        <p className="page-subtitle">
+                            View complete student details with month-wise fee and attendance summary.
+                        </p>
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 px-6 py-5 md:grid-cols-6">
-                    <select
-                        value={selectedClass}
-                        onChange={(e) => setSelectedClass(e.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    >
-                        <option value="">All Classes</option>
-                        {classes.map((item) => (
-                            <option key={item.id} value={item.class_name}>
-                                {item.class_name}
-                            </option>
-                        ))}
-                    </select>
+                <div className="card-body">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+                        <div>
+                            <label htmlFor="search-student-class" className="label">Class</label>
+                            <select
+                                id="search-student-class"
+                                value={selectedClass}
+                                onChange={(e) => setSelectedClass(e.target.value)}
+                                className="select"
+                            >
+                                <option value="">All Classes</option>
+                                {classes.map((item) => (
+                                    <option key={item.id} value={item.class_name}>
+                                        {item.class_name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                    <select
-                        value={selectedSection}
-                        onChange={(e) => setSelectedSection(e.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    >
-                        <option value="">All Sections</option>
-                        {sections.map((section) => (
-                            <option key={section} value={section}>
-                                {section}
-                            </option>
-                        ))}
-                    </select>
+                        <div>
+                            <label htmlFor="search-student-section" className="label">Section</label>
+                            <select
+                                id="search-student-section"
+                                value={selectedSection}
+                                onChange={(e) => setSelectedSection(e.target.value)}
+                                className="select"
+                            >
+                                <option value="">All Sections</option>
+                                {sections.map((section) => (
+                                    <option key={section} value={section}>
+                                        {section}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                    <select
-                        value={selectedStatus}
-                        onChange={(e) => setSelectedStatus(e.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    >
-                        <option value="Active">Active</option>
-                        <option value="Inactive">Inactive</option>
-                        <option value="TC">TC</option>
-                        <option value="All">All</option>
-                    </select>
+                        <div>
+                            <label htmlFor="search-student-status" className="label">Status</label>
+                            <select
+                                id="search-student-status"
+                                value={selectedStatus}
+                                onChange={(e) => setSelectedStatus(e.target.value)}
+                                className="select"
+                            >
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+                                <option value="TC">TC</option>
+                                <option value="All">All</option>
+                            </select>
+                        </div>
 
-                    <select
-                        value={searchField}
-                        onChange={(e) => setSearchField(e.target.value)}
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
-                    >
-                        {SEARCH_FIELD_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label}
-                            </option>
-                        ))}
-                    </select>
+                        <div>
+                            <label htmlFor="search-student-field" className="label">Search by</label>
+                            <select
+                                id="search-student-field"
+                                value={searchField}
+                                onChange={(e) => setSearchField(e.target.value)}
+                                className="select"
+                            >
+                                {SEARCH_FIELD_OPTIONS.map((option) => (
+                                    <option key={option.value} value={option.value}>
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                    <input
-                        value={searchValue}
-                        onChange={(e) => setSearchValue(e.target.value)}
-                        placeholder="Search student"
-                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm md:col-span-2"
-                    />
-                </div>
+                        <div className="sm:col-span-2">
+                            <label htmlFor="search-student-value" className="label">Search text</label>
+                            <input
+                                id="search-student-value"
+                                value={searchValue}
+                                onChange={(e) => setSearchValue(e.target.value)}
+                                placeholder="Search student"
+                                className="input"
+                            />
+                        </div>
+                    </div>
 
-                <div className="px-6 pb-6">
-                    <button
-                        onClick={handleSearch}
-                        className="rounded-lg bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
-                    >
-                        Search
-                    </button>
+                    <div className="mt-4 flex justify-end">
+                        <button
+                            type="button"
+                            onClick={handleSearch}
+                            className="btn btn-primary w-full sm:w-auto"
+                        >
+                            Search
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-                <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                    <div className="border-b border-gray-100 px-5 py-4">
-                        <h4 className="font-semibold text-gray-800">Students</h4>
-                        <p className="mt-1 text-xs text-gray-500">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
+                <div className="card overflow-hidden">
+                    <div className="border-b border-neutral-200 px-4 py-3">
+                        <h3 className="section-title">Students</h3>
+                        <p className="mt-0.5 text-xs text-neutral-500" role="status">
                             {loadingStudents ? 'Searching students...' : `${students.length} result(s) found`}
                         </p>
                     </div>
 
-                    <div className="max-h-[780px] overflow-y-auto">
+                    <div className="max-h-72 overflow-y-auto xl:max-h-[780px]">
                         {loadingStudents && (
-                            <div className="px-5 py-8 text-center text-sm text-gray-500">Loading students...</div>
+                            <LoadingState label="Loading students..." className="py-8" />
                         )}
 
                         {!loadingStudents && students.map((student) => (
                             <button
+                                type="button"
                                 key={student.student_id}
                                 onClick={() => loadStudentDetails(student)}
-                                className={`flex w-full items-start gap-3 border-b border-gray-100 px-5 py-4 text-left transition ${selectedStudent?.student_id === student.student_id ? 'bg-violet-50' : 'hover:bg-gray-50'}`}
+                                aria-pressed={selectedStudent?.student_id === student.student_id}
+                                className={`flex w-full items-start gap-3 border-b border-neutral-100 px-4 py-3 text-left transition ${selectedStudent?.student_id === student.student_id ? 'bg-primary-50' : 'hover:bg-neutral-50'}`}
                             >
                                 {student.photo ? (
                                     <img
                                         src={student.photo}
                                         alt={student.name}
-                                        className="h-14 w-14 rounded-full border border-gray-200 object-cover"
+                                        className="h-12 w-12 shrink-0 rounded-full border border-neutral-200 object-cover"
                                         onError={(e) => { (e.target as HTMLImageElement).style.display='none'; (e.target as HTMLImageElement).parentElement?.classList.add('flex', 'items-center', 'justify-center', 'bg-gray-50'); }}
                                     />
                                 ) : (
-                                    <div className="h-14 w-14 rounded-full border border-gray-200 bg-gray-50 flex items-center justify-center">
-                                        <UserIcon className="h-8 w-8 text-gray-400" />
+                                    <div className="h-12 w-12 shrink-0 rounded-full border border-neutral-200 bg-neutral-50 flex items-center justify-center" aria-hidden="true">
+                                        <UserIcon className="h-7 w-7 text-neutral-400" />
                                     </div>
                                 )}
                                 <div className="min-w-0 flex-1">
-                                    <div className="truncate font-semibold text-gray-900">{student.name}</div>
-                                    <div className="mt-1 text-xs text-gray-500">
+                                    <div className="truncate font-semibold text-neutral-900">{student.name}</div>
+                                    <div className="mt-0.5 text-xs text-neutral-500">
                                         {student.class || '-'} {student.section || ''}
                                     </div>
-                                    <div className="mt-1 text-xs text-gray-500">
+                                    <div className="mt-0.5 text-xs text-neutral-500">
                                         Adm No: {student.admNo || student.admission_no || '-'}
                                     </div>
-                                    <div className="mt-2 inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-700">
-                                        {student.status || 'Unknown'}
+                                    <div className="mt-1.5">
+                                        <StatusBadge status={student.status || 'Unknown'} />
                                     </div>
                                 </div>
                             </button>
                         ))}
 
                         {!loadingStudents && hasSearched && students.length === 0 && (
-                            <div className="px-5 py-8 text-center text-sm text-gray-500">No students found for the selected filters.</div>
+                            <EmptyState className="py-8" title="No students found" description="No students found for the selected filters." />
                         )}
 
                         {!loadingStudents && !hasSearched && (
-                            <div className="px-5 py-8 text-center text-sm text-gray-500">Run a search to load students.</div>
+                            <EmptyState className="py-8" title="No search yet" description="Run a search to load students." />
                         )}
                     </div>
                 </div>
 
-                <div className="space-y-6">
+                <div className="min-w-0 space-y-4">
                     {!selectedStudent && (
-                        <div className="flex min-h-[420px] items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white text-center shadow-sm">
-                            <div>
-                                <h4 className="text-2xl font-semibold text-gray-700">Student details will appear here</h4>
-                                <p className="mt-2 text-sm text-gray-500">
-                                    Search and choose a student to view the monthly fee and attendance summary.
-                                </p>
-                            </div>
+                        <div className="card border-dashed">
+                            <EmptyState
+                                title="Student details will appear here"
+                                description="Search and choose a student to view the monthly fee and attendance summary."
+                            />
                         </div>
                     )}
 
                     {selectedStudent && (
                         <>
-                            <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                <div className="grid grid-cols-1 gap-6 p-6 lg:grid-cols-[220px_repeat(4,minmax(0,1fr))]">
-                                    <div className="border-b border-gray-100 pb-5 text-center lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+                            <div className="card">
+                                <div className="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-5 2xl:grid-cols-[200px_repeat(4,minmax(0,1fr))]">
+                                    <div className="text-center sm:col-span-2 2xl:col-span-1">
                                         {selectedStudent.photo ? (
                                             <img
                                                 src={selectedStudent.photo}
                                                 alt={selectedStudent.name}
-                                                className="mx-auto h-28 w-28 rounded-full border-4 border-amber-300 object-cover"
+                                                className="mx-auto h-24 w-24 rounded-full border-4 border-primary-100 object-cover"
                                                 onError={(e) => { (e.target as HTMLImageElement).style.display='none'; (e.target as HTMLImageElement).parentElement?.classList.add('flex', 'items-center', 'justify-center', 'bg-gray-50'); }}
                                             />
                                         ) : (
-                                            <div className="mx-auto h-28 w-28 rounded-full border-4 border-amber-300 bg-gray-50 flex items-center justify-center">
-                                                <UserIcon className="h-16 w-16 text-gray-300" />
+                                            <div className="mx-auto h-24 w-24 rounded-full border-4 border-primary-100 bg-neutral-50 flex items-center justify-center" aria-hidden="true">
+                                                <UserIcon className="h-14 w-14 text-neutral-300" />
                                             </div>
                                         )}
-                                        <h3 className="mt-4 text-xl font-semibold text-gray-900">{selectedStudent.name}</h3>
-                                        <p className="mt-1 text-sm text-gray-500">
+                                        <h3 className="mt-3 break-words text-lg font-semibold text-neutral-900">{selectedStudent.name}</h3>
+                                        <p className="mt-0.5 text-sm text-neutral-500">
                                             {selectedStudent.class || '-'} / {selectedStudent.section || '-'}
                                         </p>
-                                        <p className="mt-2 text-sm text-gray-500">{selectedStudent.branch || '-'}</p>
-                                        <div className="mt-4 inline-flex rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                                            {selectedStudent.status || 'Unknown'}
+                                        <p className="mt-0.5 text-sm text-neutral-500">{selectedStudent.branch || '-'}</p>
+                                        <div className="mt-2">
+                                            <StatusBadge status={selectedStudent.status || 'Unknown'} />
                                         </div>
                                     </div>
 
-                                    <div className="space-y-4 border-b border-gray-100 pb-5 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+                                    <div className="space-y-3">
                                         <DetailRow label="Admission No" value={selectedStudent.admNo || selectedStudent.admission_no} />
                                         <DetailRow label="Roll No" value={selectedStudent.rollNo} />
                                         <DetailRow label="Gender" value={selectedStudent.gender} />
@@ -548,21 +574,21 @@ const SearchStudent: React.FC = () => {
                                         <DetailRow label="Category" value={selectedStudent.Category} />
                                     </div>
 
-                                    <div className="space-y-4 border-b border-gray-100 pb-5 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+                                    <div className="space-y-3">
                                         <DetailRow label="Father Name" value={selectedStudent.Fatherfirstname || selectedStudent.father} />
                                         <DetailRow label="Father Mobile" value={selectedStudent.FatherPhone || selectedStudent.fatherMobile} />
                                         <DetailRow label="Father Email" value={selectedStudent.FatherEmail} />
                                         <DetailRow label="Blood Group" value={selectedStudent.BloodGroup} />
                                     </div>
 
-                                    <div className="space-y-4 border-b border-gray-100 pb-5 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+                                    <div className="space-y-3">
                                         <DetailRow label="Mother Name" value={selectedStudent.Motherfirstname} />
                                         <DetailRow label="Mother Mobile" value={selectedStudent.SecondaryPhone} />
                                         <DetailRow label="Mother Email" value={selectedStudent.SecondaryEmail} />
                                         <DetailRow label="Address" value={selectedStudent.address} />
                                     </div>
 
-                                    <div className="grid content-start gap-4">
+                                    <div className="grid grid-cols-2 content-start gap-3 2xl:grid-cols-1">
                                         <MiniStat label="Fee Payable" value={`Rs ${formatCurrency(feeTotals.payable)}`} tone="violet" />
                                         <MiniStat label="Fee Due" value={`Rs ${formatCurrency(feeTotals.due)}`} tone="rose" />
                                         <MiniStat label="Attendance Present" value={`${attendanceTotals.present}/${attendanceTotals.total || 0}`} tone="emerald" />
@@ -571,63 +597,63 @@ const SearchStudent: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-                                <div className="border-b border-gray-100 px-6 py-4">
-                                    <h4 className="font-semibold text-gray-800">Monthly Fee and Attendance Summary</h4>
-                                    <p className="mt-1 text-sm text-gray-500">
+                            <div className="card overflow-hidden">
+                                <div className="border-b border-neutral-200 px-4 py-3 sm:px-5">
+                                    <h3 className="section-title">Monthly Fee and Attendance Summary</h3>
+                                    <p className="mt-0.5 text-sm text-neutral-500">
                                         Month-wise snapshot for the selected student.
                                     </p>
                                 </div>
 
                                 {loadingDetails ? (
-                                    <div className="px-6 py-10 text-center text-sm text-gray-500">Loading student summary...</div>
+                                    <LoadingState label="Loading student summary..." />
                                 ) : monthlySummary.length === 0 ? (
-                                    <div className="px-6 py-10 text-center text-sm text-gray-500">No fee or attendance records available for this student.</div>
+                                    <EmptyState title="No records" description="No fee or attendance records available for this student." />
                                 ) : (
-                                    <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                            <thead className="bg-gray-50">
-                                                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                                    <th className="px-4 py-3">Month</th>
-                                                    <th className="px-4 py-3">Fee Payable</th>
-                                                    <th className="px-4 py-3">Fee Paid</th>
-                                                    <th className="px-4 py-3">Fee Due</th>
-                                                    <th className="px-4 py-3">Concession</th>
-                                                    <th className="px-4 py-3">Installments</th>
-                                                    <th className="px-4 py-3">Attendance Days</th>
-                                                    <th className="px-4 py-3">Present</th>
-                                                    <th className="px-4 py-3">Absent</th>
-                                                    <th className="px-4 py-3">Other</th>
+                                    <div className="table-wrap rounded-none border-0">
+                                        <table className="data-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Month</th>
+                                                    <th className="num">Fee Payable</th>
+                                                    <th className="num">Fee Paid</th>
+                                                    <th className="num">Fee Due</th>
+                                                    <th className="num">Concession</th>
+                                                    <th className="num">Installments</th>
+                                                    <th className="num">Attendance Days</th>
+                                                    <th className="num">Present</th>
+                                                    <th className="num">Absent</th>
+                                                    <th className="num">Other</th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-gray-100 bg-white">
+                                            <tbody>
                                                 {monthlySummary.map((row) => (
-                                                    <tr key={row.key} className="hover:bg-gray-50">
-                                                        <td className="px-4 py-3 font-semibold text-gray-900">{row.label}</td>
-                                                        <td className="px-4 py-3">Rs {formatCurrency(row.feePayable)}</td>
-                                                        <td className="px-4 py-3 text-emerald-700">Rs {formatCurrency(row.feePaid)}</td>
-                                                        <td className="px-4 py-3 text-rose-700">Rs {formatCurrency(row.feeDue)}</td>
-                                                        <td className="px-4 py-3">Rs {formatCurrency(row.feeConcession)}</td>
-                                                        <td className="px-4 py-3">{row.installmentCount}</td>
-                                                        <td className="px-4 py-3">{row.attendanceTotal}</td>
-                                                        <td className="px-4 py-3">{row.attendancePresent}</td>
-                                                        <td className="px-4 py-3">{row.attendanceAbsent}</td>
-                                                        <td className="px-4 py-3">{row.attendanceOther}</td>
+                                                    <tr key={row.key}>
+                                                        <td className="whitespace-nowrap font-semibold text-neutral-900">{row.label}</td>
+                                                        <td className="num whitespace-nowrap">Rs {formatCurrency(row.feePayable)}</td>
+                                                        <td className="num whitespace-nowrap text-accent-700">Rs {formatCurrency(row.feePaid)}</td>
+                                                        <td className="num whitespace-nowrap text-danger-700">Rs {formatCurrency(row.feeDue)}</td>
+                                                        <td className="num whitespace-nowrap">Rs {formatCurrency(row.feeConcession)}</td>
+                                                        <td className="num">{row.installmentCount}</td>
+                                                        <td className="num">{row.attendanceTotal}</td>
+                                                        <td className="num">{row.attendancePresent}</td>
+                                                        <td className="num">{row.attendanceAbsent}</td>
+                                                        <td className="num">{row.attendanceOther}</td>
                                                     </tr>
                                                 ))}
                                             </tbody>
-                                            <tfoot className="bg-gray-50 text-sm font-semibold text-gray-800">
+                                            <tfoot>
                                                 <tr>
-                                                    <td className="px-4 py-3">Total</td>
-                                                    <td className="px-4 py-3">Rs {formatCurrency(feeTotals.payable)}</td>
-                                                    <td className="px-4 py-3">Rs {formatCurrency(feeTotals.paid)}</td>
-                                                    <td className="px-4 py-3">Rs {formatCurrency(feeTotals.due)}</td>
-                                                    <td className="px-4 py-3">Rs {formatCurrency(feeTotals.concession)}</td>
-                                                    <td className="px-4 py-3">{feeInstallments.length}</td>
-                                                    <td className="px-4 py-3">{attendanceTotals.total}</td>
-                                                    <td className="px-4 py-3">{attendanceTotals.present}</td>
-                                                    <td className="px-4 py-3">{attendanceTotals.absent}</td>
-                                                    <td className="px-4 py-3">{attendanceTotals.other}</td>
+                                                    <td>Total</td>
+                                                    <td className="num whitespace-nowrap">Rs {formatCurrency(feeTotals.payable)}</td>
+                                                    <td className="num whitespace-nowrap">Rs {formatCurrency(feeTotals.paid)}</td>
+                                                    <td className="num whitespace-nowrap">Rs {formatCurrency(feeTotals.due)}</td>
+                                                    <td className="num whitespace-nowrap">Rs {formatCurrency(feeTotals.concession)}</td>
+                                                    <td className="num">{feeInstallments.length}</td>
+                                                    <td className="num">{attendanceTotals.total}</td>
+                                                    <td className="num">{attendanceTotals.present}</td>
+                                                    <td className="num">{attendanceTotals.absent}</td>
+                                                    <td className="num">{attendanceTotals.other}</td>
                                                 </tr>
                                             </tfoot>
                                         </table>
@@ -643,24 +669,24 @@ const SearchStudent: React.FC = () => {
 };
 
 const DetailRow: React.FC<{ label: string; value?: string | number | null }> = ({ label, value }) => (
-    <div>
-        <div className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</div>
-        <div className="mt-1 text-sm font-medium text-gray-800">{value || '-'}</div>
+    <div className="min-w-0">
+        <div className="text-xs font-medium text-neutral-500">{label}</div>
+        <div className="mt-0.5 break-words text-sm font-medium text-neutral-900">{value || '-'}</div>
     </div>
 );
 
 const MiniStat: React.FC<{ label: string; value: string; tone: 'violet' | 'rose' | 'emerald' | 'amber' }> = ({ label, value, tone }) => {
     const toneMap = {
-        violet: 'bg-violet-50 text-violet-700',
-        rose: 'bg-rose-50 text-rose-700',
-        emerald: 'bg-emerald-50 text-emerald-700',
-        amber: 'bg-amber-50 text-amber-700',
+        violet: 'bg-primary-50 text-primary-700',
+        rose: 'bg-danger-50 text-danger-700',
+        emerald: 'bg-accent-50 text-accent-700',
+        amber: 'bg-warning-50 text-warning-700',
     };
 
     return (
-        <div className={`rounded-xl px-4 py-3 ${toneMap[tone]}`}>
-            <div className="text-xs font-medium uppercase tracking-wide">{label}</div>
-            <div className="mt-1 text-lg font-semibold">{value}</div>
+        <div className={`min-w-0 rounded-lg px-3 py-2.5 ${toneMap[tone]}`}>
+            <div className="text-xs font-medium">{label}</div>
+            <div className="mt-0.5 break-words text-base font-semibold tabular-nums">{value}</div>
         </div>
     );
 };

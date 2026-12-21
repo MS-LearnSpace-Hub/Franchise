@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
+import { Alert, Badge, EmptyState, LoadingState } from '../../ui';
 
 
 interface DocumentType {
@@ -88,177 +89,190 @@ export const StaffDocumentTypeMaster: React.FC = () => {
     };
 
     return (
-        <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-            <div className="p-6">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-xl font-bold text-slate-800">Staff Document Types</h2>
-                    {canWrite && !showForm && (
-                        <button
-                            onClick={() => { setForm(blank); setEditingId(null); setShowForm(true); setMsg(null); }}
-                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
-                        >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-                            Add Document Type
-                        </button>
-                    )}
+        <div>
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Staff Document Types</h2>
+                    <p className="page-subtitle">Document categories collected from staff, with upload rules.</p>
                 </div>
+                {canWrite && !showForm && (
+                    <button
+                        onClick={() => { setForm(blank); setEditingId(null); setShowForm(true); setMsg(null); }}
+                        className="btn btn-primary w-full sm:w-auto"
+                    >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                        Add Document Type
+                    </button>
+                )}
+            </div>
 
+            <div className="space-y-4">
                 {msg && (
-                    <div className={`p-4 mb-4 rounded-lg text-sm ${msg.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                        {msg.text}
-                    </div>
+                    <Alert tone={msg.type === 'success' ? 'success' : 'danger'}>{msg.text}</Alert>
                 )}
 
                 {showForm ? (
-                    <div className="bg-slate-50 p-6 rounded-lg border border-slate-100">
-                        <h3 className="text-lg font-bold text-slate-800 mb-4">{editingId ? 'Edit' : 'Add'} Document Type</h3>
-                        <form onSubmit={handleSubmit} className="space-y-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <section className="card">
+                        <div className="card-header">
+                            <h3 className="section-title">{editingId ? 'Edit' : 'Add'} Document Type</h3>
+                        </div>
+                        <form onSubmit={handleSubmit} className="card-body space-y-4">
+                            <div className="form-grid">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Type Code <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        required 
+                                    <label htmlFor="doctype-code" className="label label-required">Type Code</label>
+                                    <input
+                                        id="doctype-code"
+                                        type="text"
+                                        required
                                         disabled={!!editingId}
-                                        value={form.code} 
+                                        value={form.code}
                                         onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                                        className="w-full border-slate-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm disabled:bg-slate-100"
+                                        className="input disabled:bg-neutral-100"
                                         placeholder="e.g. AADHAAR"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Type Name <span className="text-red-500">*</span></label>
-                                    <input 
-                                        type="text" 
-                                        required 
-                                        value={form.name} 
+                                    <label htmlFor="doctype-name" className="label label-required">Type Name</label>
+                                    <input
+                                        id="doctype-name"
+                                        type="text"
+                                        required
+                                        value={form.name}
                                         onChange={e => setForm({ ...form, name: e.target.value })}
-                                        className="w-full border-slate-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                        className="input"
                                         placeholder="e.g. Aadhaar Card"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
-                                    <input 
-                                        type="text" 
-                                        value={form.description} 
+                                    <label htmlFor="doctype-description" className="label">Description</label>
+                                    <input
+                                        id="doctype-description"
+                                        type="text"
+                                        value={form.description}
                                         onChange={e => setForm({ ...form, description: e.target.value })}
-                                        className="w-full border-slate-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                        className="input"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Allowed Extensions</label>
-                                    <input 
-                                        type="text" 
-                                        value={form.allowed_extensions} 
+                                    <label htmlFor="doctype-extensions" className="label">Allowed Extensions</label>
+                                    <input
+                                        id="doctype-extensions"
+                                        type="text"
+                                        value={form.allowed_extensions}
                                         onChange={e => setForm({ ...form, allowed_extensions: e.target.value })}
-                                        className="w-full border-slate-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                        className="input"
                                         placeholder="pdf,jpg,jpeg,png"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Max File Size (MB)</label>
-                                    <input 
-                                        type="number" 
+                                    <label htmlFor="doctype-size" className="label">Max File Size (MB)</label>
+                                    <input
+                                        id="doctype-size"
+                                        type="number"
                                         min="1"
-                                        value={Math.round(form.max_file_size / 1048576)} 
+                                        value={Math.round(form.max_file_size / 1048576)}
                                         onChange={e => setForm({ ...form, max_file_size: parseInt(e.target.value) * 1048576 })}
-                                        className="w-full border-slate-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                        className="input"
                                     />
                                 </div>
-                                <div className="flex items-center space-x-4 pt-6">
-                                    <label className="flex items-center text-sm text-slate-700">
-                                        <input 
-                                            type="checkbox" 
-                                            checked={form.is_required} 
-                                            onChange={e => setForm({ ...form, is_required: e.target.checked })}
-                                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded mr-2"
-                                        />
-                                        Mandatory
-                                    </label>
-                                    <label className="flex items-center text-sm text-slate-700">
-                                        <input 
-                                            type="checkbox" 
-                                            checked={form.requires_document_number} 
-                                            onChange={e => setForm({ ...form, requires_document_number: e.target.checked })}
-                                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded mr-2"
-                                        />
-                                        Requires Number
-                                    </label>
-                                    <label className="flex items-center text-sm text-slate-700">
-                                        <input 
-                                            type="checkbox" 
-                                            checked={form.requires_expiry} 
-                                            onChange={e => setForm({ ...form, requires_expiry: e.target.checked })}
-                                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded mr-2"
-                                        />
-                                        Requires Expiry Date
-                                    </label>
-                                    <label className="flex items-center text-sm text-slate-700">
-                                        <input 
-                                            type="checkbox" 
-                                            checked={form.is_active} 
-                                            onChange={e => setForm({ ...form, is_active: e.target.checked })}
-                                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-slate-300 rounded mr-2"
-                                        />
-                                        Active
-                                    </label>
-                                </div>
                             </div>
-                            <div className="flex justify-end gap-3 mt-4">
-                                <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors">Cancel</button>
-                                <button type="submit" disabled={saving} className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50">
+                            <div className="flex flex-wrap gap-x-6 gap-y-3">
+                                <label className="flex min-h-[2.25rem] items-center gap-2 text-sm text-neutral-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.is_required}
+                                        onChange={e => setForm({ ...form, is_required: e.target.checked })}
+                                        className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                                    />
+                                    Mandatory
+                                </label>
+                                <label className="flex min-h-[2.25rem] items-center gap-2 text-sm text-neutral-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.requires_document_number}
+                                        onChange={e => setForm({ ...form, requires_document_number: e.target.checked })}
+                                        className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                                    />
+                                    Requires Number
+                                </label>
+                                <label className="flex min-h-[2.25rem] items-center gap-2 text-sm text-neutral-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.requires_expiry}
+                                        onChange={e => setForm({ ...form, requires_expiry: e.target.checked })}
+                                        className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                                    />
+                                    Requires Expiry Date
+                                </label>
+                                <label className="flex min-h-[2.25rem] items-center gap-2 text-sm text-neutral-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.is_active}
+                                        onChange={e => setForm({ ...form, is_active: e.target.checked })}
+                                        className="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                                    />
+                                    Active
+                                </label>
+                            </div>
+                            <div className="form-actions">
+                                <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">Cancel</button>
+                                <button type="submit" disabled={saving} className="btn btn-primary">
                                     {saving ? 'Saving...' : 'Save'}
                                 </button>
                             </div>
                         </form>
-                    </div>
+                    </section>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <div>
                         {loading ? (
-                            <div className="p-8 text-center text-slate-500">Loading...</div>
+                            <div className="card"><LoadingState /></div>
                         ) : list.length === 0 ? (
-                            <div className="p-8 text-center text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-300">No Document Types Found</div>
+                            <div className="card"><EmptyState title="No Document Types Found" /></div>
                         ) : (
-                            <table className="min-w-full divide-y divide-slate-200">
-                                <thead className="bg-slate-50">
-                                    <tr>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Code</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Name</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Extensions</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Required</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Status</th>
-                                        {canWrite && <th className="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Actions</th>}
-                                    </tr>
-                                </thead>
-                                <tbody className="bg-white divide-y divide-slate-200">
-                                    {list.map((t) => (
-                                        <tr key={t.id} className="hover:bg-slate-50 transition-colors">
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">{t.code}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                                {t.name}
-                                                {t.description && <div className="text-xs text-slate-400 mt-0.5">{t.description}</div>}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">{t.allowed_extensions}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                                                {t.is_required ? <span className="text-red-600 font-medium">Yes</span> : <span className="text-slate-400">No</span>}
-                                            </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm">
-                                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${t.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                                    {t.is_active ? 'Active' : 'Inactive'}
-                                                </span>
-                                            </td>
-                                            {canWrite && (
-                                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                                    <button onClick={() => handleEdit(t)} className="text-indigo-600 hover:text-indigo-900 p-1.5 rounded-lg hover:bg-indigo-50 transition-colors" title="Edit">
-                                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                                    </button>
-                                                </td>
-                                            )}
+                            <div className="table-wrap">
+                                <table className="data-table table-stack">
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Name</th>
+                                            <th>Extensions</th>
+                                            <th>Required</th>
+                                            <th>Status</th>
+                                            {canWrite && <th className="actions">Actions</th>}
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                                    </thead>
+                                    <tbody>
+                                        {list.map((t) => (
+                                            <tr key={t.id}>
+                                                <td data-label="Code" className="font-medium">{t.code}</td>
+                                                <td data-label="Name" data-primary>
+                                                    <div>
+                                                        {t.name}
+                                                        {t.description && <div className="mt-0.5 text-xs font-normal text-neutral-500">{t.description}</div>}
+                                                    </div>
+                                                </td>
+                                                <td data-label="Extensions">{t.allowed_extensions}</td>
+                                                <td data-label="Required">
+                                                    {t.is_required ? <span className="font-medium text-danger-600">Yes</span> : <span className="text-neutral-500">No</span>}
+                                                </td>
+                                                <td data-label="Status">
+                                                    <Badge tone={t.is_active ? 'success' : 'danger'} dot>
+                                                        {t.is_active ? 'Active' : 'Inactive'}
+                                                    </Badge>
+                                                </td>
+                                                {canWrite && (
+                                                    <td className="actions">
+                                                        <button onClick={() => handleEdit(t)} className="btn btn-ghost btn-sm text-primary-700" title="Edit">
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                                            Edit
+                                                        </button>
+                                                    </td>
+                                                )}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         )}
                     </div>
                 )}

@@ -8,10 +8,10 @@ interface Props {
 
 export const StaffDocumentsTab: React.FC<Props> = ({ profile }) => {
     return (
-        <div className="space-y-6">
-            <div className="border-b border-slate-200 pb-4">
-                <h3 className="text-lg font-semibold text-slate-800">Documents</h3>
-                <p className="text-sm text-slate-500 mt-1">
+        <div className="space-y-4">
+            <div>
+                <h3 className="section-title">Documents</h3>
+                <p className="mt-0.5 text-sm text-neutral-500">
                     View staff documents based on configured document types.
                 </p>
             </div>

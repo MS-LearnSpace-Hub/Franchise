@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
+import { BadgePercent } from 'lucide-react';
+import { EmptyState, PageHeader, confirmDialog, notify } from '../ui';
 
 interface FeeType {
     id: number;
@@ -232,11 +234,11 @@ const StudentConcession: React.FC = () => {
 
     const handleAssign = async () => {
         if (!selectedStudentId || !selectedConcessionTitle || selectedInstallmentIds.length === 0) {
-            alert("Please select a student, a concession, and at least one installment.");
+            notify("Please select a student, a concession, and at least one installment.", 'warning');
             return;
         }
 
-        if (!window.confirm(`Assign concession to ${selectedInstallmentIds.length} installments? This will update the fee records.`)) return;
+        if (!(await confirmDialog(`Assign concession to ${selectedInstallmentIds.length} installments? This will update the fee records.`))) return;
 
         setLoading(true);
         try {
@@ -267,14 +269,16 @@ const StudentConcession: React.FC = () => {
     const selectedConcession = concessions.find(c => c.title === selectedConcessionTitle);
 
     return (
-        <div className="p-6 bg-gray-50 min-h-screen">
-            <div className="max-w-7xl mx-auto space-y-6">
-                <h2 className="text-2xl font-bold text-gray-800 flex items-center">
-                    <span className="text-violet-600 mr-2">₹</span> Student Concession
-                </h2>
+        <div>
+            <div className="mx-auto max-w-7xl space-y-4">
+                <PageHeader
+                    title="Student Concession"
+                    subtitle="Apply a concession template to a student's fee installments"
+                    icon={<BadgePercent className="h-5 w-5" />}
+                />
 
                 {/* Filters */}
-                <div className="bg-white p-4 rounded-lg shadow border grid grid-cols-1 md:grid-cols-5 gap-4">
+                <div className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
                     {/* <div>
                         <input
                             type="text"
@@ -284,46 +288,63 @@ const StudentConcession: React.FC = () => {
                             title="Current Branch"
                         />
                     </div>*/}
-                    <input
-                        type="text"
-                        placeholder="Search Admission No..."
-                        className="border p-2 rounded"
-                        value={searchTerm}
-                        onChange={e => setSearchTerm(e.target.value)}
-                    />
-                    <select
-                        className="border p-2 rounded"
-                        value={selectedClass}
-                        onChange={e => { setSelectedClass(e.target.value); setSelectedSection(''); }}
-                    >
-                        <option value="">Select Class</option>
-                        {classes.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                    <select
-                        className="border p-2 rounded"
-                        value={selectedSection}
-                        onChange={e => setSelectedSection(e.target.value)}
-                    >
-                        <option value="">Select Section</option>
-                        {sections.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                    <select
-                        className="border p-2 rounded"
-                        value={selectedStudentId || ''}
-                        onChange={e => setSelectedStudentId(Number(e.target.value) || null)}
-                    >
-                        <option value="">Select Student</option>
-                        {students.map(s => <option key={s.student_id} value={s.student_id}>{s.name} ({s.admNo})</option>)}
-                    </select>
+                    <div>
+                        <label htmlFor="sc-search" className="label">Admission No</label>
+                        <input
+                            id="sc-search"
+                            type="text"
+                            placeholder="Search Admission No..."
+                            className="input"
+                            value={searchTerm}
+                            onChange={e => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+                    <div>
+                        <label htmlFor="sc-class" className="label">Class</label>
+                        <select
+                            id="sc-class"
+                            className="select"
+                            value={selectedClass}
+                            onChange={e => { setSelectedClass(e.target.value); setSelectedSection(''); }}
+                        >
+                            <option value="">Select Class</option>
+                            {classes.map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="sc-section" className="label">Section</label>
+                        <select
+                            id="sc-section"
+                            className="select"
+                            value={selectedSection}
+                            onChange={e => setSelectedSection(e.target.value)}
+                        >
+                            <option value="">Select Section</option>
+                            {sections.map(s => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="sc-student" className="label">Student</label>
+                        <select
+                            id="sc-student"
+                            className="select"
+                            value={selectedStudentId || ''}
+                            onChange={e => setSelectedStudentId(Number(e.target.value) || null)}
+                        >
+                            <option value="">Select Student</option>
+                            {students.map(s => <option key={s.student_id} value={s.student_id}>{s.name} ({s.admNo})</option>)}
+                        </select>
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                     {/* Left: Concession Rules */}
-                    <div className="bg-white p-4 rounded-lg shadow border">
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Select Concession Template</label>
+                    <section className="card self-start p-4">
+                        <div>
+                            <label htmlFor="sc-template" className="label">Select Concession Template</label>
                             <select
-                                className="w-full border p-2 rounded focus:ring-violet-500 focus:border-violet-500"
+                                id="sc-template"
+                                className="select"
                                 value={selectedConcessionTitle}
                                 onChange={e => setSelectedConcessionTitle(e.target.value)}
                             >
@@ -335,21 +356,21 @@ const StudentConcession: React.FC = () => {
                         </div>
 
                         {selectedConcession && (
-                            <div>
-                                <h3 className="font-semibold text-gray-700 mb-2">Concession Rules</h3>
-                                <div className="border rounded overflow-hidden">
-                                    <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                        <thead className="bg-gray-50">
+                            <div className="mt-4">
+                                <h2 className="section-title mb-2">Concession Rules</h2>
+                                <div className="table-wrap">
+                                    <table className="data-table table-compact">
+                                        <thead>
                                             <tr>
-                                                <th className="px-3 py-2 text-left font-medium text-gray-500">Fee Type</th>
-                                                <th className="px-3 py-2 text-right font-medium text-gray-500">Value ({selectedConcession.is_percentage ? '%' : '₹'})</th>
+                                                <th>Fee Type</th>
+                                                <th className="num">Value ({selectedConcession.is_percentage ? '%' : '₹'})</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="bg-white divide-y divide-gray-200">
+                                        <tbody>
                                             {selectedConcession.items.map((item, idx) => (
                                                 <tr key={idx}>
-                                                    <td className="px-3 py-2 text-gray-900">{item.fee_type_name}</td>
-                                                    <td className="px-3 py-2 text-right text-gray-900">{item.percentage}</td>
+                                                    <td>{item.fee_type_name}</td>
+                                                    <td className="num">{item.percentage}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -357,34 +378,34 @@ const StudentConcession: React.FC = () => {
                                 </div>
                             </div>
                         )}
-                    </div>
+                    </section>
 
                     {/* Right: Student Installments */}
-                    <div className="lg:col-span-2 bg-white p-4 rounded-lg shadow border">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="font-semibold text-gray-800">Student Installments</h3>
-                            {message && <span className={`text-sm ${message.includes('Error') ? 'text-red-600' : 'text-green-600'}`}>{message}</span>}
-                        </div>
+                    <section className="card overflow-hidden lg:col-span-2">
+                        <header className="card-header">
+                            <h2 className="section-title">Student Installments</h2>
+                            {message && <span role="status" className={`text-sm font-medium ${message.includes('Error') ? 'text-danger-600' : 'text-accent-700'}`}>{message}</span>}
+                        </header>
 
                         {installments.length === 0 ? (
-                            <p className="text-gray-500 text-center py-8">Select a student to view installments.</p>
+                            <EmptyState title="Select a student to view installments." />
                         ) : (
-                            <div className="overflow-x-auto">
-                                <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                    <thead className="bg-gray-50">
+                            <div className="table-wrap rounded-none border-0">
+                                <table className="data-table">
+                                    <thead>
                                         <tr>
-                                            <th className="px-3 py-2 w-10">
-                                                <input type="checkbox" onChange={handleSelectAll} />
+                                            <th className="w-10 text-center">
+                                                <input type="checkbox" aria-label="Select all eligible installments" onChange={handleSelectAll} />
                                             </th>
-                                            <th className="px-3 py-2 text-left font-medium text-gray-500">Installment</th>
-                                            <th className="px-3 py-2 text-right font-medium text-gray-500">Total Fee</th>
-                                            <th className="px-3 py-2 text-right font-medium text-gray-500">Paid</th>
-                                            <th className="px-3 py-2 text-right font-medium text-gray-500">Current Concession</th>
-                                            <th className="px-3 py-2 text-right font-medium text-violet-600">New Concession</th>
-                                            <th className="px-3 py-2 text-center font-medium text-gray-500">Status</th>
+                                            <th>Installment</th>
+                                            <th className="num">Total Fee</th>
+                                            <th className="num">Paid</th>
+                                            <th className="num">Current Concession</th>
+                                            <th className="num !text-primary-700">New Concession</th>
+                                            <th>Status</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="bg-white divide-y divide-gray-200">
+                                    <tbody>
                                         {installments.map((inst) => {
                                             const newConc = inst.student_fee_id ? previewData[inst.student_fee_id] : undefined;
                                             const hasNewConc = newConc !== undefined;
@@ -399,29 +420,30 @@ const StudentConcession: React.FC = () => {
                                             else if (hasExistingConcession) disabledReason = "Fee already has a concession";
 
                                             return (
-                                                <tr key={inst.sr} className={hasNewConc ? "bg-violet-50" : ""}>
-                                                    <td className="px-3 py-2 text-center" title={disabledReason}>
+                                                <tr key={inst.sr} className={hasNewConc ? "bg-primary-50" : ""}>
+                                                    <td className="text-center" title={disabledReason}>
                                                         <input
                                                             type="checkbox"
+                                                            aria-label={`Select ${inst.title}`}
                                                             checked={inst.student_fee_id ? selectedInstallmentIds.includes(inst.student_fee_id) : false}
                                                             onChange={() => inst.student_fee_id && !isDisabled && handleToggleInstallment(inst.student_fee_id)}
                                                             disabled={!hasNewConc || isDisabled}
                                                         />
                                                     </td>
-                                                    <td className="px-3 py-2 text-gray-900">
+                                                    <td>
                                                         {inst.title}
-                                                        {isDisabled && <span className="ml-2 text-xs text-red-500">({isPaidOrPartial ? 'Paid' : 'Has Concession'})</span>}
+                                                        {isDisabled && <span className="ml-2 text-xs text-danger-600">({isPaidOrPartial ? 'Paid' : 'Has Concession'})</span>}
                                                     </td>
-                                                    <td className="px-3 py-2 text-right text-gray-900">{inst.payable}</td>
-                                                    <td className="px-3 py-2 text-right text-gray-900">{inst.paidAmount || 0}</td>
-                                                    <td className="px-3 py-2 text-right text-gray-900">{inst.concession || 0}</td>
-                                                    <td className="px-3 py-2 text-right font-bold text-violet-600">
+                                                    <td className="num">{inst.payable}</td>
+                                                    <td className="num">{inst.paidAmount || 0}</td>
+                                                    <td className="num">{inst.concession || 0}</td>
+                                                    <td className="num font-semibold !text-primary-700">
                                                         {hasNewConc && !isDisabled ? newConc : '-'}
                                                     </td>
-                                                    <td className="px-3 py-2 text-center">
-                                                        <span className={`px-2 py-1 rounded-full text-xs ${inst.paid ? 'bg-green-100 text-green-800' :
-                                                            (inst.paidAmount || 0) > 0 ? 'bg-yellow-100 text-yellow-800' :
-                                                                'bg-red-100 text-red-800'
+                                                    <td>
+                                                        <span className={`badge badge-dot ${inst.paid ? 'badge-success' :
+                                                            (inst.paidAmount || 0) > 0 ? 'badge-warning' :
+                                                                'badge-danger'
                                                             }`}>
                                                             {inst.paid ? 'Paid' : (inst.paidAmount || 0) > 0 ? 'Partial' : 'Pending'}
                                                         </span>
@@ -434,16 +456,16 @@ const StudentConcession: React.FC = () => {
                             </div>
                         )}
 
-                        <div className="mt-4 flex justify-end">
+                        <div className="form-actions border-t border-neutral-200 px-4 py-3 sm:px-5">
                             <button
                                 onClick={handleAssign}
                                 disabled={loading || selectedInstallmentIds.length === 0}
-                                className="bg-violet-600 text-white px-6 py-2 rounded shadow hover:bg-violet-700 disabled:opacity-50"
+                                className="btn btn-primary w-full sm:w-auto"
                             >
                                 {loading ? 'Assigning...' : 'Assign Concession'}
                             </button>
                         </div>
-                    </div>
+                    </section>
                 </div>
             </div>
         </div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { DailyReport } from './FeeReportComponents';
 import FeeReceipt from './FeeReceipt';
 import api from '../api';
+import { EmptyState, LoadingState, notify } from '../ui';
 
 const groupInstallments = (items: any[]) => {
     const installmentFees = items.filter(i => i.installment && i.installment !== "One-Time" && i.installment !== "None");
@@ -97,7 +98,7 @@ const AdjustFeeReport: React.FC = () => {
             const res = await api.get(`/reports/fees/receipt/${receiptNo}`);
             const payments = res.data.items || [];
             if (payments.length === 0) {
-                alert("No items found in this receipt.");
+                notify("No items found in this receipt.", 'warning');
                 return;
             }
 
@@ -178,33 +179,39 @@ const AdjustFeeReport: React.FC = () => {
             setReceiptData(formattedData);
         } catch (err: any) {
             console.error(err);
-            alert(err.response?.data?.error || 'Failed to load receipt');
+            notify(err.response?.data?.error || 'Failed to load receipt', 'error');
         } finally {
             setLoadingReceipt(false);
         }
     };
 
     return (
-        <div className="container mx-auto p-6">
-            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-                <span className="bg-blue-100 text-blue-600 p-2 rounded mr-3">
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-                    </svg>
-                </span>
-                Adjust Fee Report
-            </h2>
-
-            <div className="bg-white rounded-lg shadow-sm min-h-[400px] p-8 text-center text-gray-500 flex items-center justify-center">
-                <div>
-                    <h3 className="text-xl font-medium mb-2">Adjust Fee Report</h3>
-                    <p>This report will display fee adjustment records. (Pending explicit backend data mapping)</p>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                    </span>
+                    <div className="min-w-0">
+                        <h1 className="page-title truncate">Adjust Fee Report</h1>
+                    </div>
                 </div>
             </div>
 
+            <div className="card flex min-h-[320px] items-center justify-center">
+                <EmptyState
+                    title="Adjust Fee Report"
+                    description="This report will display fee adjustment records. (Pending explicit backend data mapping)"
+                />
+            </div>
+
             {loadingReceipt && (
-                <div className="fixed inset-0 bg-black bg-opacity-30 flex justify-center items-center z-50">
-                    <div className="bg-white p-4 rounded shadow">Loading Receipt...</div>
+                <div className="modal-overlay !items-center p-4">
+                    <div className="card">
+                        <LoadingState label="Loading Receipt..." className="!py-6" />
+                    </div>
                 </div>
             )}
 

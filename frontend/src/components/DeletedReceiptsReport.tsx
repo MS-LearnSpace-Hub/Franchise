@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
+import { Alert, EmptyState, LoadingState } from '../ui';
 
 const DeletedReceiptsReport: React.FC = () => {
     const [receipts, setReceipts] = useState<any[]>([]);
@@ -23,64 +24,67 @@ const DeletedReceiptsReport: React.FC = () => {
     };
 
     return (
-        <div className="container mx-auto p-6 font-sans">
-            <h2 className="text-2xl font-bold text-slate-800 mb-6 flex items-center">
-                <span className="bg-red-100 text-red-600 p-2 rounded-lg mr-3">
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                </span>
-                Deleted Receipts Report
-            </h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger-50 text-danger-600 sm:flex" aria-hidden="true">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </span>
+                    <div className="min-w-0">
+                        <h1 className="page-title truncate">Deleted Receipts Report</h1>
+                        <p className="page-subtitle">Cancelled fee receipts with who deleted them and why</p>
+                    </div>
+                </div>
+            </div>
 
             {loading ? (
-                <div className="p-4 bg-white rounded-xl shadow-sm text-center">Loading report...</div>
+                <div className="card"><LoadingState label="Loading report..." /></div>
             ) : error ? (
-                <div className="p-4 bg-white rounded-xl shadow-sm text-red-500 text-center">Error: {error}</div>
+                <Alert tone="danger">Error: {error}</Alert>
             ) : (
-                <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full text-sm text-left">
-                            <thead className="bg-slate-50 border-b border-slate-100 text-slate-600 font-semibold uppercase text-xs tracking-wider">
-                                <tr>
-                                    <th className="px-4 py-4">Receipt No</th>
-                                    <th className="px-4 py-4">Student</th>
-                                    <th className="px-4 py-4">Adm No</th>
-                                    <th className="px-4 py-4">Class</th>
-                                    <th className="px-4 py-4">Branch</th>
-                                    <th className="px-4 py-4">Fee Type</th>
-                                    <th className="px-4 py-4 text-right">Amount</th>
-                                    <th className="px-4 py-4">Date</th>
-                                    <th className="px-4 py-4">Collected By</th>
-                                    <th className="px-4 py-4 text-red-600">Deleted By</th>
-                                    <th className="px-4 py-4 text-red-600">Deleted At</th>
-                                    <th className="px-4 py-4 text-red-600">Reason</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {receipts.length === 0 ? (
-                                    <tr><td colSpan={12} className="px-4 py-8 text-center text-slate-500">No deleted receipts found</td></tr>
-                                ) : (
-                                    receipts.map((r, idx) => (
-                                        <tr key={idx} className="hover:bg-red-50/30 transition-colors">
-                                            <td className="px-4 py-4 font-medium text-slate-800">{r.receipt_no}</td>
-                                            <td className="px-4 py-4 text-slate-600">{r.student_name}</td>
-                                            <td className="px-4 py-4 text-blue-600">{r.admission_no}</td>
-                                            <td className="px-4 py-4 text-slate-600">{r.class} {r.section}</td>
-                                            <td className="px-4 py-4 text-slate-600">{r.branch}</td>
-                                            <td className="px-4 py-4 text-slate-600 truncate max-w-[150px]" title={r.fee_type_str}>{r.fee_type_str}</td>
-                                            <td className="px-4 py-4 text-right font-medium text-slate-800">₹{(r.amount_paid || 0).toLocaleString()}</td>
-                                            <td className="px-4 py-4 text-slate-600">{r.date}</td>
-                                            <td className="px-4 py-4 text-slate-600">{r.collected_by}</td>
-                                            <td className="px-4 py-4 font-medium text-red-600">{r.deleted_by}</td>
-                                            <td className="px-4 py-4 text-red-600 text-xs">{r.deleted_at}</td>
-                                            <td className="px-4 py-4 text-red-600 text-xs italic max-w-[150px] truncate" title={r.cancel_reason}>{r.cancel_reason}</td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                <div className="table-wrap">
+                    <table className="data-table">
+                        <thead>
+                            <tr>
+                                <th>Receipt No</th>
+                                <th>Student</th>
+                                <th>Adm No</th>
+                                <th>Class</th>
+                                <th>Branch</th>
+                                <th>Fee Type</th>
+                                <th className="num">Amount</th>
+                                <th>Date</th>
+                                <th>Collected By</th>
+                                <th>Deleted By</th>
+                                <th>Deleted At</th>
+                                <th>Reason</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {receipts.length === 0 ? (
+                                <tr><td colSpan={12}><EmptyState title="No deleted receipts found" className="!py-8" /></td></tr>
+                            ) : (
+                                receipts.map((r, idx) => (
+                                    <tr key={idx}>
+                                        <td className="font-medium text-neutral-900">{r.receipt_no}</td>
+                                        <td>{r.student_name}</td>
+                                        <td className="text-primary-700">{r.admission_no}</td>
+                                        <td className="whitespace-nowrap">{r.class} {r.section}</td>
+                                        <td>{r.branch}</td>
+                                        <td className="truncate max-w-[150px]" title={r.fee_type_str}>{r.fee_type_str}</td>
+                                        <td className="num font-medium text-neutral-900">₹{(r.amount_paid || 0).toLocaleString()}</td>
+                                        <td className="whitespace-nowrap">{r.date}</td>
+                                        <td>{r.collected_by}</td>
+                                        <td className="font-medium text-danger-600">{r.deleted_by}</td>
+                                        <td className="whitespace-nowrap text-xs text-danger-600">{r.deleted_at}</td>
+                                        <td className="text-danger-600 text-xs italic max-w-[150px] truncate" title={r.cancel_reason}>{r.cancel_reason}</td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
                 </div>
             )}
         </div>

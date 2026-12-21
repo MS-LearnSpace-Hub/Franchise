@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
+import { BadgePercent, ChevronDown, Copy } from 'lucide-react';
+import { EmptyState, PageHeader, confirmDialog, notify } from '../ui';
 
 interface FeeType {
     id: number;
@@ -161,10 +163,12 @@ const ConcessionMaster: React.FC = () => {
 
     const handleCopyConcessions = async () => {
         if (copyTargets.size === 0) {
-            alert("Please select at least one branch to copy to.");
+            notify("Please select at least one branch to copy to.", 'warning');
             return;
         }
 
+        // Native confirm on purpose: the copy popover closes on any outside
+        // mousedown, which an in-app dialog would trigger.
         if (!confirm(`Are you sure you want to copy all concessions to ${copyTargets.size} branches? Duplicates will be skipped.`)) {
             return;
         }
@@ -177,12 +181,12 @@ const ConcessionMaster: React.FC = () => {
                 target_branch_ids: Array.from(copyTargets),
                 academic_year: academicYear
             });
-            alert("Concessions copied successfully!");
+            notify("Concessions copied successfully!", 'success');
             setCopyTargets(new Set());
             setIsCopyDropdownOpen(false);
         } catch (error: any) {
             console.error("Copy failed", error);
-            alert(error.response?.data?.error || "Failed to copy concessions.");
+            notify(error.response?.data?.error || "Failed to copy concessions.", 'error');
         } finally {
             setCopying(false);
         }
@@ -236,7 +240,7 @@ const ConcessionMaster: React.FC = () => {
     };
 
     const handleDelete = async (title: string, year: string) => {
-        if (!window.confirm(`Are you sure you want to delete "${title}" for ${year}?`)) return;
+        if (!(await confirmDialog(`Are you sure you want to delete "${title}" for ${year}?`))) return;
 
         try {
 
@@ -245,13 +249,13 @@ const ConcessionMaster: React.FC = () => {
             fetchConcessions();
         } catch (error: any) {
             console.error("Error deleting concession:", error);
-            alert("Student record exist for this concession,Cannot delete");
+            notify("Student record exist for this concession,Cannot delete", 'error');
         }
     };
 
     const handleSave = async () => {
         if (!title || !academicYear) {
-            alert("Please fill Title and Academic Year");
+            notify("Please fill Title and Academic Year", 'warning');
             return;
         }
 
@@ -314,31 +318,30 @@ const ConcessionMaster: React.FC = () => {
     };
 
     return (
-        <div className="p-6 bg-gray-50 min-h-screen">
-            <div className="max-w-4xl mx-auto space-y-8">
+        <div>
+            <div className="mx-auto max-w-4xl space-y-4">
 
-                {/* FORM SECTION */}
-                <div className="bg-white rounded-lg shadow-md border p-6">
-                    <div className="flex items-center space-x-2 mb-6 border-b pb-4">
-                        <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                        <h2 className="text-xl font-semibold text-gray-800">
-                            {isEditing ? 'Edit Concession Type' : 'Add Concession Type'}
-                        </h2>
-                    </div>
-
-                    {/* Copy Button */}
-                    {allBranches.length > 0 && sourceBranchId && (
-                        <div className="flex justify-end mb-4 relative" ref={copyDropdownRef}>
+                <PageHeader
+                    title="Concession Master"
+                    subtitle="Define concession types and the amount waived per fee type"
+                    icon={<BadgePercent className="h-5 w-5" />}
+                    actions={
+                        /* Copy Button */
+                        allBranches.length > 0 && sourceBranchId ? (
+                        <div className="relative w-full sm:w-auto" ref={copyDropdownRef}>
                             <button
-                                className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 flex items-center gap-2 shadow-sm bottom-10"
+                                className="btn btn-secondary w-full sm:w-auto"
+                                aria-haspopup="true"
+                                aria-expanded={isCopyDropdownOpen}
                                 onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
                             >
+                                <Copy className="h-4 w-4" aria-hidden="true" />
                                 <span>Copy to Branches</span>
-                                <span className="text-xs">▼</span>
+                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
                             </button>
                             {isCopyDropdownOpen && (
-                                <div className="absolute top-12 right-0 w-80 bg-white border shadow-xl rounded z-50 p-2 max-h-96 overflow-y-auto">
-                                    <div className="mb-2 text-sm font-semibold text-gray-700 pb-2 border-b px-2">
+                                <div className="menu absolute right-0 top-full mt-1.5 max-h-96 w-80 max-w-[calc(100vw-2rem)] overflow-y-auto p-2">
+                                    <div className="mb-2 border-b border-neutral-200 px-2 pb-2 text-sm font-semibold text-neutral-800">
                                         Select Target Branches
                                     </div>
                                     {/* Copy Grouping Logic Inline or we can compute above. Let's compute inline to save lines in helper */}
@@ -353,23 +356,23 @@ const ConcessionMaster: React.FC = () => {
                                         });
 
                                         if (Object.keys(branchesByLocation).length === 0) {
-                                            return <div className="text-gray-500 text-sm p-4 text-center">No other branches available</div>
+                                            return <div className="p-4 text-center text-sm text-neutral-500">No other branches available</div>
                                         }
                                         return Object.keys(branchesByLocation).map(loc => (
                                             <div key={loc} className="mb-1">
-                                                <div className="text-sm font-bold text-gray-900 px-3 py-2 bg-gray-50 border-b border-gray-100">
+                                                <div className="eyebrow rounded bg-neutral-50 px-3 py-2">
                                                     {loc}
                                                 </div>
                                                 <div className="py-1">
                                                     {branchesByLocation[loc].map(b => (
-                                                        <label key={b.id} className="flex items-center gap-3 px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors pl-6">
+                                                        <label key={b.id} className="flex min-h-[2.25rem] cursor-pointer items-center gap-3 rounded px-4 py-2 pl-6 transition-colors hover:bg-primary-50">
                                                             <input
                                                                 type="checkbox"
                                                                 checked={copyTargets.has(String(b.id))}
                                                                 onChange={() => toggleCopyTarget(String(b.id))}
-                                                                className="w-4 h-4 accent-blue-600 rounded border-gray-300"
+                                                                className="h-4 w-4 rounded border-neutral-300 accent-primary-600"
                                                             />
-                                                            <span className="text-sm text-gray-700">{b.name}</span>
+                                                            <span className="text-sm text-neutral-700">{b.name}</span>
                                                         </label>
                                                     ))}
                                                 </div>
@@ -377,12 +380,12 @@ const ConcessionMaster: React.FC = () => {
                                         ));
                                     })()}
 
-                                    <div className="mt-2 pt-2 border-t flex justify-between items-center sticky bottom-0 bg-white p-1">
-                                        <span className="text-xs text-gray-500">{copyTargets.size} selected</span>
+                                    <div className="sticky bottom-0 mt-2 flex items-center justify-between border-t border-neutral-200 bg-white p-1 pt-2">
+                                        <span className="text-xs text-neutral-500">{copyTargets.size} selected</span>
                                         <button
                                             onClick={handleCopyConcessions}
                                             disabled={copying || copyTargets.size === 0}
-                                            className={`px-3 py-1 text-xs text-white rounded ${copying || copyTargets.size === 0 ? 'bg-gray-400' : 'bg-green-600 hover:bg-green-700'}`}
+                                            className="btn btn-primary btn-sm"
                                         >
                                             {copying ? "Copying..." : "Confirm Copy"}
                                         </button>
@@ -390,14 +393,25 @@ const ConcessionMaster: React.FC = () => {
                                 </div>
                             )}
                         </div>
-                    )}
+                        ) : undefined
+                    }
+                />
 
-                    <div className="space-y-4 mb-6">
+                {/* FORM SECTION */}
+                <section className="card">
+                    <header className="card-header">
+                        <h2 className="section-title">
+                            {isEditing ? 'Edit Concession Type' : 'Add Concession Type'}
+                        </h2>
+                    </header>
+
+                    <div className="card-body space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Title*</label>
+                            <label htmlFor="cm-title" className="label label-required">Title</label>
                             <input
+                                id="cm-title"
                                 type="text"
-                                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="input"
                                 value={title}
                                 onChange={e => setTitle(e.target.value)}
                                 placeholder="e.g. Sibling Discount"
@@ -405,78 +419,83 @@ const ConcessionMaster: React.FC = () => {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                            <label htmlFor="cm-description" className="label">Description</label>
                             <input
+                                id="cm-description"
                                 type="text"
-                                className="w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="input"
                                 value={description}
                                 onChange={e => setDescription(e.target.value)}
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
+                                <label htmlFor="cm-academic-year" className="label">Academic Year</label>
                                 <input
+                                    id="cm-academic-year"
                                     type="text"
-                                    className="w-full border border-gray-300 rounded-md px-3 py-2 bg-gray-100 cursor-not-allowed"
+                                    className="input cursor-not-allowed bg-neutral-100"
                                     value={academicYear}
                                     readOnly
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Branch</label>
+                                <label htmlFor="cm-branch" className="label">Branch</label>
                                 <input
+                                    id="cm-branch"
                                     type="text"
-                                    className="w-full border border-gray-300 rounded-md px-3 py-2 bg-gray-100 cursor-not-allowed"
+                                    className="input cursor-not-allowed bg-neutral-100"
                                     value={branch}
                                     readOnly
                                 />
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-between bg-pink-50 p-4 rounded-md border border-pink-100 mb-6">
-                            <span className="text-gray-700 font-medium">Set Global Concession Amount</span>
+                        <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+                            <label htmlFor="cm-global-amount" className="text-sm font-medium text-neutral-800">Set Global Concession Amount</label>
 
-                            <div className="flex items-center space-x-2">
+                            <div className="flex items-center gap-2">
                                 <input
+                                    id="cm-global-amount"
                                     type="number"
-                                    className="border border-gray-300 rounded-md px-3 py-2 w-40"
+                                    inputMode="decimal"
+                                    className="input min-w-0 flex-1 sm:w-40 sm:flex-none"
                                     placeholder="Enter Amount"
                                     value={globalAmount}
                                     onChange={e => setGlobalAmount(e.target.value)}
                                 />
                                 <button
                                     onClick={handleCopy}
-                                    className="bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 font-medium"
+                                    className="btn btn-secondary shrink-0"
                                 >
                                     Copy
                                 </button>
                             </div>
                         </div>
 
-                        <div className="flex items-center space-x-2 mb-4">
+                        <div className="flex items-center gap-2">
                             <input
                                 type="checkbox"
                                 id="showInPayment"
-                                className="form-checkbox h-5 w-5 text-violet-600 rounded"
+                                className="h-5 w-5 shrink-0 rounded accent-primary-600"
                                 checked={showInPayment}
                                 onChange={e => setShowInPayment(e.target.checked)}
                             />
-                            <label htmlFor="showInPayment" className="text-gray-700 font-medium cursor-pointer">
+                            <label htmlFor="showInPayment" className="cursor-pointer text-sm font-medium text-neutral-800">
                                 Show in Fee Payment Dropdown?
                             </label>
                         </div>
-                    </div>
 
                     {/* Table */}
-                    <div className="border rounded-md overflow-hidden mb-6">
-                        <table className="min-w-full divide-y divide-gray-200">
-                            <thead className="bg-gray-50">
+                    <div className="table-wrap">
+                        <table className="data-table">
+                            <thead>
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-10">
+                                    <th className="w-10">
                                         <input
                                             type="checkbox"
+                                            aria-label="Select all fee types"
                                             className="rounded"
                                             checked={feeTypes.length > 0 && feeTypes.every(ft => selectedIds.has(ft.id))}
                                             onChange={e => {
@@ -488,20 +507,21 @@ const ConcessionMaster: React.FC = () => {
                                             }}
                                         />
                                     </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th>
                                         Fee Type
                                     </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th>
                                         Concession Amount
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
+                            <tbody>
                                 {feeTypes.map(ft => (
                                     <tr key={ft.id}>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td>
                                             <input
                                                 type="checkbox"
+                                                aria-label={`Select ${ft.fee_type}`}
                                                 className="rounded"
                                                 checked={selectedIds.has(ft.id)}
                                                 onChange={e => {
@@ -512,13 +532,15 @@ const ConcessionMaster: React.FC = () => {
                                                 }}
                                             />
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                        <td className="font-medium">
                                             {ft.fee_type}
                                         </td>
-                                        <td className="px-6 py-4 whitespace-nowrap">
+                                        <td>
                                             <input
                                                 type="number"
-                                                className="border border-gray-300 rounded-md px-3 py-1 w-full focus:ring-violet-500 focus:border-violet-500"
+                                                inputMode="decimal"
+                                                aria-label={`Concession amount for ${ft.fee_type}`}
+                                                className="input input-sm min-w-[6rem]"
                                                 value={concessionItems[ft.id] !== undefined ? concessionItems[ft.id] : ''}
                                                 onChange={e => handleItemChange(ft.id, e.target.value)}
                                             />
@@ -530,75 +552,78 @@ const ConcessionMaster: React.FC = () => {
                     </div>
 
                     {message && (
-                        <div className={`p-4 mb-4 rounded-md ${message.includes('Error') ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
+                        <div role="status" className={`alert ${message.includes('Error') ? 'alert-danger' : 'alert-success'}`}>
                             {message}
                         </div>
                     )}
+                    </div>
 
-                    <div className="flex justify-end space-x-3 border-t pt-4">
+                    <div className="form-actions border-t border-neutral-200 px-4 py-3 sm:px-5">
                         <button
                             onClick={handleReset}
-                            className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+                            className="btn btn-secondary"
                         >
                             {isEditing ? 'Cancel Edit' : 'Reset'}
                         </button>
                         <button
                             onClick={handleSave}
                             disabled={loading}
-                            className="px-6 py-2 bg-violet-600 text-white rounded-md hover:bg-violet-700 disabled:opacity-50"
+                            className="btn btn-primary"
                         >
                             {loading ? 'Saving...' : (isEditing ? 'Update Concession' : 'Save Concession')}
                         </button>
                     </div>
-                </div>
+                </section>
 
                 {/* LIST SECTION */}
-                <div className="bg-white rounded-lg shadow-md border p-6">
-                    <h3 className="text-lg font-semibold text-gray-800 mb-4">Existing Concessions</h3>
+                <section className="card overflow-hidden">
+                    <header className="card-header">
+                        <h2 className="section-title">Existing Concessions</h2>
+                    </header>
 
                     {concessions.length === 0 ? (
-                        <p className="text-gray-500 text-center py-4">No concessions found.</p>
+                        <EmptyState title="No concessions found." />
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-gray-200">
-                                <thead className="bg-gray-50">
+                        <div className="table-wrap rounded-none border-0 p-3 sm:p-0">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Academic Year</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Branch</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Show in Payment</th>
-                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
-                                        <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                        <th>Title</th>
+                                        <th>Academic Year</th>
+                                        <th>Branch</th>
+                                        <th>Show in Payment</th>
+                                        <th>Description</th>
+                                        <th className="actions">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="bg-white divide-y divide-gray-200">
+                                <tbody>
                                     {concessions.map((c, idx) => (
-                                        <tr key={idx} className="hover:bg-gray-50">
-                                            <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{c.title}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-gray-500">{c.academic_year}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-gray-500">
-                                                <span className={`px-2 py-1 rounded-full text-xs ${!c.branch || c.branch === 'All' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'}`}>
+                                        <tr key={idx}>
+                                            <td data-label="Title" data-primary className="font-medium">{c.title}</td>
+                                            <td data-label="Academic Year" className="whitespace-nowrap">{c.academic_year}</td>
+                                            <td data-label="Branch">
+                                                <span className={`badge ${!c.branch || c.branch === 'All' ? 'badge-primary' : 'badge-neutral'}`}>
                                                     {c.branch || 'All'}
                                                 </span>
                                             </td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-gray-500">
+                                            <td data-label="Show in Payment">
                                                 {c.show_in_payment ? (
-                                                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Yes</span>
+                                                    <span className="badge badge-success">Yes</span>
                                                 ) : (
-                                                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">No</span>
+                                                    <span className="badge badge-neutral">No</span>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4 text-gray-500">{c.description}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                            <td data-label="Description" className="text-neutral-600">{c.description}</td>
+                                            <td className="actions space-x-2">
                                                 <button
                                                     onClick={() => handleEdit(c)}
-                                                    className="text-indigo-600 hover:text-indigo-900 mr-4"
+                                                    className="btn btn-secondary btn-sm"
                                                 >
                                                     Edit
                                                 </button>
                                                 <button
                                                     onClick={() => handleDelete(c.title, c.academic_year)}
-                                                    className="text-red-600 hover:text-red-900"
+                                                    className="btn btn-danger-outline btn-sm"
                                                 >
                                                     Delete
                                                 </button>
@@ -609,7 +634,7 @@ const ConcessionMaster: React.FC = () => {
                             </table>
                         </div>
                     )}
-                </div>
+                </section>
             </div>
         </div>
     );

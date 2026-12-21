@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
+import { AlertCircle, CalendarClock, CheckCircle2 } from 'lucide-react';
+import { EmptyState, LoadingState, PageHeader } from '../ui';
 
 interface Installment {
     id: number;
@@ -104,89 +106,92 @@ const UpdateRebateDate: React.FC = () => {
     };
 
     if (loading) {
-        return <div className="p-6">Loading installments...</div>;
+        return <LoadingState label="Loading installments..." />;
     }
 
     return (
-        <div className="p-6 max-w-6xl mx-auto">
-            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-                <span className="text-violet-600 mr-2">📅</span> Update Rebate Date
-            </h2>
+        <div className="mx-auto max-w-6xl space-y-4">
+            <PageHeader
+                title="Update Rebate Date"
+                subtitle="Change the fee due (rebate) date for each installment"
+                icon={<CalendarClock className="h-5 w-5" />}
+            />
 
             {error && (
-                <div className="bg-red-50 text-red-600 p-4 rounded-md mb-6 shadow-sm border border-red-100 flex items-center">
-                    <span className="mr-2">⚠️</span> {error}
+                <div role="alert" className="alert alert-danger">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{error}</span>
                 </div>
             )}
 
             {successMessage && (
-                <div className="bg-green-50 text-green-600 p-4 rounded-md mb-6 shadow-sm border border-green-100 flex items-center">
-                    <span className="mr-2">✅</span> {successMessage}
+                <div role="status" className="alert alert-success">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{successMessage}</span>
                 </div>
             )}
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div className="p-4 bg-gray-50 border-b border-gray-200">
-                    <p className="text-sm text-gray-600">
+            <div className="card overflow-hidden">
+                <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-3 sm:px-5">
+                    <p className="text-sm text-neutral-600">
                         Update the due date (rebate date) for student fees corresponding to each installment in the current branch <strong>({branch})</strong> and academic year <strong>({academicYear})</strong>.
                         Note: This will not change the installment definition's Last Pay Date, but it will update the actual due dates for all students assigned this fee.
                     </p>
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="min-w-full bg-white">
-                        <thead className="bg-gray-100">
+                <div className="table-wrap rounded-none border-0">
+                    <table className="data-table table-stack">
+                        <thead>
                             <tr>
-                                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Title</th>
-                                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Fee Type</th>
-                                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Start Date</th>
-                                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">End Date</th>
-                                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">Original Cutoff Date</th>
-                                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700 border-b">New Rebate Date</th>
-                                <th className="px-4 py-3 text-center text-sm font-semibold text-gray-700 border-b">Action</th>
+                                <th>Title</th>
+                                <th>Fee Type</th>
+                                <th>Start Date</th>
+                                <th>End Date</th>
+                                <th>Original Cutoff Date</th>
+                                <th>New Rebate Date</th>
+                                <th className="actions">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             {installments.length === 0 ? (
                                 <tr>
-                                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
-                                        No installments found for the current branch and academic year.
+                                    <td colSpan={7}>
+                                        <EmptyState
+                                            title="No installments found"
+                                            description="No installments found for the current branch and academic year."
+                                        />
                                     </td>
                                 </tr>
                             ) : (
                                 installments.map(inst => (
-                                    <tr key={inst.id} className="hover:bg-gray-50 border-b last:border-b-0">
-                                        <td className="px-4 py-3 text-sm text-gray-800 font-medium">
+                                    <tr key={inst.id}>
+                                        <td data-label="Title" data-primary className="font-medium">
                                             {inst.title}
-                                            {inst.is_admission && <span className="ml-2 px-2 py-0.5 text-xs bg-green-100 text-green-800 rounded">Admission</span>}
+                                            {inst.is_admission && <span className="badge badge-success ml-2">Admission</span>}
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-gray-600">{inst.fee_type_name || '-'}</td>
-                                        <td className="px-4 py-3 text-sm text-gray-600">
+                                        <td data-label="Fee Type">{inst.fee_type_name || '-'}</td>
+                                        <td data-label="Start Date">
                                             {new Date(inst.start_date).toLocaleDateString('en-GB')}
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-gray-600">
+                                        <td data-label="End Date">
                                             {new Date(inst.end_date).toLocaleDateString('en-GB')}
                                         </td>
-                                        <td className="px-4 py-3 text-sm text-gray-600">
+                                        <td data-label="Original Cutoff Date">
                                             {new Date(inst.last_pay_date).toLocaleDateString('en-GB')}
                                         </td>
-                                        <td className="px-4 py-3 text-sm">
+                                        <td data-label="New Rebate Date">
                                             <input
                                                 type="date"
+                                                aria-label={`New rebate date for ${inst.title}`}
                                                 value={newDates[inst.id] || ''}
                                                 onChange={(e) => handleDateChange(inst.id, e.target.value)}
-                                                className="w-full px-2 py-1.5 border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-violet-500"
+                                                className="input input-sm min-w-[9.5rem]"
                                             />
                                         </td>
-                                        <td className="px-4 py-3 text-center">
+                                        <td className="actions">
                                             <button
                                                 onClick={() => handleSave(inst)}
                                                 disabled={!newDates[inst.id] || savingId === inst.id}
-                                                className={`px-4 py-1.5 rounded text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-violet-500 transition-colors ${!newDates[inst.id]
-                                                    ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                                                    : savingId === inst.id
-                                                        ? 'bg-violet-400 text-white cursor-wait'
-                                                        : 'bg-violet-600 text-white hover:bg-violet-700'
-                                                    }`}
+                                                className="btn btn-primary btn-sm w-full sm:w-auto"
                                             >
                                                 {savingId === inst.id ? 'Saving...' : 'Update'}
                                             </button>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import api from "../api";
 import { AlertTriangle } from "lucide-react";
+import { EmptyState, LoadingState, notify } from "../ui";
 
 interface ClassItem {
     id: number;
@@ -304,7 +305,7 @@ const ClassTestAssignment: React.FC = () => {
                 const item = assignmentMap.get(key);
                 if (item && item.status) {
                     if (orders.has(item.test_order)) {
-                        alert(`Duplicate order number ${item.test_order} in Class ${cls.name}. Please fix before saving.`);
+                        notify(`Duplicate order number ${item.test_order} in Class ${cls.name}. Please fix before saving.`, "warning");
                         setSaving(false);
                         return;
                     }
@@ -342,11 +343,11 @@ const ClassTestAssignment: React.FC = () => {
 
         try {
             await Promise.all(promises);
-            alert("Assignments saved successfully");
+            notify("Assignments saved successfully", "success");
             fetchMatrix(); // Refresh
         } catch (e: any) {
             console.error("Save error", e);
-            alert("Error saving: " + (e.response?.data?.error || e.message));
+            notify("Error saving: " + (e.response?.data?.error || e.message), "error");
         } finally {
             setSaving(false);
         }
@@ -360,7 +361,7 @@ const ClassTestAssignment: React.FC = () => {
     });
 
     const handleCopy = async () => {
-        if (copyTargets.size === 0) return alert("Select target branches");
+        if (copyTargets.size === 0) { notify("Select target branches", "warning"); return; }
         if (!confirm(`Copy assignments to ${copyTargets.size} branches?`)) return;
 
         setCopying(true);
@@ -376,11 +377,11 @@ const ClassTestAssignment: React.FC = () => {
                     academic_year: selectedYear
                 });
             }
-            alert("Copy successful");
+            notify("Copy successful", "success");
             setIsCopyDropdownOpen(false);
             setCopyTargets(new Set());
         } catch (e: any) {
-            alert("Copy failed: " + e.message);
+            notify("Copy failed: " + e.message, "error");
         } finally {
             setCopying(false);
         }
@@ -388,14 +389,12 @@ const ClassTestAssignment: React.FC = () => {
 
     if (isAllBranchesMode) {
         return (
-            <div className="p-6">
-                <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
-                    <div className="flex items-center">
-                        <AlertTriangle className="text-yellow-500 mr-2" size={24} />
-                        <div>
-                            <h3 className="font-bold text-yellow-700">Cannot create tests in "All Branches" mode.</h3>
-                            <p className="text-sm text-yellow-600">Please select a specific branch from the header to create or modify assignments.</p>
-                        </div>
+            <div className="space-y-4">
+                <div className="alert alert-warning">
+                    <AlertTriangle className="mt-0.5 shrink-0" size={20} aria-hidden="true" />
+                    <div className="min-w-0">
+                        <h3 className="font-semibold">Cannot create tests in "All Branches" mode.</h3>
+                        <p className="mt-0.5">Please select a specific branch from the header to create or modify assignments.</p>
                     </div>
                 </div>
             </div>
@@ -403,53 +402,59 @@ const ClassTestAssignment: React.FC = () => {
     }
 
     return (
-        <div className="p-2 bg-white rounded shadow border">
-            <div className="flex justify-between items-center mb-2">
-                <h2 className="text-xl font-bold text-gray-800">Assign Tests to Classes</h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Assign Tests to Classes</h2>
+                    <p className="page-subtitle">Tick the tests each class takes and set their order.</p>
+                </div>
             </div>
 
             {/* Filters */}
-            <div className="flex gap-4 mb-2">
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Academic Year</label>
-                    <div className="border p-2 rounded bg-gray-100 min-w-[150px] text-gray-700">
-                        {selectedYear || "Loading..."}
+            <div className="card card-body">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-2xl">
+                    <div className="min-w-0">
+                        <span className="label">Academic Year</span>
+                        <div className="flex h-10 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm font-medium text-neutral-700">
+                            <span className="truncate">{selectedYear || "Loading..."}</span>
+                        </div>
                     </div>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Branch</label>
-                    <div className="border p-2 rounded bg-gray-100 min-w-[200px] text-gray-700">
-                        {selectedBranch || "Loading..."}
+                    <div className="min-w-0">
+                        <span className="label">Branch</span>
+                        <div className="flex h-10 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm font-medium text-neutral-700">
+                            <span className="truncate">{selectedBranch || "Loading..."}</span>
+                        </div>
                     </div>
                 </div>
             </div>
 
             {/* Matrix */}
-            <div className="border rounded overflow-x-auto mb-4">
-                <table className="w-full text-sm text-left collapse-borders">
-                    <thead className="bg-[#1a202c] text-white">
+            <div className="table-wrap">
+                <table className="data-table">
+                    <thead>
                         <tr>
-                            <th className="p-3 border-r border-gray-600 sticky left-0 z-10 bg-[#1a202c]">Class</th>
+                            <th className="sticky left-0 z-10 border-r border-neutral-200">Class</th>
                             {testTypes.map(t => (
-                                <th key={t.id} className="p-3 text-center border-r border-gray-600 min-w-[100px]">
+                                <th key={t.id} className="min-w-[100px] border-r border-neutral-200 text-center">
                                     <div>{t.name}</div>
                                     <input
                                         type="checkbox"
-                                        className="mt-1 w-3 h-3 accent-blue-400 cursor-pointer"
+                                        className="mt-1 h-4 w-4 cursor-pointer accent-primary-600"
                                         title={`Assign ${t.name} to all classes`}
+                                        aria-label={`Assign ${t.name} to all classes`}
                                         onClick={(e) => { e.stopPropagation(); toggleColumn(t.id); }}
                                     />
                                 </th>
                             ))}
-                            <th className="p-3 text-center border-r border-gray-600 min-w-[50px] bg-[#1a202c]">
+                            <th className="min-w-[50px] text-center">
                                 All
                             </th>
                         </tr>
                     </thead>
                     <tbody>
                         {classes.map(cls => (
-                            <tr key={cls.id} className="border-b hover:bg-gray-50">
-                                <td className="p-3 font-semibold text-gray-800 bg-gray-50 sticky left-0 border-r">{cls.name}</td>
+                            <tr key={cls.id}>
+                                <td className="sticky left-0 z-[1] whitespace-nowrap border-r border-neutral-200 !bg-neutral-50 font-semibold">{cls.name}</td>
                                 {testTypes.map(t => {
                                     const key = `${cls.id}-${t.id}`;
                                     const entry = assignmentMap.get(key);
@@ -457,24 +462,27 @@ const ClassTestAssignment: React.FC = () => {
                                     const order = entry?.test_order;
 
                                     return (
-                                        <td key={t.id} className="p-2 border-r text-center">
+                                        <td key={t.id} className="border-r border-neutral-100 text-center">
                                             <div className="flex items-center justify-center gap-2">
                                                 <input
                                                     type="checkbox"
                                                     checked={isChecked}
                                                     onChange={e => handleCheck(cls.id, t.id, e.target.checked)}
-                                                    className="w-4 h-4 accent-purple-600 cursor-pointer"
+                                                    className="h-4 w-4 cursor-pointer accent-primary-600"
+                                                    aria-label={`${t.name} for ${cls.name}`}
                                                 />
                                                 {isChecked && (
                                                     <div className="flex items-center">
-                                                        <span className="text-gray-500 text-xs mr-1">(</span>
+                                                        <span className="mr-1 text-xs text-neutral-500" aria-hidden="true">(</span>
                                                         <input
                                                             type="number"
+                                                            inputMode="numeric"
                                                             value={order || ''}
                                                             onChange={e => handleOrderChange(cls.id, t.id, parseInt(e.target.value) || 0)}
-                                                            className="w-8 p-0.5 text-center border rounded text-xs no-spinner"
+                                                            className="input-compact no-spinner h-7 w-10 rounded border border-neutral-300 p-0.5 text-center text-xs"
+                                                            aria-label={`Order of ${t.name} for ${cls.name}`}
                                                         />
-                                                        <span className="text-gray-500 text-xs ml-1">)</span>
+                                                        <span className="ml-1 text-xs text-neutral-500" aria-hidden="true">)</span>
                                                     </div>
                                                 )}
                                             </div>
@@ -482,11 +490,12 @@ const ClassTestAssignment: React.FC = () => {
                                     );
                                 })}
                                 {/* Row Check All */}
-                                <td className="p-2 border-r text-center">
+                                <td className="text-center">
                                     <input
                                         type="checkbox"
-                                        className="w-4 h-4 accent-blue-600 cursor-pointer"
+                                        className="h-4 w-4 cursor-pointer accent-primary-600"
                                         title={`Assign all tests to ${cls.name}`}
+                                        aria-label={`Assign all tests to ${cls.name}`}
                                         onClick={(e) => { e.stopPropagation(); toggleRow(cls.id); }}
                                     />
                                 </td>
@@ -494,50 +503,57 @@ const ClassTestAssignment: React.FC = () => {
                         ))}
                     </tbody>
                 </table>
-                {loading && <div className="p-4 text-center">Loading...</div>}
-                {!loading && classes.length === 0 && <div className="p-4 text-center">No data. Please verify Academic Year and Branch selection.</div>}
+                {loading && <LoadingState label="Loading..." />}
+                {!loading && classes.length === 0 && (
+                    <EmptyState title="No data" description="No data. Please verify Academic Year and Branch selection." />
+                )}
             </div>
 
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 {/* Copy Button */}
-                <div className="relative" ref={copyDropdownRef}>
+                <div className="relative w-full sm:w-auto" ref={copyDropdownRef}>
                     <button
                         onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
-                        className="bg-purple-600 text-white px-4 py-2 rounded shadow hover:bg-purple-700 flex items-center gap-2"
+                        className="btn btn-secondary w-full sm:w-auto"
+                        aria-haspopup="dialog"
+                        aria-expanded={isCopyDropdownOpen}
                     >
                         Copy to Branches ▼
                     </button>
                     {isCopyDropdownOpen && (
-                        <div className="absolute left-full top-0 ml-2 w-72 bg-white border shadow-xl rounded z-20 max-h-80 overflow-y-auto">
-                            <div className="p-2 border-b font-bold bg-gray-50">Select Target Branches</div>
-                            {Object.keys(branchesByLocation).map(loc => (
-                                <div key={loc}>
-                                    <div className="bg-gray-100 px-3 py-1 text-xs font-bold text-gray-600 uppercase">{loc}</div>
-                                    {branchesByLocation[loc].map(b => {
-                                        const compositeKey = `${b.name}|${b.location_name}`;
-                                        return (
-                                            <label key={b.id} className="flex items-center gap-2 px-3 py-2 hover:bg-blue-50 cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={copyTargets.has(compositeKey)}
-                                                    onChange={() => {
-                                                        const s = new Set(copyTargets);
-                                                        if (s.has(compositeKey)) s.delete(compositeKey);
-                                                        else s.add(compositeKey);
-                                                        setCopyTargets(s);
-                                                    }}
-                                                />
-                                                <span className="text-sm">{b.name}</span>
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            ))}
-                            <div className="p-2 border-t flex justify-end">
+                        <div className="absolute bottom-full left-0 z-20 mb-1.5 flex max-h-80 w-full flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg sm:w-72">
+                            <div className="border-b border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm font-semibold text-neutral-800">Select Target Branches</div>
+                            <div className="min-h-0 flex-1 overflow-y-auto">
+                                {Object.keys(branchesByLocation).map(loc => (
+                                    <div key={loc}>
+                                        <div className="bg-neutral-100 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-600">{loc}</div>
+                                        {branchesByLocation[loc].map(b => {
+                                            const compositeKey = `${b.name}|${b.location_name}`;
+                                            return (
+                                                <label key={b.id} className="flex min-h-[2.5rem] cursor-pointer items-center gap-3 px-3 py-2 hover:bg-primary-50">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="h-4 w-4 shrink-0 accent-primary-600"
+                                                        checked={copyTargets.has(compositeKey)}
+                                                        onChange={() => {
+                                                            const s = new Set(copyTargets);
+                                                            if (s.has(compositeKey)) s.delete(compositeKey);
+                                                            else s.add(compositeKey);
+                                                            setCopyTargets(s);
+                                                        }}
+                                                    />
+                                                    <span className="min-w-0 break-words text-sm">{b.name}</span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="flex justify-end border-t border-neutral-200 px-3 py-2.5">
                                 <button
                                     onClick={handleCopy}
                                     disabled={copying || copyTargets.size === 0}
-                                    className="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700 disabled:opacity-50"
+                                    className="btn btn-primary btn-sm"
                                 >
                                     {copying ? 'Copying...' : 'Confirm'}
                                 </button>
@@ -545,18 +561,18 @@ const ClassTestAssignment: React.FC = () => {
                         </div>
                     )}
                 </div>
-                <div className="flex gap-4 justify-end">
+                <div className="form-actions">
                     <button
                         onClick={() => fetchMatrix()}
                         disabled={saving}
-                        className={`px-6 py-2 rounded text-blue-700 border transition hover:bg-blue-100 ${saving ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        className="btn btn-secondary w-full sm:w-auto"
                     >
                         Cancel
                     </button>
                     <button
                         onClick={handleSave}
                         disabled={saving}
-                        className="bg-[#337ab7] text-white px-6 py-2 rounded shadow hover:bg-blue-700 disabled:opacity-50"
+                        className="btn btn-primary w-full sm:w-auto"
                     >
                         {saving ? 'Saving...' : 'Save Test'}
                     </button>

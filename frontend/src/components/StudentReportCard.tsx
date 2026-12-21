@@ -10,6 +10,8 @@ import {
   HistoricalPerformance
 } from '../reportcardtypes';
 import ReportCard from './ReportCard';
+import { Filter, RotateCcw, FileText, Printer, Info } from 'lucide-react';
+import { Alert, EmptyState, LoadingState } from '../ui';
 
 // Import the reusable component
 
@@ -422,320 +424,282 @@ const StudentReportCard: React.FC = () => {
   };
 
   // ============== RENDER FILTER SECTION ==============
+  const selectSpinner = (
+    <span className="pointer-events-none absolute right-8 top-1/2 flex -translate-y-1/2 text-primary-600">
+      <span className="spinner" aria-hidden="true" />
+    </span>
+  );
+
   const renderFilterSection = () => (
-    <div className="bg-white p-4 rounded shadow-sm mb-6">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-bold text-gray-700 flex items-center">
-          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-          </svg>
+    <div className="card mb-4">
+      <div className="card-header flex-row items-center justify-between">
+        <h3 className="section-title flex items-center gap-2">
+          <Filter className="h-4 w-4 text-neutral-500" aria-hidden="true" />
           Select Report Filters
-        </h2>
+        </h3>
         <button
+          type="button"
           onClick={handleReset}
-          className="text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center"
+          className="btn btn-ghost btn-sm"
         >
-          <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
           Reset
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-4">
-        {/* Branch */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Branch <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={selectedBranch}
-            onChange={handleBranchChange}
-            disabled={branches.length <= 1}
-            className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 disabled:bg-gray-100"
-          >
-            {branches.map(b => (
-              <option key={b.branch_code} value={b.branch_code}>{b.branch_name}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Class */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Class <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
+      <div className="card-body space-y-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+          {/* Branch */}
+          <div>
+            <label htmlFor="src-branch" className="label label-required">
+              Branch
+            </label>
             <select
-              value={selectedClass}
-              onChange={handleClassChange}
-              disabled={loadingClasses}
-              className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 disabled:bg-gray-100"
+              id="src-branch"
+              value={selectedBranch}
+              onChange={handleBranchChange}
+              disabled={branches.length <= 1}
+              className="select"
             >
-              <option value="">
-                {loadingClasses ? 'Loading...' : 'Select Class'}
-              </option>
-              {classes.map(c => (
-                <option key={c.id} value={c.id}>{c.class_name}</option>
+              {branches.map(b => (
+                <option key={b.branch_code} value={b.branch_code}>{b.branch_name}</option>
               ))}
             </select>
-            {loadingClasses && (
-              <div className="absolute right-2 top-1/2 transform -translate-y-1/2">
-                <svg className="animate-spin h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-              </div>
-            )}
           </div>
-        </div>
 
-        {/* Section */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Section <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <select
-              value={selectedSection}
-              onChange={handleSectionChange}
-              disabled={!selectedClass || loadingSections}
-              className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 disabled:bg-gray-100"
-            >
-              <option value="">
-                {!selectedClass ? 'Select Class First' : loadingSections ? 'Loading...' : 'Select Section'}
-              </option>
-              {sections.map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
-            {loadingSections && (
-              <div className="absolute right-2 top-1/2 transform -translate-y-1/2">
-                <svg className="animate-spin h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Test */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Test/Exam <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <select
-              value={selectedTestId}
-              onChange={handleTestChange}
-              disabled={!selectedClass || loadingTests}
-              className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 disabled:bg-gray-100"
-            >
-              <option value="">
-                {!selectedClass ? 'Select Class First' : loadingTests ? 'Loading...' : 'Select Test'}
-              </option>
-              {tests.map(t => (
-                <option key={t.test_id} value={t.test_id}>{t.test_name}</option>
-              ))}
-            </select>
-            {loadingTests && (
-              <div className="absolute right-2 top-1/2 transform -translate-y-1/2">
-                <svg className="animate-spin h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Student */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Student <span className="text-red-500">*</span>
-          </label>
-          <div className="space-y-2">
+          {/* Class */}
+          <div>
+            <label htmlFor="src-class" className="label label-required">
+              Class
+            </label>
             <div className="relative">
               <select
-                value={selectAllStudents ? "all" : selectedStudentId}
-                onChange={handleStudentChange}
-                disabled={!selectedSection || loadingStudents || selectAllStudents}
-                className="w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 disabled:bg-gray-100"
+                id="src-class"
+                value={selectedClass}
+                onChange={handleClassChange}
+                disabled={loadingClasses}
+                className="select"
               >
                 <option value="">
-                  {!selectedSection
-                    ? 'Select Section First'
-                    : loadingStudents
-                      ? 'Loading...'
-                      : `Select Student (${students.length})`}
+                  {loadingClasses ? 'Loading...' : 'Select Class'}
                 </option>
-                {students.map(s => (
-                  <option key={s.student_id || s.id} value={s.student_id || s.id}>
-                    {s.roll_number} - {s.name || s.student_name}
-                  </option>
+                {classes.map(c => (
+                  <option key={c.id} value={c.id}>{c.class_name}</option>
                 ))}
               </select>
-              {loadingStudents && (
-                <div className="absolute right-2 top-1/2 transform -translate-y-1/2">
-                  <svg className="animate-spin h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                </div>
+              {loadingClasses && selectSpinner}
+            </div>
+          </div>
+
+          {/* Section */}
+          <div>
+            <label htmlFor="src-section" className="label label-required">
+              Section
+            </label>
+            <div className="relative">
+              <select
+                id="src-section"
+                value={selectedSection}
+                onChange={handleSectionChange}
+                disabled={!selectedClass || loadingSections}
+                className="select"
+              >
+                <option value="">
+                  {!selectedClass ? 'Select Class First' : loadingSections ? 'Loading...' : 'Select Section'}
+                </option>
+                {sections.map(s => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+              {loadingSections && selectSpinner}
+            </div>
+          </div>
+
+          {/* Test */}
+          <div>
+            <label htmlFor="src-test" className="label label-required">
+              Test/Exam
+            </label>
+            <div className="relative">
+              <select
+                id="src-test"
+                value={selectedTestId}
+                onChange={handleTestChange}
+                disabled={!selectedClass || loadingTests}
+                className="select"
+              >
+                <option value="">
+                  {!selectedClass ? 'Select Class First' : loadingTests ? 'Loading...' : 'Select Test'}
+                </option>
+                {tests.map(t => (
+                  <option key={t.test_id} value={t.test_id}>{t.test_name}</option>
+                ))}
+              </select>
+              {loadingTests && selectSpinner}
+            </div>
+          </div>
+
+          {/* Student */}
+          <div>
+            <label htmlFor="src-student" className="label label-required">
+              Student
+            </label>
+            <div className="space-y-2">
+              <div className="relative">
+                <select
+                  id="src-student"
+                  value={selectAllStudents ? "all" : selectedStudentId}
+                  onChange={handleStudentChange}
+                  disabled={!selectedSection || loadingStudents || selectAllStudents}
+                  className="select"
+                >
+                  <option value="">
+                    {!selectedSection
+                      ? 'Select Section First'
+                      : loadingStudents
+                        ? 'Loading...'
+                        : `Select Student (${students.length})`}
+                  </option>
+                  {students.map(s => (
+                    <option key={s.student_id || s.id} value={s.student_id || s.id}>
+                      {s.roll_number} - {s.name || s.student_name}
+                    </option>
+                  ))}
+                </select>
+                {loadingStudents && selectSpinner}
+              </div>
+              {students.length > 0 && (
+                <label className="flex min-h-[2rem] cursor-pointer items-center gap-2 text-sm text-neutral-700">
+                  <input
+                    type="checkbox"
+                    checked={selectAllStudents}
+                    onChange={(e) => {
+                      setSelectAllStudents(e.target.checked);
+                      if (e.target.checked) {
+                        setSelectedStudentId('');
+                        setData(null);
+                      }
+                    }}
+                  />
+                  <span className="font-medium">Select All Students ({students.length})</span>
+                </label>
               )}
             </div>
-            {students.length > 0 && (
-              <label className="flex items-center text-sm text-gray-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={selectAllStudents}
-                  onChange={(e) => {
-                    setSelectAllStudents(e.target.checked);
-                    if (e.target.checked) {
-                      setSelectedStudentId('');
-                      setData(null);
-                    }
-                  }}
-                  className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                />
-                <span className="font-medium">Select All Students ({students.length})</span>
-              </label>
-            )}
           </div>
         </div>
-      </div>
 
-      {/* Get Report Button */}
-      <div className="flex items-center gap-4">
-        {!selectAllStudents ? (
-          <button
-            type="button"
-            onClick={handleGetReport}
-            disabled={loadingReport || !selectedTestId || !selectedStudentId}
-            className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {loadingReport ? (
-              <>
-                <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Loading Report...
-              </>
-            ) : (
-              <>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Get Report
-              </>
-            )}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleGetAllStudentsReports}
-            disabled={loadingAllReports || !selectedTestId || students.length === 0}
-            className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {loadingAllReports ? (
-              <>
-                <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Loading {students.length} Reports...
-              </>
-            ) : (
-              <>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Get Reports ({students.length})
-              </>
-            )}
-          </button>
-        )}
+        {/* Get Report Button */}
+        <div className="flex flex-col gap-3 border-t border-neutral-200 pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+          {!selectAllStudents ? (
+            <button
+              type="button"
+              onClick={handleGetReport}
+              disabled={loadingReport || !selectedTestId || !selectedStudentId}
+              className="btn btn-primary w-full sm:w-auto"
+            >
+              {loadingReport ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  Loading Report...
+                </>
+              ) : (
+                <>
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  Get Report
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleGetAllStudentsReports}
+              disabled={loadingAllReports || !selectedTestId || students.length === 0}
+              className="btn btn-primary w-full sm:w-auto"
+            >
+              {loadingAllReports ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  Loading {students.length} Reports...
+                </>
+              ) : (
+                <>
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  Get Reports ({students.length})
+                </>
+              )}
+            </button>
+          )}
 
-        {/* Print Button (shown when reports are loaded) */}
-        {(data || allStudentsData.length > 0) && (
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 flex items-center gap-2"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-            </svg>
-            {allStudentsData.length > 0 ? `Print All Reports (${allStudentsData.length})` : 'Print Report'}
-          </button>
-        )}
+          {/* Print Button (shown when reports are loaded) */}
+          {(data || allStudentsData.length > 0) && (
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="btn btn-secondary w-full sm:w-auto"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              {allStudentsData.length > 0 ? `Print All Reports (${allStudentsData.length})` : 'Print Report'}
+            </button>
+          )}
 
-        {/* Selection Tags */}
-        {(selectedClass || selectedSection || selectedTestId || selectedStudentId || selectAllStudents) && (
-          <div className="flex flex-wrap gap-2">
-            {selectedClass && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                Class: {classes.find(c => String(c.id) === selectedClass)?.class_name}
-              </span>
-            )}
-            {selectedSection && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
-                Section: {selectedSection}
-              </span>
-            )}
-            {selectedTestId && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                Test: {tests.find(t => String(t.test_id) === selectedTestId)?.test_name}
-              </span>
-            )}
-            {selectAllStudents && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                All Students ({students.length})
-              </span>
-            )}
-            {selectedStudentId && !selectAllStudents && (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
-                Student: {students.find(s => String(s.student_id || s.id) === selectedStudentId)?.name ||
-                  students.find(s => String(s.student_id || s.id) === selectedStudentId)?.student_name}
-              </span>
-            )}
-          </div>
-        )}
+          {/* Selection Tags */}
+          {(selectedClass || selectedSection || selectedTestId || selectedStudentId || selectAllStudents) && (
+            <div className="flex min-w-0 flex-wrap gap-2">
+              {selectedClass && (
+                <span className="badge badge-primary">
+                  Class: {classes.find(c => String(c.id) === selectedClass)?.class_name}
+                </span>
+              )}
+              {selectedSection && (
+                <span className="badge badge-primary">
+                  Section: {selectedSection}
+                </span>
+              )}
+              {selectedTestId && (
+                <span className="badge badge-neutral max-w-full whitespace-normal">
+                  Test: {tests.find(t => String(t.test_id) === selectedTestId)?.test_name}
+                </span>
+              )}
+              {selectAllStudents && (
+                <span className="badge badge-neutral">
+                  All Students ({students.length})
+                </span>
+              )}
+              {selectedStudentId && !selectAllStudents && (
+                <span className="badge badge-neutral max-w-full whitespace-normal">
+                  Student: {students.find(s => String(s.student_id || s.id) === selectedStudentId)?.name ||
+                    students.find(s => String(s.student_id || s.id) === selectedStudentId)?.student_name}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 
   // ============== RENDER EMPTY STATE ==============
   const renderEmptyState = () => (
-    <div className="flex flex-col items-center justify-center py-16 px-4 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300">
-      <div className="bg-blue-50 rounded-full p-6 mb-6">
-        <svg className="w-16 h-16 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      </div>
-      <h3 className="text-xl font-bold text-gray-900 mb-2">No Report Selected</h3>
-      <p className="text-gray-500 text-center max-w-md mb-4">
-        Please select Class, Section, Test, and Student from the filters above, then click "Get Report" to view the progress report.
-      </p>
-      <div className="flex items-center space-x-2 text-sm text-blue-600">
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <span>Tip: All filters are required to generate the report</span>
-      </div>
+    <div className="card border-dashed">
+      <EmptyState
+        icon={<FileText className="h-6 w-6" />}
+        title="No Report Selected"
+        description={'Please select Class, Section, Test, and Student from the filters above, then click "Get Report" to view the progress report.'}
+        action={
+          <span className="inline-flex items-center gap-2 text-sm text-primary-700">
+            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Tip: All filters are required to generate the report</span>
+          </span>
+        }
+      />
     </div>
   );
 
   // ============== RENDER LOADING STATE ==============
   const renderLoadingState = () => (
-    <div className="flex items-center justify-center py-16 bg-white rounded shadow">
-      <div className="text-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mx-auto mb-4"></div>
-        <p className="text-gray-600 font-medium text-lg">Loading Report Data...</p>
-        <p className="text-gray-400 text-sm mt-2">Please wait while we fetch the student report</p>
-      </div>
+    <div className="card">
+      <LoadingState label="Loading Report Data..." />
+      <p className="-mt-8 pb-8 text-center text-sm text-neutral-500">Please wait while we fetch the student report</p>
     </div>
   );
 
@@ -750,30 +714,30 @@ const StudentReportCard: React.FC = () => {
     if (previousYears.length === 0) return null;
 
     return (
-      <div className="mb-8 no-print">
-        <div className="border border-indigo-900 rounded-lg overflow-hidden shadow-sm">
-          <div className="bg-[#1a5276] text-white px-4 py-2 text-sm font-semibold">
-            PREVIOUS YEAR PERFORMANCE
+      <div className="mb-4 no-print">
+        <div className="card overflow-hidden">
+          <div className="card-header">
+            <h3 className="section-title">Previous Year Performance</h3>
           </div>
-          <div className="p-4">
+          <div className="card-body">
             <div className="space-y-4">
               {previousYears.map((yearData: HistoricalPerformance, idx: number) => (
-                <div key={idx} className="border border-gray-200 rounded-lg overflow-hidden">
-                  <div className="bg-gray-100 px-4 py-2 flex justify-between items-center">
-                    <span className="font-semibold text-gray-700">
+                <div key={idx} className="overflow-hidden rounded-lg border border-neutral-200">
+                  <div className="flex items-center justify-between bg-neutral-50 px-4 py-2">
+                    <span className="text-sm font-semibold text-neutral-800">
                       {yearData.academicYear} - Class {yearData.class} {yearData.section}
                     </span>
                   </div>
                   <div className="p-3">
                     {yearData.tests.map((test, tIdx: number) => (
                       <div key={tIdx} className="mb-3 last:mb-0">
-                        <h5 className="text-sm font-medium text-indigo-700 mb-2">{test.testName}</h5>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <h5 className="mb-2 text-sm font-medium text-primary-700">{test.testName}</h5>
+                        <div className="grid grid-cols-1 gap-2 xs:grid-cols-2 md:grid-cols-4">
                           {test.subjects.map((subj, sIdx: number) => (
-                            <div key={sIdx} className={`text-xs p-2 rounded 
-                              ${subj.isAbsent ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>
-                              <span className="font-medium">{subj.subject}</span>
-                              <span className="float-right">
+                            <div key={sIdx} className={`flex items-center justify-between gap-2 rounded p-2 text-xs
+                              ${subj.isAbsent ? 'bg-danger-50 text-danger-700' : 'bg-accent-50 text-accent-700'}`}>
+                              <span className="min-w-0 break-words font-medium">{subj.subject}</span>
+                              <span className="shrink-0 tabular-nums">
                                 {subj.isAbsent ? 'AB' : `${subj.securedMarks}/${subj.maxMarks}`}
                               </span>
                             </div>
@@ -781,7 +745,7 @@ const StudentReportCard: React.FC = () => {
                         </div>
                         <div className="mt-2 text-right text-sm">
                           <span className="font-medium">Total: </span>
-                          <span className="text-indigo-600">
+                          <span className="text-primary-700">
                             {test.securedMarks}/{test.totalMarks}
                             ({test.totalMarks > 0 ? Math.round((test.securedMarks / test.totalMarks) * 100) : 0}%)
                           </span>
@@ -800,8 +764,11 @@ const StudentReportCard: React.FC = () => {
 
   // ============== MAIN RENDER ==============
   return (
-    <div className="p-4 student-reports-wrapper">
-      <h2 className="no-print text-xl font-bold text-gray-700 mb-4 border-b pb-2">Student Progress Report</h2>
+    <div className="student-reports-wrapper">
+      <div className="no-print mb-4">
+        <h2 className="text-lg font-semibold tracking-tight text-neutral-900">Student Progress Report</h2>
+        <p className="page-subtitle">Pick a class, section, test and student to view or print the report card.</p>
+      </div>
 
       {/* Filter Section */}
       <div className="no-print">
@@ -810,18 +777,9 @@ const StudentReportCard: React.FC = () => {
 
       {/* Message Display */}
       {message && (
-        <div className={`no-print p-3 rounded mb-4 flex items-center ${message.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-          {message.type === 'error' ? (
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          ) : (
-            <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          )}
+        <Alert tone={message.type === 'error' ? 'danger' : 'success'} className="no-print mb-4">
           {message.text}
-        </div>
+        </Alert>
       )}
 
       {/* Report Card Container */}
@@ -830,7 +788,9 @@ const StudentReportCard: React.FC = () => {
       ) : !data && allStudentsData.length === 0 ? (
         renderEmptyState()
       ) : (
-        <div className="all-reports-container">
+        /* On screens narrower than the document, the preview scrolls sideways instead of
+           being squeezed; the min-width is screen-only so print output is unchanged. */
+        <div className="all-reports-container overflow-x-auto [@media_screen_and_(max-width:767px)]:[&>.report-card-container]:min-w-[760px]">
           {/* Historical Performance (only for single student) */}
           {data && renderHistoricalPerformance()}
 

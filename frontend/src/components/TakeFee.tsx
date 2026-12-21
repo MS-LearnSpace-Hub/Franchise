@@ -4,6 +4,7 @@ import { TrashIcon, PrinterIcon } from './icons';
 import FeeReceipt from './FeeReceipt';
 import { Page } from '../App';
 import { useAuth } from '../contexts/AuthContext';
+import { EmptyState, notify } from '../ui';
 
 // Removed monthOrder in favor of Sr based dynamic grouping
 
@@ -147,11 +148,11 @@ const InfoCard: React.FC<{
     textColor: string;
     icon: React.ReactNode;
 }> = ({ title, value, bgColor, textColor, icon }) => (
-    <div className={`p-2 rounded-lg text-center ${bgColor}`}>
+    <div className={`min-w-0 rounded-lg border p-2 text-center ${bgColor}`}>
         <p className={`text-xs font-semibold ${textColor}`}>{title}</p>
-        <div className="flex items-center justify-center space-x-1">
+        <div className={`flex items-center justify-center space-x-1 ${textColor}`}>
             {icon}
-            <p className={`font-bold text-lg ${textColor}`}>{value}</p>
+            <p className={`break-all text-base font-bold tabular-nums sm:text-lg ${textColor}`}>{value}</p>
         </div>
     </div>
 );
@@ -202,22 +203,23 @@ const InstallmentRow: React.FC<{
 
     return (
         <tr className={rowClass}>
-            <td className="border px-2 py-2 text-center">
+            <td className="border-b border-neutral-200 px-2 py-2 text-center">
                 {isFullyPaid ? (
-                    <span className="text-green-600 font-bold">✔</span>
+                    <span className="font-bold text-accent-600" role="img" aria-label="Paid">✔</span>
                 ) : (
                     <input
                         type="checkbox"
+                        aria-label={`Select ${title}`}
                         checked={isSelected}
                         onChange={() => !isDisabled && onSelect(sr)}
                         disabled={isDisabled}
-                        className="h-4 w-4 text-violet-600 border-gray-300 rounded focus:ring-violet-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="h-4 w-4 rounded border-neutral-300 accent-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
                     />
                 )}
             </td>
-            <td className="border px-2 py-2 text-center text-sm text-gray-600">{sr}</td>
-            <td className="border px-2 py-2 text-sm text-gray-800">{title}</td>
-            <td className="border px-2 py-2 text-xs text-gray-500">{details}</td>
+            <td className="border-b border-neutral-200 px-2 py-2 text-center text-sm tabular-nums text-neutral-600">{sr}</td>
+            <td className="border-b border-neutral-200 px-2 py-2 text-sm text-neutral-900">{title}</td>
+            <td className="border-b border-neutral-200 px-2 py-2 text-xs text-neutral-600">{details}</td>
         </tr>
     );
 };
@@ -266,7 +268,7 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
             setShowHistory(true);
         } catch (error) {
             console.error("Error fetching payment history:", error);
-            alert("Failed to fetch payment history.");
+            notify("Failed to fetch payment history.", 'error');
         }
     };
 
@@ -386,7 +388,7 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
         const exists = installments.some(i => i.fee_type_id === feeTypeId);
         if (exists) return;
 
-        alert("This fee type is not assigned to the student.");
+        notify("This fee type is not assigned to the student.", 'warning');
     };
     useEffect(() => {
         const fetchConcessions = async () => {
@@ -587,8 +589,11 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
         setAppliedConcession(totalDiscount);
 
         if (skippedItems.length > 0) {
-            alert(
-                `Concession was NOT applied to the following installments because the Payment Date (${paymentDate}) is after the Due Date:\n\n- ${skippedItems.join('\n- ')}`
+            // Sticky toast (no auto-dismiss): the cashier must see which installments were skipped.
+            notify(
+                `Concession was NOT applied to the following installments because the Payment Date (${paymentDate}) is after the Due Date:\n\n- ${skippedItems.join('\n- ')}`,
+                'warning',
+                { duration: 0 }
             );
         }
     };
@@ -713,13 +718,13 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
 
     const handleTakeFee = async () => {
         if (!selectedStudent || selectedItems.length === 0) {
-            alert('Please select a student and at least one installment to pay.');
+            notify('Please select a student and at least one installment to pay.', 'warning');
             return;
         }
 
         const totalToPay = totalPaying;
         if (totalToPay <= 0 && appliedConcession <= 0) {
-            alert('Please enter a paying amount greater than 0.');
+            notify('Please enter a paying amount greater than 0.', 'warning');
             return;
         }
 
@@ -740,7 +745,7 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
             );
 
             if (activeAllocations.length === 0) {
-                alert('Please enter a paying amount greater than 0.');
+                notify('Please enter a paying amount greater than 0.', 'warning');
                 return;
             }
 
@@ -851,7 +856,7 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
             setInstallments(instResponse.data.installments || []);
         } catch (error: any) {
             console.error('Error recording payment:', error);
-            alert(error.response?.data?.error || "Failed to record payment");
+            notify(error.response?.data?.error || "Failed to record payment", 'error', { duration: 0 });
         }
     };
 
@@ -864,585 +869,618 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
     const RupeeIcon = () => <span className="font-sans">₹</span>;
 
     return (
-        <div className="container-fluid mx-auto bg-gray-50">
-            <div className="p-4">
-                <div className="bg-white rounded-lg shadow-lg p-4">
-                    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-                        {/* Left Column */}
-                        <div className="lg:col-span-3 space-y-4">
-                            <h3 className="text-lg font-semibold text-gray-800 flex items-center">
-                                <RupeeIcon />&nbsp;Collect Fee
-                            </h3>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h1 className="page-title flex items-center">
+                        <RupeeIcon />&nbsp;Collect Fee
+                    </h1>
+                    <p className="page-subtitle">Select a student, tick the installments to pay, then record the payment.</p>
+                </div>
+            </div>
 
-                            <div className="p-4 border rounded-lg shadow-sm bg-violet-50/50 space-y-3">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                                    <input
-                                        type="text"
-                                        placeholder="Search Adm No, Enrollment No or Name..."
-                                        value={searchTerm}
-                                        onChange={e => setSearchTerm(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                                    />
-                                    <select
-                                        value={selectedClass}
-                                        onChange={e => {
-                                            setSelectedClass(e.target.value);
-                                            setSelectedSection('');
-                                        }}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                                    >
-                                        <option value="">-- Select Class --</option>
-                                        {classes.map(c => <option key={c} value={c}>{c}</option>)}
-                                    </select>
-                                    <select
-                                        value={selectedSection}
-                                        onChange={e => setSelectedSection(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                                    >
-                                        <option value="">-- Select Section --</option>
-                                        {sectionOptions.map(section => (
-                                            <option key={section} value={section}>{section}</option>
-                                        ))}
-                                    </select>
-                                    <select
-                                        value={selectedFeeType}
-                                        onChange={handleFeeTypeChange}
-                                        disabled={!selectedStudent}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                                    >
-                                        <option value="all">-- All Fee Types --</option>
-                                        {feeTypes.map(ft => (
-                                            <option key={ft.id} value={String(ft.id)}>{ft.fee_type}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <select
-                                        value={selectedStudentId || ''}
-                                        onChange={e => setSelectedStudentId(Number(e.target.value) || null)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                                    >
-                                        <option value="">-- Select Student --</option>
-                                        {students.map(s => (
-                                            <option key={s.student_id} value={s.student_id}>
-                                                {s.name} ({s.admNo})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div className="flex items-center space-x-2">
-                                    <button className="text-sm px-3 py-1.5 border rounded-md hover:bg-gray-100">
-                                        Download QR
-                                    </button>
-                                    <button className="text-sm px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">
-                                        Student
-                                    </button>
-                                </div>
-                            </div>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+                {/* Left Column */}
+                <div className="min-w-0 space-y-4 xl:col-span-3">
+                    <div className="card card-body space-y-3">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+                            <input
+                                type="text"
+                                placeholder="Search Adm No, Enrollment No or Name..."
+                                aria-label="Search by admission number, enrollment number or name"
+                                value={searchTerm}
+                                onChange={e => setSearchTerm(e.target.value)}
+                                className="input"
+                            />
+                            <select
+                                aria-label="Class"
+                                value={selectedClass}
+                                onChange={e => {
+                                    setSelectedClass(e.target.value);
+                                    setSelectedSection('');
+                                }}
+                                className="select"
+                            >
+                                <option value="">-- Select Class --</option>
+                                {classes.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            <select
+                                aria-label="Section"
+                                value={selectedSection}
+                                onChange={e => setSelectedSection(e.target.value)}
+                                className="select"
+                            >
+                                <option value="">-- Select Section --</option>
+                                {sectionOptions.map(section => (
+                                    <option key={section} value={section}>{section}</option>
+                                ))}
+                            </select>
+                            <select
+                                aria-label="Fee type"
+                                value={selectedFeeType}
+                                onChange={handleFeeTypeChange}
+                                disabled={!selectedStudent}
+                                className="select disabled:bg-neutral-100 disabled:text-neutral-500"
+                            >
+                                <option value="all">-- All Fee Types --</option>
+                                {feeTypes.map(ft => (
+                                    <option key={ft.id} value={String(ft.id)}>{ft.fee_type}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <select
+                                aria-label="Student"
+                                value={selectedStudentId || ''}
+                                onChange={e => setSelectedStudentId(Number(e.target.value) || null)}
+                                className="select"
+                            >
+                                <option value="">-- Select Student --</option>
+                                {students.map(s => (
+                                    <option key={s.student_id} value={s.student_id}>
+                                        {s.name} ({s.admNo})
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" className="btn btn-secondary btn-sm">
+                                Download QR
+                            </button>
+                            <button type="button" className="btn btn-secondary btn-sm">
+                                Student
+                            </button>
+                        </div>
+                    </div>
 
-                            {selectedStudent && (
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                    <InfoCard
-                                        title="Total Paids"
-                                        value={summary.totalPaids.toLocaleString()}
-                                        bgColor="bg-green-100"
-                                        textColor="text-green-800"
-                                        icon={<RupeeIcon />}
-                                    />
-                                    <InfoCard
-                                        title="Current Due"
-                                        value={summary.currentDue.toLocaleString()}
-                                        bgColor="bg-blue-100"
-                                        textColor="text-blue-800"
-                                        icon={<RupeeIcon />}
-                                    />
-                                    <InfoCard
-                                        title="Total Due"
-                                        value={summary.totalDue.toLocaleString()}
-                                        bgColor="bg-orange-100"
-                                        textColor="text-orange-800"
-                                        icon={<RupeeIcon />}
-                                    />
-                                </div>
-                            )}
+                    {selectedStudent && (
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            <InfoCard
+                                title="Total Paids"
+                                value={summary.totalPaids.toLocaleString()}
+                                bgColor="bg-accent-50 border-accent-200"
+                                textColor="text-accent-800"
+                                icon={<RupeeIcon />}
+                            />
+                            <InfoCard
+                                title="Current Due"
+                                value={summary.currentDue.toLocaleString()}
+                                bgColor="bg-primary-50 border-primary-200"
+                                textColor="text-primary-800"
+                                icon={<RupeeIcon />}
+                            />
+                            <InfoCard
+                                title="Total Due"
+                                value={summary.totalDue.toLocaleString()}
+                                bgColor="bg-warning-50 border-warning-200"
+                                textColor="text-warning-800"
+                                icon={<RupeeIcon />}
+                            />
+                        </div>
+                    )}
 
-                            <div className="flex items-center justify-between">
-                                <h4 className="font-semibold text-gray-700">
-                                    Details{' '}
-                                    <span className="text-sm text-black-500 font-normal ml-3">
-                                        {selectedStudent
-                                            ? `Student Name: ${selectedStudent.name} || FatherName: ${selectedStudent.fatherName} || Adm No: ${selectedStudent.admNo} || Phone: ${selectedStudent.fatherPhone}`
-                                            : 'Details : N/A'}
+                    <div className="min-w-0">
+                        <h2 className="section-title">
+                            Details{' '}
+                            <span className="mt-1 block break-words text-sm font-normal text-neutral-700 sm:ml-3 sm:mt-0 sm:inline">
+                                {selectedStudent
+                                    ? `Student Name: ${selectedStudent.name} || FatherName: ${selectedStudent.fatherName} || Adm No: ${selectedStudent.admNo} || Phone: ${selectedStudent.fatherPhone}`
+                                    : 'Details : N/A'}
+                            </span>
+                        </h2>
+                    </div>
+
+                    <div className="card overflow-hidden">
+                        <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-2.5">
+                            <h2 className="section-title flex items-center gap-2">
+                                Installment
+                                {filteredInstallments.length > 0 && (
+                                    <span className="badge badge-primary">
+                                        {filteredInstallments.length}
                                     </span>
-                                </h4>
-                            </div>
-
-                            <div className="border rounded-lg overflow-hidden shadow-sm">
-                                <div className="bg-blue-500 text-white px-4 py-2 flex justify-between items-center">
-                                    <h4 className="font-semibold relative">
-                                        Installment
-                                        {filteredInstallments.length > 0 && (
-                                            <span className="absolute -top-2 -right-5 bg-orange-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
-                                                {filteredInstallments.length}
-                                            </span>
-                                        )}
-                                    </h4>
-                                    <button
-                                        onClick={fetchPaymentHistory}
-                                        className="bg-orange-400 text-white px-3 py-1 text-sm rounded-md hover:bg-orange-500"
-                                    >
-                                        Print / Cancel
-                                    </button>
-                                </div>
-                                <div className="overflow-x-auto max-h-96">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-gray-100 sticky top-0">
-                                            <tr className="bg-gray-100 sticky top-0">
-                                                <th className="px-2 py-2 border w-12"></th>
-                                                <th className="px-2 py-2 border w-12">Sr.</th>
-                                                <th className="px-2 py-2 border text-left">Title</th>
-                                                <th className="px-2 py-2 border text-left">Details</th>
+                                )}
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={fetchPaymentHistory}
+                                className="btn btn-secondary btn-sm"
+                            >
+                                Print / Cancel
+                            </button>
+                        </div>
+                        <div className="max-h-96 overflow-auto">
+                            <table className="w-full border-collapse text-sm">
+                                <thead>
+                                    <tr className="text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                                        <th className="sticky top-0 z-10 w-12 border-b border-neutral-200 bg-neutral-50 px-2 py-2"><span className="sr-only">Select</span></th>
+                                        <th className="sticky top-0 z-10 w-12 border-b border-neutral-200 bg-neutral-50 px-2 py-2">Sr.</th>
+                                        <th className="sticky top-0 z-10 border-b border-neutral-200 bg-neutral-50 px-2 py-2 text-left">Title</th>
+                                        <th className="sticky top-0 z-10 border-b border-neutral-200 bg-neutral-50 px-2 py-2 text-left">Details</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {selectedStudent ? (
+                                        filteredInstallments.length > 0 ? (
+                                            filteredInstallments.map((inst, index) => {
+                                                const isPaid = inst.paid;
+                                                let isDisabled = false;
+                                                if (!isPaid) {
+                                                    const previousInSameFeeType = filteredInstallments
+                                                        .slice(0, index)
+                                                        .filter(p => p.fee_type_id === inst.fee_type_id);
+                                                    const allPreviousCleared = previousInSameFeeType
+                                                        .every(p => p.paid || selectedIds.includes(p.sr));
+                                                    if (!allPreviousCleared) isDisabled = true;
+                                                }
+                                                return (
+                                                    <InstallmentRow
+                                                        key={inst.sr}
+                                                        installment={inst}
+                                                        isSelected={selectedIds.includes(inst.sr)}
+                                                        onSelect={handleSelect}
+                                                        isDisabled={isDisabled}
+                                                    />
+                                                );
+                                            })
+                                        ) : (
+                                            <tr>
+                                                <td colSpan={4}>
+                                                    <EmptyState title="No installments found for this fee type." className="py-8" />
+                                                </td>
                                             </tr>
-                                        </thead>
-                                        <tbody>
-                                            {selectedStudent ? (
-                                                filteredInstallments.length > 0 ? (
-                                                    filteredInstallments.map((inst, index) => {
-                                                        const isPaid = inst.paid;
-                                                        let isDisabled = false;
-                                                        if (!isPaid) {
-                                                            const previousInSameFeeType = filteredInstallments
-                                                                .slice(0, index)
-                                                                .filter(p => p.fee_type_id === inst.fee_type_id);
-                                                            const allPreviousCleared = previousInSameFeeType
-                                                                .every(p => p.paid || selectedIds.includes(p.sr));
-                                                            if (!allPreviousCleared) isDisabled = true;
-                                                        }
-                                                        return (
-                                                            <InstallmentRow
-                                                                key={inst.sr}
-                                                                installment={inst}
-                                                                isSelected={selectedIds.includes(inst.sr)}
-                                                                onSelect={handleSelect}
-                                                                isDisabled={isDisabled}
-                                                            />
-                                                        );
-                                                    })
-                                                ) : (
-                                                    <tr>
-                                                        <td colSpan={4} className="text-center p-4 text-gray-500">
-                                                            No installments found for this fee type.
-                                                        </td>
-                                                    </tr>
-                                                )
-                                            ) : (
-                                                <tr>
-                                                    <td colSpan={4} className="text-center p-4 text-gray-500">
-                                                        Please select a student to view installments.
-                                                    </td>
-                                                </tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
+                                        )
+                                    ) : (
+                                        <tr>
+                                            <td colSpan={4}>
+                                                <EmptyState title="Please select a student to view installments." className="py-8" />
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Right Column */}
+                <div className="min-w-0 space-y-4 xl:col-span-2">
+                    <div className="card card-body space-y-3">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <h2 className="section-title">
+                                Fee Structure{' '}
+                                <a href="#" className="text-sm font-normal text-primary-700 hover:underline">
+                                    Get Help
+                                </a>
+                            </h2>
+                            <div className="flex min-w-0 items-center">
+                                <select
+                                    aria-label="Concession"
+                                    value={selectedConcession}
+                                    onChange={e => setSelectedConcession(e.target.value)}
+                                    className="select min-w-0 flex-1 rounded-r-none sm:w-44 sm:flex-none"
+                                    disabled={!selectedStudent}
+                                >
+                                    <option value="0">Select Concession</option>
+                                    {concessions
+                                        .filter(c => c.show_in_payment)
+                                        .map((c, idx) => (
+                                            <option key={idx} value={c.title}>{c.title}</option>
+                                        ))}
+                                </select>
+                                <button
+                                    type="button"
+                                    onClick={handleApplyConcession}
+                                    className="btn btn-secondary -ml-px rounded-l-none"
+                                    disabled={!selectedStudent}
+                                >
+                                    Apply
+                                </button>
                             </div>
                         </div>
+                        <div className="table-wrap">
+                            <table className="data-table table-compact table-stack">
+                                <thead>
+                                    <tr>
+                                        <th className="w-10">
+                                            <button type="button" aria-label="Add" className="flex h-6 w-6 items-center justify-center rounded border border-neutral-300 bg-white text-sm text-neutral-700 hover:bg-neutral-100">
+                                                +
+                                            </button>
+                                        </th>
+                                        <th>Title</th>
+                                        <th className="num">Payable</th>
+                                        <th className="num">Paid</th>
+                                        <th className="num w-28">Paying</th>
+                                        <th className="num">Due</th>
+                                        <th className="w-28">+ Extra Charge</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {selectedItems.length > 0 ? (
+                                        selectedItems.map(item => {
+                                            const grossPayable = item.payable;
+                                            const paidAlready = item.paidAmount || 0;
+                                            const itemConcession = itemConcessions[item.sr] || 0;
+                                            const grossNeeded =
+                                                item.dueAmount !== undefined && item.dueAmount > 0
+                                                    ? item.dueAmount
+                                                    : grossPayable - paidAlready;
+                                            const netNeeded = Math.max(0, grossNeeded - itemConcession);
+                                            const payingVal = itemPayingAmounts[item.sr];
+                                            const payingNum =
+                                                payingVal === '' || payingVal === undefined
+                                                    ? 0
+                                                    : Number(payingVal) || 0;
+                                            const rowDue = Math.max(0, netNeeded - payingNum);
 
-                        {/* Right Column */}
-                        <div className="lg:col-span-2 space-y-4">
-                            <div className="border rounded-lg p-4 space-y-3 bg-gray-50/50 shadow-sm">
-                                <div className="flex justify-between items-center">
-                                    <h3 className="font-semibold text-gray-800">
-                                        Fee Structure{' '}
-                                        <a href="#" className="text-blue-500 text-sm font-normal hover:underline">
-                                            Get Help
-                                        </a>
-                                    </h3>
-                                    <div className="flex items-center">
-                                        <select
-                                            value={selectedConcession}
-                                            onChange={e => setSelectedConcession(e.target.value)}
-                                            className="text-sm border rounded-l-md p-1.5 focus:ring-violet-500 focus:border-violet-500"
-                                            disabled={!selectedStudent}
-                                        >
-                                            <option value="0">Select Concession</option>
-                                            {concessions
-                                                .filter(c => c.show_in_payment)
-                                                .map((c, idx) => (
-                                                    <option key={idx} value={c.title}>{c.title}</option>
-                                                ))}
-                                        </select>
-                                        <button
-                                            onClick={handleApplyConcession}
-                                            className="bg-green-500 text-white px-3 py-1.5 text-sm rounded-r-md hover:bg-green-600"
-                                            disabled={!selectedStudent}
-                                        >
-                                            Apply
-                                        </button>
-                                    </div>
-                                </div>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-sm bg-white">
-                                        <thead>
-                                            <tr className="bg-gray-100">
-                                                <th className="border p-2 w-10">
-                                                    <button className="w-6 h-6 bg-green-500 text-white rounded hover:bg-green-600 flex items-center justify-center text-sm">
-                                                        +
-                                                    </button>
-                                                </th>
-                                                <th className="border p-2 text-left font-medium text-gray-600">Title</th>
-                                                <th className="border p-2 text-right font-medium text-gray-600">Payable</th>
-                                                <th className="border p-2 text-right font-medium text-gray-600">Paid</th>
-                                                <th className="border p-2 text-right font-medium text-gray-600 w-28">Paying</th>
-                                                <th className="border p-2 text-right font-medium text-gray-600">Due</th>
-                                                <th className="border p-2 w-28 font-medium text-gray-600">+ Extra Charge</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {selectedItems.length > 0 ? (
-                                                selectedItems.map(item => {
-                                                    const grossPayable = item.payable;
-                                                    const paidAlready = item.paidAmount || 0;
-                                                    const itemConcession = itemConcessions[item.sr] || 0;
-                                                    const grossNeeded =
-                                                        item.dueAmount !== undefined && item.dueAmount > 0
-                                                            ? item.dueAmount
-                                                            : grossPayable - paidAlready;
-                                                    const netNeeded = Math.max(0, grossNeeded - itemConcession);
-                                                    const payingVal = itemPayingAmounts[item.sr];
-                                                    const payingNum =
-                                                        payingVal === '' || payingVal === undefined
-                                                            ? 0
-                                                            : Number(payingVal) || 0;
-                                                    const rowDue = Math.max(0, netNeeded - payingNum);
-
-                                                    return (
-                                                        <tr key={item.sr} className="hover:bg-gray-50">
-                                                            <td className="border p-2"></td>
-                                                            <td className="border p-2 font-medium text-gray-800">{item.title}</td>
-                                                            <td className="border p-2 text-right">{grossPayable.toFixed(0)}</td>
-                                                            <td className="border p-2 text-right text-gray-600">{paidAlready.toFixed(0)}</td>
-                                                            <td className="border p-2 text-right">
-                                                                <input
-                                                                    type="number"
-                                                                    min="0"
-                                                                    max={netNeeded}
-                                                                    value={payingVal ?? ''}
-                                                                    onChange={e => handleItemPayingChange(item.sr, e.target.value)}
-                                                                    onBlur={() => handleItemPayingBlur(item.sr)}
-                                                                    className="w-24 px-2 py-1 border border-gray-300 rounded text-right text-sm font-semibold text-gray-800 focus:outline-none focus:ring-1 focus:ring-violet-500"
-                                                                />
-                                                            </td>
-                                                            <td className="border p-2 text-right font-semibold text-red-600">
-                                                                {rowDue.toFixed(0)}
-                                                            </td>
-                                                            <td className="border p-2"></td>
-                                                        </tr>
-                                                    );
-                                                })
-                                            ) : (
-                                                <tr>
-                                                    <td className="border p-2 h-8 text-center text-gray-400" colSpan={7}>
-                                                        Select installments to pay
+                                            return (
+                                                <tr key={item.sr}>
+                                                    <td className="max-sm:!hidden"></td>
+                                                    <td data-label="Title" data-primary className="font-medium text-neutral-900">{item.title}</td>
+                                                    <td data-label="Payable" className="num">{grossPayable.toFixed(0)}</td>
+                                                    <td data-label="Paid" className="num text-neutral-600">{paidAlready.toFixed(0)}</td>
+                                                    <td data-label="Paying" className="num">
+                                                        <input
+                                                            type="number"
+                                                            inputMode="decimal"
+                                                            aria-label={`Paying amount for ${item.title}`}
+                                                            min="0"
+                                                            max={netNeeded}
+                                                            value={payingVal ?? ''}
+                                                            onChange={e => handleItemPayingChange(item.sr, e.target.value)}
+                                                            onBlur={() => handleItemPayingBlur(item.sr)}
+                                                            className="input input-sm ml-auto w-28 text-right font-semibold sm:w-24"
+                                                        />
                                                     </td>
+                                                    <td data-label="Due" className="num font-semibold text-danger-600">
+                                                        {rowDue.toFixed(0)}
+                                                    </td>
+                                                    <td className="max-sm:!hidden"></td>
                                                 </tr>
-                                            )}
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div className="space-y-2 pt-4">
-                                    <div className="flex justify-between items-center text-sm">
-                                        <span className="text-gray-600">Amount</span>
-                                        <span className="font-semibold text-gray-800">{amount.toLocaleString()}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center text-sm">
-                                        <span className="text-gray-600">Concession</span>
-                                        <span className="font-semibold text-gray-800">
-                                            {appliedConcession.toLocaleString()}
-                                        </span>
-                                    </div>
-                                    <div className="flex justify-between items-center text-sm font-semibold border-t pt-2">
-                                        <span className="text-gray-800">Payable(Amount - Concession)</span>
-                                        <span className="font-semibold text-gray-800">{payable.toLocaleString()}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center text-sm border-t pt-2">
-                                        <span className="text-gray-600">Paid</span>
-                                        <span className="font-semibold text-gray-800">{totalPaying.toLocaleString()}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center text-sm font-semibold text-red-600 border-t pt-2">
-                                        <span>Due (Payable - Paid)</span>
-                                        <span>{due.toLocaleString()}</span>
-                                    </div>
-                                </div>
+                                            );
+                                        })
+                                    ) : (
+                                        <tr>
+                                            <td className="h-8 text-center text-neutral-500" colSpan={7}>
+                                                Select installments to pay
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="space-y-2 pt-2 tabular-nums">
+                            <div className="flex items-center justify-between gap-3 text-sm">
+                                <span className="text-neutral-600">Amount</span>
+                                <span className="font-semibold text-neutral-900">{amount.toLocaleString()}</span>
                             </div>
+                            <div className="flex items-center justify-between gap-3 text-sm">
+                                <span className="text-neutral-600">Concession</span>
+                                <span className="font-semibold text-neutral-900">
+                                    {appliedConcession.toLocaleString()}
+                                </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3 border-t border-neutral-200 pt-2 text-sm font-semibold">
+                                <span className="text-neutral-900">Payable(Amount - Concession)</span>
+                                <span className="font-semibold text-neutral-900">{payable.toLocaleString()}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3 border-t border-neutral-200 pt-2 text-sm">
+                                <span className="text-neutral-600">Paid</span>
+                                <span className="font-semibold text-neutral-900">{totalPaying.toLocaleString()}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-3 border-t border-neutral-200 pt-2 text-sm font-semibold text-danger-600">
+                                <span>Due (Payable - Paid)</span>
+                                <span>{due.toLocaleString()}</span>
+                            </div>
+                        </div>
+                    </div>
 
-                            <div className="border rounded-lg p-4 space-y-4 bg-gray-50/50 shadow-sm">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="card card-body space-y-4">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                            <div>
+                                <label htmlFor="tf-payment-mode" className="label label-required">Payment Mode</label>
+                                <select
+                                    id="tf-payment-mode"
+                                    value={paymentMode}
+                                    onChange={e => setPaymentMode(e.target.value)}
+                                    className="select"
+                                >
+                                    <option>Cash</option>
+                                    <option>CardSwap</option>
+                                    <option>Online</option>
+                                    <option>UPI</option>
+                                    <option>Cheque</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="tf-payment-date" className="label label-required">Payment Date</label>
+                                <input
+                                    id="tf-payment-date"
+                                    type="date"
+                                    value={paymentDate}
+                                    //disabled={true}
+                                    onChange={e => setPaymentDate(e.target.value)}
+                                    className="input"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="tf-school-receipt-no" className="label">
+                                    School Receipt No
+                                </label>
+                                <input
+                                    id="tf-school-receipt-no"
+                                    type="text"
+                                    value={schoolReceiptNo}
+                                    onChange={e => setSchoolReceiptNo(e.target.value)}
+                                    disabled={true}
+                                    className="input disabled:bg-neutral-100 disabled:text-neutral-500"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="tf-payment-note" className="label">Payment Note</label>
+                                <input
+                                    id="tf-payment-note"
+                                    type="text"
+                                    value={paymentNote}
+                                    maxLength={25}
+                                    onChange={e => setPaymentNote(e.target.value)}
+                                    className="input"
+                                />
+                            </div>
+                            {(paymentMode === 'CardSwap' || paymentMode === 'UPI') && (
+                                <>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700">Payment Mode*</label>
-                                        <select
-                                            value={paymentMode}
-                                            onChange={e => setPaymentMode(e.target.value)}
-                                            className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500"
-                                        >
-                                            <option>Cash</option>
-                                            <option>CardSwap</option>
-                                            <option>Online</option>
-                                            <option>UPI</option>
-                                            <option>Cheque</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700">Payment Date*</label>
-                                        <input
-                                            type="date"
-                                            value={paymentDate}
-                                            //disabled={true}
-                                            onChange={e => setPaymentDate(e.target.value)}
-                                            className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700">
-                                            School Receipt No
+                                        <label htmlFor="tf-transaction-id" className="label label-required">
+                                            UPI/Card Transaction ID
                                         </label>
                                         <input
+                                            id="tf-transaction-id"
                                             type="text"
-                                            value={schoolReceiptNo}
-                                            onChange={e => setSchoolReceiptNo(e.target.value)}
-                                            disabled={true}
-                                            className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500"
+                                            value={transactionId}
+                                            onChange={e => setTransactionId(e.target.value)}
+                                            className="input"
+                                            placeholder="Enter UPI/Card transaction ID"
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700">Payment Note</label>
+                                        <label htmlFor="tf-transaction-desc" className="label label-required">
+                                            UPI/Card Description
+                                        </label>
                                         <input
+                                            id="tf-transaction-desc"
                                             type="text"
-                                            value={paymentNote}
-                                            maxLength={25}
-                                            onChange={e => setPaymentNote(e.target.value)}
-                                            className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500"
+                                            value={transactionIdDescription}
+                                            required
+                                            onChange={e => setTransactionIdDescription(e.target.value)}
+                                            className="input"
+                                            placeholder="Enter UPI/Card description"
                                         />
                                     </div>
-                                    {(paymentMode === 'CardSwap' || paymentMode === 'UPI') && (
-                                        <>
-                                            <div>
-                                                <label className="block text-sm font-medium text-gray-700">
-                                                    UPI/Card Transaction ID*
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    value={transactionId}
-                                                    onChange={e => setTransactionId(e.target.value)}
-                                                    className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500"
-                                                    placeholder="Enter UPI/Card transaction ID"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-sm font-medium text-gray-700">
-                                                    UPI/Card Description*
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    value={transactionIdDescription}
-                                                    required
-                                                    onChange={e => setTransactionIdDescription(e.target.value)}
-                                                    className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500"
-                                                    placeholder="Enter UPI/Card description"
-                                                />
-                                            </div>
-                                        </>
-                                    )}
-                                    {(paymentMode === 'Cheque') && (
-                                        <>
-                                            <div>
-                                                <label className="block text-sm font-medium text-gray-700">Cheque No*</label>
-                                                <input type="text" value={chequeNo} onChange={e => setChequeNo(e.target.value)} required className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500" placeholder="Enter Cheque No" />
-                                            </div>
-                                            <div>
-                                                <label className="block text-sm font-medium text-gray-700">Bank Name*</label>
-                                                <input type="text" value={bankName} onChange={e => setBankName(e.target.value)} required className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500" placeholder="Enter Bank Name" />
-                                            </div>
-                                            <div>
-                                                <label className="block text-sm font-medium text-gray-700">Cheque Date*</label>
-                                                <input type="date" value={chequeDate} onChange={e => setChequeDate(e.target.value)} required className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500" />
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                                <div className="flex items-center">
-                                    <input
-                                        id="keep-details"
-                                        type="checkbox"
-                                        className="h-4 w-4 text-violet-600 border-gray-300 rounded focus:ring-violet-500"
-                                    />
-                                    <label htmlFor="keep-details" className="ml-2 block text-sm text-gray-900">
-                                        Keep same payment detail for the next fee payment
-                                    </label>
-                                </div>
-                                <div className="flex justify-end space-x-2 pt-2">
-                                    <button
-                                        onClick={handleTakeFee}
-                                        className="px-4 py-2 text-sm font-medium text-white bg-violet-600 rounded-md hover:bg-violet-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500"
-                                        disabled={!selectedStudent}
-                                    >
-                                        Collect Fee
-                                    </button>
-                                    <button
-                                        onClick={handleReset}
-                                        className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400"
-                                    >
-                                        Reset
-                                    </button>
-                                </div>
-                            </div>
+                                </>
+                            )}
+                            {(paymentMode === 'Cheque') && (
+                                <>
+                                    <div>
+                                        <label htmlFor="tf-cheque-no" className="label label-required">Cheque No</label>
+                                        <input id="tf-cheque-no" type="text" value={chequeNo} onChange={e => setChequeNo(e.target.value)} required className="input" placeholder="Enter Cheque No" />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="tf-bank-name" className="label label-required">Bank Name</label>
+                                        <input id="tf-bank-name" type="text" value={bankName} onChange={e => setBankName(e.target.value)} required className="input" placeholder="Enter Bank Name" />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="tf-cheque-date" className="label label-required">Cheque Date</label>
+                                        <input id="tf-cheque-date" type="date" value={chequeDate} onChange={e => setChequeDate(e.target.value)} required className="input" />
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                        <div className="flex items-start">
+                            <input
+                                id="keep-details"
+                                type="checkbox"
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-neutral-300 accent-primary-600"
+                            />
+                            <label htmlFor="keep-details" className="ml-2 block text-sm text-neutral-800">
+                                Keep same payment detail for the next fee payment
+                            </label>
+                        </div>
+                        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:justify-end">
+                            <button
+                                type="button"
+                                onClick={handleTakeFee}
+                                className="btn btn-primary btn-lg sm:min-h-[2.5rem]"
+                                disabled={!selectedStudent}
+                            >
+                                Collect Fee
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleReset}
+                                className="btn btn-secondary"
+                            >
+                                Reset
+                            </button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            {showReceipt && receiptData && (
-                <FeeReceipt onClose={handleCloseReceipt} receiptData={receiptData} />
-            )}
-
             {showHistory && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6">
-                        <div className="flex justify-between items-center mb-4">
-                            <h2 className="text-xl font-bold">
+                <div className="modal-overlay">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="takefee-history-title"
+                        className="modal-panel modal-panel-lg"
+                    >
+                        <div className="modal-header">
+                            <h2 id="takefee-history-title" className="modal-title break-words">
                                 Payment History - {selectedStudent?.name} ({localStorage.getItem('academicYear')})
                             </h2>
-                            <div className="flex items-center space-x-4">
-                                <label className="flex items-center space-x-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        checked={showCancelled}
-                                        onChange={e => setShowCancelled(e.target.checked)}
-                                        className="h-4 w-4 text-violet-600 rounded border-gray-300"
-                                    />
-                                    <span>Show Cancelled</span>
-                                </label>
-                                <button
-                                    onClick={() => setShowHistory(false)}
-                                    className="text-gray-500 hover:text-gray-700"
-                                >
-                                    ✕
-                                </button>
-                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowHistory(false)}
+                                className="btn-icon -mr-1.5 -mt-1"
+                                aria-label="Close payment history"
+                            >
+                                <span aria-hidden="true">✕</span>
+                            </button>
                         </div>
                         {/* ────────────────────────────────────────────────────────── */}
 
-                        <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-100">
-                                <tr>
-                                    <th className="p-2">Receipt No</th>
-                                    <th className="p-2">Academic Year</th>
-                                    <th className="p-2">Date</th>
-                                    <th className="p-2" colSpan={2}>Title</th>
-                                    <th className="p-2 text-right">Amount</th>
-                                    <th className="p-2 text-right">Concession</th>
-                                    <th className="p-2">Mode</th>
-                                    <th className="p-2">Status</th>
-                                    <th className="p-2 text-center">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {Object.values(
-                                    paymentHistory.reduce((acc: any, curr) => {
-                                        if (!acc[curr.receipt_no]) acc[curr.receipt_no] = [];
-                                        acc[curr.receipt_no].push(curr);
-                                        return acc;
-                                    }, {})
-                                ).map((group: any) => {
-                                    const first = group[0];
+                        <div className="modal-body space-y-3">
+                            <label className="flex min-h-[2.25rem] w-fit cursor-pointer items-center gap-2 text-sm text-neutral-800">
+                                <input
+                                    type="checkbox"
+                                    checked={showCancelled}
+                                    onChange={e => setShowCancelled(e.target.checked)}
+                                    className="h-4 w-4 rounded border-neutral-300 accent-primary-600"
+                                />
+                                <span>Show Cancelled</span>
+                            </label>
 
-                                    const enrichedGroup = group.map((p: any) => {
-                                        const match = installments.find(
-                                            i => i.title === p.installment || i.title === `${p.installment} Fee`
-                                        );
-                                        return { ...p, sr: match ? match.sr : 0 };
-                                    });
-
-                                    const groupedDetails = groupInstallments(enrichedGroup);
-                                    const totalAmount = group.reduce(
-                                        (sum: number, p: any) => sum + parseFloat(p.amount_paid),
-                                        0
-                                    );
-                                    const totalConcession = group.reduce(
-                                        (sum: number, p: any) => sum + parseFloat(p.concession_amount),
-                                        0
-                                    );
-
-                                    const isCancelled = first.status === 'I';
-
-                                    return (
-                                        <tr
-                                            key={first.receipt_no}
-                                            className={`border-b hover:bg-gray-50 align-top ${isCancelled ? 'bg-red-50' : ''}`}
-                                        >
-                                            <td className="p-2">{first.receipt_no}</td>
-                                            <td className="p-2">{first.academic_year}</td>
-                                            <td className="p-2">{first.payment_date}</td>
-                                            <td className="p-2" colSpan={2}>
-                                                <div className="space-y-1">
-                                                    {groupedDetails.map((g: any, i: number) => (
-                                                        <div key={i} className="font-medium">{g.title}</div>
-                                                    ))}
-                                                </div>
-                                            </td>
-                                            <td className="p-2 text-right">₹{totalAmount.toLocaleString('en-IN')}</td>
-                                            <td className="p-2 text-right">
-                                                ₹{totalConcession.toLocaleString('en-IN')}
-                                            </td>
-                                            <td className="p-2">{first.mode}</td>
-                                            <td className="p-2">
-                                                {isCancelled ? (
-                                                    <div className="text-red-600 font-semibold text-xs">
-                                                        Cancelled
-                                                        {first.cancel_reason && (
-                                                            <div className="text-gray-500 font-normal italic">
-                                                                {first.cancel_reason}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-green-600 font-semibold text-xs">Active</span>
-                                                )}
-                                            </td>
-                                            <td className="p-2">
-                                                <div className="flex justify-center space-x-2">
-                                                    {/* Print – visible to everyone */}
-                                                    <button
-                                                        onClick={() => handlePrintHistoryReceipt(first.receipt_no)}
-                                                        title="Print Receipt"
-                                                        className="text-blue-600 hover:text-blue-800 p-1 rounded hover:bg-blue-50 transition-colors"
-                                                    >
-                                                        <PrinterIcon className="w-5 h-5" />
-                                                    </button>
-                                                </div>
-                                            </td>
+                            <div className="table-wrap">
+                                <table className="data-table table-stack">
+                                    <thead>
+                                        <tr>
+                                            <th>Receipt No</th>
+                                            <th>Academic Year</th>
+                                            <th>Date</th>
+                                            <th>Title</th>
+                                            <th className="num">Amount</th>
+                                            <th className="num">Concession</th>
+                                            <th>Mode</th>
+                                            <th>Status</th>
+                                            <th className="actions">Actions</th>
                                         </tr>
-                                    );
-                                })}
-                                {paymentHistory.length === 0 && (
-                                    <tr>
-                                        <td colSpan={9} className="p-4 text-center text-gray-500">
-                                            No payments found.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                        <div className="mt-4 flex justify-end">
+                                    </thead>
+                                    <tbody>
+                                        {Object.values(
+                                            paymentHistory.reduce((acc: any, curr) => {
+                                                if (!acc[curr.receipt_no]) acc[curr.receipt_no] = [];
+                                                acc[curr.receipt_no].push(curr);
+                                                return acc;
+                                            }, {})
+                                        ).map((group: any) => {
+                                            const first = group[0];
+
+                                            const enrichedGroup = group.map((p: any) => {
+                                                const match = installments.find(
+                                                    i => i.title === p.installment || i.title === `${p.installment} Fee`
+                                                );
+                                                return { ...p, sr: match ? match.sr : 0 };
+                                            });
+
+                                            const groupedDetails = groupInstallments(enrichedGroup);
+                                            const totalAmount = group.reduce(
+                                                (sum: number, p: any) => sum + parseFloat(p.amount_paid),
+                                                0
+                                            );
+                                            const totalConcession = group.reduce(
+                                                (sum: number, p: any) => sum + parseFloat(p.concession_amount),
+                                                0
+                                            );
+
+                                            const isCancelled = first.status === 'I';
+
+                                            return (
+                                                <tr
+                                                    key={first.receipt_no}
+                                                    className={`align-top ${isCancelled ? 'bg-danger-50' : ''}`}
+                                                >
+                                                    <td data-label="Receipt No" data-primary>{first.receipt_no}</td>
+                                                    <td data-label="Academic Year">{first.academic_year}</td>
+                                                    <td data-label="Date" className="whitespace-nowrap">{first.payment_date}</td>
+                                                    <td data-label="Title">
+                                                        <div className="space-y-1">
+                                                            {groupedDetails.map((g: any, i: number) => (
+                                                                <div key={i} className="font-medium">{g.title}</div>
+                                                            ))}
+                                                        </div>
+                                                    </td>
+                                                    <td data-label="Amount" className="num whitespace-nowrap">₹{totalAmount.toLocaleString('en-IN')}</td>
+                                                    <td data-label="Concession" className="num whitespace-nowrap">
+                                                        ₹{totalConcession.toLocaleString('en-IN')}
+                                                    </td>
+                                                    <td data-label="Mode">{first.mode}</td>
+                                                    <td data-label="Status">
+                                                        {isCancelled ? (
+                                                            <div>
+                                                                <span className="badge badge-danger badge-dot">Cancelled</span>
+                                                                {first.cancel_reason && (
+                                                                    <div className="mt-0.5 text-xs text-neutral-500">
+                                                                        {first.cancel_reason}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="badge badge-success badge-dot">Active</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="actions">
+                                                        <div className="flex justify-end gap-2">
+                                                            {/* Print – visible to everyone */}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handlePrintHistoryReceipt(first.receipt_no)}
+                                                                title="Print Receipt"
+                                                                aria-label={`Print Receipt ${first.receipt_no}`}
+                                                                className="btn btn-secondary btn-sm px-2"
+                                                            >
+                                                                <PrinterIcon className="w-5 h-5" />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                        {paymentHistory.length === 0 && (
+                                            <tr>
+                                                <td colSpan={9}>
+                                                    <EmptyState title="No payments found." className="py-8" />
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div className="modal-footer">
                             <button
+                                type="button"
                                 onClick={() => setShowHistory(false)}
-                                className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+                                className="btn btn-secondary"
                             >
                                 Close
                             </button>
                         </div>
                     </div>
                 </div>
+            )}
+
+            {/* Rendered after the history dialog so a receipt opened from it appears on top. */}
+            {showReceipt && receiptData && (
+                <FeeReceipt onClose={handleCloseReceipt} receiptData={receiptData} />
             )}
         </div>
     );

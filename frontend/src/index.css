@@ -2,29 +2,819 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   MS LearnSpace design system
+   --------------------------------------------------------------------------
+   1. Tokens (CSS variables)         4. Component classes (.btn, .card ...)
+   2. Base element defaults          5. Responsive data tables
+   3. Accessibility (focus, motion)  6. Print
+   Colour, radius and shadow scales live in tailwind.config.js.
+   ========================================================================== */
+
+:root {
+  --font-sans: 'Inter', 'Noto Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-border: #e3e6eb;
+  --color-border-strong: #ced3db;
+  --color-text: #161a21;
+  --color-text-muted: #6a7381;
+  --color-primary: #334ca8;
+  --color-primary-hover: #293d89;
+  --color-accent: #0f9753;
+  --color-focus: #4562c2;
+
+  /* Set at runtime from the active school's theme colour (see Dashboard.tsx) */
+  --school-accent: #0f9753;
+
+  --header-h: 3.5rem;
+  --bottom-nav-h: 3.75rem;
+  --sidebar-w: 16.5rem;
+  --sidebar-w-collapsed: 4.5rem;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* --------------------------------------------------------------------------
+   2. Base
+   -------------------------------------------------------------------------- */
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
-    font-family: 'Poppins', 'Noto Sans Arabic', sans-serif;
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+    color: var(--color-text);
+    background-color: var(--color-bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overscroll-behavior-y: none;
+  }
+
+  :where(h1, h2, h3, h4) {
+    letter-spacing: -0.011em;
+    text-wrap: balance;
+  }
+
+  /* Zero-specificity defaults: any Tailwind utility on the element still wins. */
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea) {
+    border-color: var(--color-border-strong);
+    border-radius: 8px;
+    background-color: #fff;
+    color: var(--color-text);
+    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  }
+
+  :where(input, select, textarea)::placeholder {
+    color: #9aa2af;
+    opacity: 1;
+  }
+
+  :where(input, select, textarea, button):disabled {
+    cursor: not-allowed;
+  }
+
+  :where(input:not([type='checkbox'], [type='radio']), select, textarea):disabled {
+    background-color: #eff1f4;
+    color: #6a7381;
+  }
+
+  :where(input[type='checkbox'], input[type='radio']) {
+    accent-color: var(--color-primary);
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+  }
+
+  :where(select) {
+    text-overflow: ellipsis;
+  }
+
+  :where(button, [role='button'], a) {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+  }
+
+  :where(button:disabled) {
+    opacity: 0.6;
+  }
+
+  :where(table) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(th) {
+    font-weight: 600;
+  }
+
+  ::selection {
+    background-color: rgb(69 98 194 / 0.18);
   }
 }
 
-/* Fix for mixed language in charts (Arabic/Urdu) */
-.recharts-text, 
-text,  
-tspan {
-    font-family: 'Poppins', 'Noto Sans Arabic', sans-serif !important;
+/* Form-control focus: one ring colour everywhere, regardless of the legacy
+   focus:ring-{blue,indigo,violet,emerald} utility a module happens to use. */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):focus,
+select:focus,
+textarea:focus {
+  --tw-ring-color: rgb(69 98 194 / 0.28) !important;
+  --tw-ring-offset-width: 0px !important;
+  border-color: var(--color-focus) !important;
+  outline: none;
 }
 
+@layer base {
+  /* Grid tracks default to min-width:auto, so one wide child (a select with a
+     long option, a scrolling table) stretches the whole page on phones. Let
+     grid children shrink; zero specificity, so any explicit min-w-* still wins. */
+  :where(.grid) > :where(*) {
+    min-width: 0;
+  }
+
+  :where(select, input, textarea) {
+    max-width: 100%;
+  }
+}
+
+@layer base {
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea):focus {
+    box-shadow: 0 0 0 3px rgb(69 98 194 / 0.18);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. Accessibility
+   -------------------------------------------------------------------------- */
+:is(button, a, summary, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--color-focus) !important;
+  outline-offset: 2px !important;
+}
+
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: top 120ms ease;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Touch devices: 16px form text stops iOS zooming the page on focus. */
+@media (hover: none) and (pointer: coarse) and (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not(.input-compact),
+  select:not(.input-compact),
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Slim, unobtrusive scrollbars on pointer devices */
+@media (hover: hover) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #ced3db transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: #ced3db;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #9aa2af;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* Mixed-language chart text (Arabic / Urdu) */
+.recharts-text,
+text,
+tspan {
+  font-family: var(--font-sans) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. Components
+   -------------------------------------------------------------------------- */
+@layer components {
+  /* ---- Page scaffolding ---- */
+  .page {
+    @apply mx-auto w-full max-w-[1600px] px-4 py-4 sm:px-6 sm:py-6;
+  }
+
+  .page-header {
+    @apply mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between;
+  }
+
+  .page-title {
+    @apply text-xl font-semibold tracking-tight text-neutral-900 sm:text-2xl;
+  }
+
+  .page-subtitle {
+    @apply mt-0.5 text-sm text-neutral-500;
+  }
+
+  .section-title {
+    @apply text-base font-semibold text-neutral-900;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-neutral-500;
+  }
+
+  /* ---- Buttons ---- */
+  .btn {
+    @apply inline-flex min-h-[2.5rem] select-none items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent px-4 text-sm font-medium leading-none transition-colors;
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  .btn-primary {
+    @apply bg-primary-600 text-white shadow-sm hover:bg-primary-700 active:bg-primary-800;
+  }
+
+  .btn-secondary {
+    @apply border-neutral-300 bg-white text-neutral-800 shadow-xs hover:border-neutral-400 hover:bg-neutral-50 active:bg-neutral-100;
+  }
+
+  .btn-ghost {
+    @apply text-neutral-700 hover:bg-neutral-100 active:bg-neutral-200;
+  }
+
+  .btn-success {
+    @apply bg-accent-600 text-white shadow-sm hover:bg-accent-700 active:bg-accent-800;
+  }
+
+  .btn-danger {
+    @apply bg-danger-600 text-white shadow-sm hover:bg-danger-700 active:bg-danger-800;
+  }
+
+  .btn-danger-outline {
+    @apply border-danger-200 bg-white text-danger-700 hover:bg-danger-50;
+  }
+
+  .btn-link {
+    @apply min-h-0 px-0 text-primary-700 underline-offset-2 hover:underline;
+  }
+
+  .btn-sm {
+    @apply min-h-[2rem] rounded px-3 text-[13px];
+  }
+
+  .btn-lg {
+    @apply min-h-[2.75rem] px-5 text-[15px];
+  }
+
+  .btn-icon {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900;
+  }
+
+  .btn-block {
+    @apply w-full;
+  }
+
+  /* ---- Form controls ---- */
+  .label {
+    @apply mb-1.5 block text-[13px] font-medium text-neutral-700;
+  }
+
+  .label-required::after {
+    content: ' *';
+    @apply text-danger-600;
+  }
+
+  .input,
+  .select,
+  .textarea {
+    @apply block w-full rounded-md border border-neutral-300 bg-white px-3 text-sm text-neutral-900 shadow-xs placeholder:text-neutral-400;
+  }
+
+  .input,
+  .select {
+    @apply h-10;
+  }
+
+  .textarea {
+    @apply min-h-[5rem] py-2;
+  }
+
+  .select {
+    @apply pr-8;
+  }
+
+  .input-sm {
+    @apply h-8 rounded px-2 text-[13px];
+  }
+
+  .input[aria-invalid='true'],
+  .select[aria-invalid='true'],
+  .textarea[aria-invalid='true'],
+  .input-error {
+    @apply border-danger-400;
+  }
+
+  .field-hint {
+    @apply mt-1 text-xs text-neutral-500;
+  }
+
+  .field-error {
+    @apply mt-1 text-xs font-medium text-danger-600;
+  }
+
+  .form-grid {
+    @apply grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-3;
+  }
+
+  .form-section {
+    @apply border-t border-neutral-200 pt-5 first:border-t-0 first:pt-0;
+  }
+
+  .form-actions {
+    @apply flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end;
+  }
+
+  /* ---- Surfaces ---- */
+  .card {
+    @apply rounded-xl border border-neutral-200 bg-white shadow-xs;
+  }
+
+  .card-header {
+    @apply flex flex-col gap-2 border-b border-neutral-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5;
+  }
+
+  .card-body {
+    @apply p-4 sm:p-5;
+  }
+
+  .card-footer {
+    @apply flex items-center justify-between gap-3 border-t border-neutral-200 px-4 py-3 sm:px-5;
+  }
+
+  .card-interactive {
+    @apply transition-shadow hover:border-neutral-300 hover:shadow-md;
+  }
+
+  .toolbar {
+    @apply flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end;
+  }
+
+  .divider {
+    @apply h-px w-full bg-neutral-200;
+  }
+
+  /* ---- Badges ---- */
+  .badge {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium;
+  }
+
+  .badge-neutral {
+    @apply bg-neutral-100 text-neutral-700;
+  }
+
+  .badge-primary {
+    @apply bg-primary-50 text-primary-700;
+  }
+
+  .badge-success {
+    @apply bg-accent-50 text-accent-700;
+  }
+
+  .badge-warning {
+    @apply bg-warning-50 text-warning-700;
+  }
+
+  .badge-danger {
+    @apply bg-danger-50 text-danger-700;
+  }
+
+  .badge-dot::before {
+    content: '';
+    @apply h-1.5 w-1.5 rounded-full bg-current;
+  }
+
+  /* ---- Alerts ---- */
+  .alert {
+    @apply flex items-start gap-3 rounded-lg border px-3.5 py-3 text-sm;
+  }
+
+  .alert-info {
+    @apply border-primary-200 bg-primary-50 text-primary-900;
+  }
+
+  .alert-success {
+    @apply border-accent-200 bg-accent-50 text-accent-900;
+  }
+
+  .alert-warning {
+    @apply border-warning-200 bg-warning-50 text-warning-900;
+  }
+
+  .alert-danger {
+    @apply border-danger-200 bg-danger-50 text-danger-900;
+  }
+
+  /* ---- Tabs ---- */
+  .tabs {
+    @apply flex gap-1 overflow-x-auto border-b border-neutral-200;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    @apply -mb-px inline-flex min-h-[2.75rem] shrink-0 items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium text-neutral-600 hover:text-neutral-900;
+  }
+
+  .tab-active,
+  .tab[aria-selected='true'] {
+    @apply border-primary-600 text-primary-700;
+  }
+
+  .segmented {
+    @apply inline-flex rounded-md border border-neutral-200 bg-neutral-100 p-0.5;
+  }
+
+  .segmented-item {
+    @apply rounded px-3 py-1.5 text-[13px] font-medium text-neutral-600 hover:text-neutral-900;
+  }
+
+  .segmented-item-active,
+  .segmented-item[aria-pressed='true'] {
+    @apply bg-white text-neutral-900 shadow-sm;
+  }
+
+  /* ---- Data tables ---- */
+  .table-wrap {
+    @apply w-full overflow-x-auto rounded-lg border border-neutral-200 bg-white;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .data-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+
+  .data-table thead th {
+    @apply whitespace-nowrap border-b border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-neutral-600;
+  }
+
+  .data-table tbody td {
+    @apply border-b border-neutral-100 px-3 py-2.5 align-middle text-neutral-800;
+  }
+
+  .data-table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+
+  .data-table tbody tr:hover td {
+    @apply bg-neutral-50;
+  }
+
+  .data-table tfoot td,
+  .data-table tfoot th {
+    @apply border-t border-neutral-200 bg-neutral-50 px-3 py-2.5 font-semibold text-neutral-900;
+  }
+
+  .data-table .num,
+  .data-table td[data-type='num'],
+  .data-table th[data-type='num'] {
+    @apply text-right tabular-nums;
+  }
+
+  .data-table .actions {
+    @apply whitespace-nowrap text-right;
+  }
+
+  .table-sticky thead th {
+    @apply sticky top-0 z-10;
+  }
+
+  .table-compact thead th,
+  .table-compact tbody td {
+    @apply px-2 py-1.5;
+  }
+
+  /* ---- States ---- */
+  .empty-state {
+    @apply flex flex-col items-center justify-center gap-2 px-6 py-12 text-center;
+  }
+
+  .empty-state-icon {
+    @apply mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-400;
+  }
+
+  .empty-state-title {
+    @apply text-sm font-semibold text-neutral-900;
+  }
+
+  .empty-state-text {
+    @apply max-w-sm text-sm text-neutral-500;
+  }
+
+  .skeleton {
+    @apply animate-shimmer rounded bg-neutral-200;
+    background-image: linear-gradient(90deg, #e3e6eb 0%, #f1f3f6 50%, #e3e6eb 100%);
+    background-size: 200% 100%;
+  }
+
+  .spinner {
+    @apply inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent;
+  }
+
+  /* ---- Overlays ---- */
+  .modal-overlay {
+    @apply fixed inset-0 z-modal flex items-end justify-center bg-neutral-950/50 sm:items-center sm:p-4;
+    animation: fade-in 150ms ease-out;
+  }
+
+  .modal-panel {
+    @apply flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[88dvh] sm:max-w-lg sm:rounded-xl;
+    padding-bottom: var(--safe-bottom);
+  }
+
+  .modal-panel-md {
+    @apply sm:max-w-2xl;
+  }
+
+  .modal-panel-lg {
+    @apply sm:max-w-4xl;
+  }
+
+  .modal-panel-xl {
+    @apply sm:max-w-6xl;
+  }
+
+  .modal-header {
+    @apply flex items-start justify-between gap-4 border-b border-neutral-200 px-4 py-3.5 sm:px-5;
+  }
+
+  .modal-title {
+    @apply text-base font-semibold text-neutral-900;
+  }
+
+  .modal-body {
+    @apply flex-1 overflow-y-auto px-4 py-4 sm:px-5;
+  }
+
+  .modal-footer {
+    @apply flex flex-col-reverse gap-2 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:justify-end sm:px-5;
+  }
+
+  .menu {
+    @apply z-modal min-w-[12rem] overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-lg;
+  }
+
+  .menu-item {
+    @apply flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100;
+  }
+
+  .menu-item-active {
+    @apply bg-primary-50 font-medium text-primary-700 hover:bg-primary-50;
+  }
+
+  /* ---- KPI tiles ---- */
+  .kpi {
+    @apply flex items-center gap-4 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs;
+  }
+
+  .kpi-icon {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg;
+  }
+
+  .kpi-label {
+    @apply text-[13px] font-medium text-neutral-500;
+  }
+
+  .kpi-value {
+    @apply text-2xl font-semibold tabular-nums tracking-tight text-neutral-900;
+  }
+
+  /* ---- Module launcher tiles ---- */
+  .module-tile {
+    @apply flex w-full items-center gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-left shadow-xs transition-shadow;
+  }
+
+  .module-tile:not(:disabled):hover {
+    @apply border-primary-200 shadow-md;
+  }
+
+  .module-tile:disabled {
+    @apply cursor-not-allowed bg-neutral-50 opacity-70;
+  }
+
+  .module-tile-icon {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-lg;
+  }
+
+  .module-tile-title {
+    @apply block truncate text-sm font-semibold text-neutral-900;
+  }
+
+  .module-tile-meta {
+    @apply mt-0.5 block text-xs text-neutral-500;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Responsive data tables
+   --------------------------------------------------------------------------
+   Add `table-stack` to a `.data-table` (and `data-label` to each <td>) to turn
+   every row into a card on phones. Nothing is hidden: each cell keeps its
+   content and actions, with the column heading shown as an inline label.
+   -------------------------------------------------------------------------- */
+@media (max-width: 639px) {
+  .table-wrap:has(> .table-stack) {
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .table-stack,
+  .table-stack tbody,
+  .table-stack tfoot {
+    display: block;
+    width: 100%;
+  }
+
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .table-stack tr {
+    display: block;
+    margin-bottom: 0.625rem;
+    padding: 0.375rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 1px rgb(16 24 40 / 0.04);
+  }
+
+  .table-stack.data-table tbody td,
+  .table-stack td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.4375rem 0;
+    border: 0;
+    border-bottom: 1px solid #eff1f4;
+    background: transparent !important;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-height: 2.25rem;
+  }
+
+  .table-stack td:last-child {
+    border-bottom: 0;
+  }
+
+  .table-stack td::before {
+    content: attr(data-label);
+    flex: 0 0 38%;
+    max-width: 38%;
+    padding-top: 0.0625rem;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: left;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .table-stack td:not([data-label])::before,
+  .table-stack td[data-label='']::before {
+    content: none;
+  }
+
+  /* First cell reads as the card title */
+  .table-stack td[data-primary] {
+    font-weight: 600;
+    font-size: 0.9375rem;
+    text-align: left;
+    color: var(--color-text);
+  }
+
+  .table-stack td[data-primary]::before {
+    content: none;
+  }
+
+  /* Full-width cells: empty/loading rows and action bars */
+  .table-stack td[colspan],
+  .table-stack td.actions {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .table-stack td[colspan] {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .table-stack td.actions > * {
+    min-height: 2.25rem;
+  }
+}
+
+/* Utility helpers that have no Tailwind equivalent */
+.pb-safe {
+  padding-bottom: var(--safe-bottom);
+}
+
+.pt-safe {
+  padding-top: var(--safe-top);
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.h-app {
+  height: 100vh;
+  height: 100dvh;
+}
+
+/* --------------------------------------------------------------------------
+   6. Print
+   -------------------------------------------------------------------------- */
 @media print {
+  .no-print,
+  .app-chrome {
+    display: none !important;
+  }
 
-    /* Hide non-printable elements */
-    .no-print {
-        display: none !important;
-    }
+  body {
+    background: #fff;
+  }
 
-    /* Ensure all background colors print */
-    * {
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-    }
+  .app-shell,
+  .app-main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

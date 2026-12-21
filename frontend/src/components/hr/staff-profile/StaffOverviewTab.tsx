@@ -7,95 +7,95 @@ interface Props {
 
 export const StaffOverviewTab: React.FC<Props> = ({ profile }) => {
     return (
-        <div className="space-y-6">
+        <div>
             {/* Overview sections go here */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 
                 {/* Personal Information */}
-                <div className="bg-slate-50 rounded-lg p-5 border border-slate-100">
-                    <h3 className="font-semibold text-slate-800 border-b border-slate-200 pb-2 mb-4">Personal Information</h3>
-                    <div className="space-y-3 text-sm">
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Full Name</span>
-                            <span className="col-span-2 font-medium text-slate-800 uppercase">{profile.display_name}</span>
+                <section className="card card-body">
+                    <h3 className="section-title mb-3 border-b border-neutral-200 pb-2">Personal Information</h3>
+                    <dl className="space-y-2.5 text-sm">
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Full Name</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 uppercase">{profile.display_name}</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Gender</span>
-                            <span className="col-span-2 font-medium text-slate-800 capitalize">{profile.gender.toLowerCase()}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Gender</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 capitalize">{profile.gender.toLowerCase()}</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">DOB</span>
-                            <span className="col-span-2 font-medium text-slate-800">
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">DOB</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900">
                                 {profile.date_of_birth ? new Date(profile.date_of_birth).toLocaleDateString('en-GB') : '-'}
-                            </span>
+                            </dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Mobile</span>
-                            <span className="col-span-2 font-medium text-slate-800">{profile.mobile || '-'}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Mobile</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900">{profile.mobile || '-'}</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Email</span>
-                            <span className="col-span-2 font-medium text-slate-800">{profile.email || '-'}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Email</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900">{profile.email || '-'}</dd>
                         </div>
-                    </div>
-                </div>
+                    </dl>
+                </section>
 
                 {/* Employment */}
-                <div className="bg-slate-50 rounded-lg p-5 border border-slate-100">
-                    <h3 className="font-semibold text-slate-800 border-b border-slate-200 pb-2 mb-4">Employment</h3>
-                    <div className="space-y-3 text-sm">
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Staff Code</span>
-                            <span className="col-span-2 font-medium text-slate-800 uppercase">{profile.staff_code}</span>
+                <section className="card card-body">
+                    <h3 className="section-title mb-3 border-b border-neutral-200 pb-2">Employment</h3>
+                    <dl className="space-y-2.5 text-sm">
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Staff Code</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 uppercase">{profile.staff_code}</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Employee ID</span>
-                            <span className="col-span-2 font-medium text-slate-800 uppercase">{profile.employee_id || '-'}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Employee ID</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 uppercase">{profile.employee_id || '-'}</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Department</span>
-                            <span className="col-span-2 font-medium text-slate-800 uppercase">{profile.department_name || '-'}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Department</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 uppercase">{profile.department_name || '-'}</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Designation</span>
-                            <span className="col-span-2 font-medium text-slate-800 uppercase">{profile.designation_name || '-'}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Designation</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 uppercase">{profile.designation_name || '-'}</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Status</span>
-                            <span className="col-span-2 font-medium text-slate-800 uppercase">{profile.staff_status_name || profile.employment_status}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Status</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 uppercase">{profile.staff_status_name || profile.employment_status}</dd>
                         </div>
-                    </div>
-                </div>
+                    </dl>
+                </section>
 
                 {/* Bank & Statutory Preview */}
-                <div className="bg-slate-50 rounded-lg p-5 border border-slate-100">
-                    <h3 className="font-semibold text-slate-800 border-b border-slate-200 pb-2 mb-4">Bank & Statutory (Preview)</h3>
-                    <div className="space-y-3 text-sm">
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">Bank</span>
-                            <span className="col-span-2 font-medium text-slate-800">Setup Pending</span>
+                <section className="card card-body">
+                    <h3 className="section-title mb-3 border-b border-neutral-200 pb-2">Bank & Statutory (Preview)</h3>
+                    <dl className="space-y-2.5 text-sm">
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">Bank</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900">Setup Pending</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">A/C Number</span>
-                            <span className="col-span-2 font-medium text-slate-800">-</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">A/C Number</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900">-</dd>
                         </div>
-                        <div className="grid grid-cols-3">
-                            <span className="text-slate-500">UAN No</span>
-                            <span className="col-span-2 font-medium text-slate-800 uppercase">{profile.uan_no || '-'}</span>
+                        <div className="grid grid-cols-3 gap-2">
+                            <dt className="text-neutral-500">UAN No</dt>
+                            <dd className="col-span-2 break-words font-medium text-neutral-900 uppercase">{profile.uan_no || '-'}</dd>
                         </div>
-                    </div>
-                </div>
+                    </dl>
+                </section>
 
                 {/* Documents Preview */}
-                <div className="bg-slate-50 rounded-lg p-5 border border-slate-100">
-                    <h3 className="font-semibold text-slate-800 border-b border-slate-200 pb-2 mb-4">Documents (Preview)</h3>
-                    <div className="space-y-3 text-sm">
-                        <div className="flex items-center justify-between">
-                            <span className="text-slate-500">Identity Documents</span>
-                            <span className="font-medium text-emerald-600">Check Documents Tab</span>
+                <section className="card card-body">
+                    <h3 className="section-title mb-3 border-b border-neutral-200 pb-2">Documents (Preview)</h3>
+                    <dl className="space-y-2.5 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <dt className="text-neutral-500">Identity Documents</dt>
+                            <dd className="font-medium text-primary-700">Check Documents Tab</dd>
                         </div>
-                    </div>
-                </div>
+                    </dl>
+                </section>
 
             </div>
         </div>

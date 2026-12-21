@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../api';
 import { canWrite, canRead } from '../utils/permissions';
 import { useAuth } from '../contexts/AuthContext';
+import { EmptyState, LoadingState, Modal, confirmDialog } from '../ui';
 
 interface SchoolOption { id: number; school_name: string; }
 interface BranchOption { id: number; branch_name: string; branch_code: string; school_id: number | null; }
@@ -219,7 +220,7 @@ const UserManagement: React.FC = () => {
 
   const handleToggleActive = async (u: UserRow) => {
     const action = u.is_active ? 'deactivate' : 'reactivate';
-    if (!window.confirm(`Are you sure you want to ${action} "${u.username}"?`)) return;
+    if (!(await confirmDialog(`Are you sure you want to ${action} "${u.username}"?`))) return;
     try {
       if (u.is_active) {
         await api.delete(`/users/${u.user_id}`);
@@ -247,20 +248,20 @@ const UserManagement: React.FC = () => {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
+    <div className="page">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">User Management</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+      <div className="page-header">
+        <div className="min-w-0">
+          <h1 className="page-title">User Management</h1>
+          <p className="page-subtitle">
             {isGlobalManager ? 'Manage all users across all schools' : 'Manage users in your school'}
           </p>
         </div>
         <button
           onClick={openCreate}
-          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow"
+          className="btn btn-primary w-full sm:w-auto"
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
           Add User
@@ -269,83 +270,87 @@ const UserManagement: React.FC = () => {
 
       {/* Global Message */}
       {message && !showForm && (
-        <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success'
-          ? 'bg-green-50 text-green-700 border border-green-200'
-          : 'bg-red-50 text-red-700 border border-red-200'}`}>
+        <div
+          role={message.type === 'success' ? 'status' : 'alert'}
+          className={`alert mb-4 ${message.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+        >
           {message.text}
         </div>
       )}
 
       {/* ── Create / Edit Form Modal ─────────────────────────────────────────── */}
-      {showForm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between p-5 border-b">
-              <h2 className="text-lg font-bold text-gray-900">
-                {editingId ? 'Edit User' : 'Create New User'}
-              </h2>
-              <button onClick={resetForm} className="text-gray-400 hover:text-gray-600">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
+      <Modal
+        open={showForm}
+        onClose={resetForm}
+        closeOnBackdrop={false}
+        title={editingId ? 'Edit User' : 'Create New User'}
+        bodyClassName="!p-0"
+        footer={
+          <>
+            <button
+              onClick={resetForm}
+              className="btn btn-secondary w-full sm:w-auto"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSave}
+              className="btn btn-primary w-full sm:w-auto"
+              id="um-save-btn"
+            >
+              {editingId ? 'Update User' : 'Create User'}
+            </button>
+          </>
+        }
+      >
             {/* Tabs Header */}
-            <div className="flex border-b border-gray-200 bg-slate-50">
+            <div className="tabs sticky top-0 z-10 bg-white px-4 sm:px-5" role="tablist" aria-label="User details">
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'basic'}
                 onClick={() => setActiveTab('basic')}
-                className={`flex-1 py-3 text-center text-xs font-semibold border-b-2 transition-colors ${
-                  activeTab === 'basic'
-                    ? 'border-blue-600 text-blue-600 bg-white'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-                }`}
+                className="tab"
               >
                 Basic Info
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'roles'}
                 onClick={() => setActiveTab('roles')}
-                className={`flex-1 py-3 text-center text-xs font-semibold border-b-2 transition-colors ${
-                  activeTab === 'roles'
-                    ? 'border-blue-600 text-blue-600 bg-white'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-                }`}
+                className="tab"
               >
                 Roles
               </button>
               {isGlobalManager && (
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'schools'}
                   onClick={() => setActiveTab('schools')}
-                  className={`flex-1 py-3 text-center text-xs font-semibold border-b-2 transition-colors ${
-                    activeTab === 'schools'
-                      ? 'border-blue-600 text-blue-600 bg-white'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-                  }`}
+                  className="tab"
                 >
                   Schools
                 </button>
               )}
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'branches'}
                 onClick={() => setActiveTab('branches')}
-                className={`flex-1 py-3 text-center text-xs font-semibold border-b-2 transition-colors ${
-                  activeTab === 'branches'
-                    ? 'border-blue-600 text-blue-600 bg-white'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-                }`}
+                className="tab"
               >
                 Branches
               </button>
             </div>
 
-            <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto">
+            <div className="space-y-4 px-4 py-4 sm:px-5">
               {message && (
-                <div className={`p-3 rounded-lg text-sm ${message.type === 'success'
-                  ? 'bg-green-50 text-green-700 border border-green-200'
-                  : 'bg-red-50 text-red-700 border border-red-200'}`}>
+                <div
+                  role={message.type === 'success' ? 'status' : 'alert'}
+                  className={`alert ${message.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+                >
                   {message.text}
                 </div>
               )}
@@ -356,20 +361,21 @@ const UserManagement: React.FC = () => {
                   {/* Username (only when creating) */}
                   {!editingId ? (
                     <div>
-                      <label htmlFor="um-username" className="block text-sm font-medium text-gray-700 mb-1">Username *</label>
+                      <label htmlFor="um-username" className="label label-required">Username</label>
                       <input
                         type="text"
                         value={form.username}
                         onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
-                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="input"
                         placeholder="e.g. vizag_admin"
                         id="um-username"
+                        autoComplete="off"
                       />
                     </div>
                   ) : (
                     <div>
-                      <label className="block text-sm font-medium text-gray-500 mb-1">Username</label>
-                      <div className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-600 font-semibold">
+                      <span className="label">Username</span>
+                      <div className="flex min-h-[2.5rem] w-full items-center break-all rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm font-semibold text-neutral-700">
                         {form.username}
                       </div>
                     </div>
@@ -377,12 +383,12 @@ const UserManagement: React.FC = () => {
 
                   {/* Email */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                    <label htmlFor="um-email" className="label label-required">Email</label>
                     <input
                       type="email"
                       value={form.useremail}
                       onChange={e => setForm(f => ({ ...f, useremail: e.target.value }))}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      className="input"
                       placeholder="user@school.com"
                       id="um-email"
                     />
@@ -391,14 +397,15 @@ const UserManagement: React.FC = () => {
                   {/* Password (only when creating) */}
                   {!editingId && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
+                      <label htmlFor="um-password" className="label label-required">Password</label>
                       <input
                         type="password"
                         value={form.password}
                         onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                        className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        className="input"
                         placeholder="Min 8 characters"
                         id="um-password"
+                        autoComplete="new-password"
                       />
                     </div>
                   )}
@@ -408,7 +415,7 @@ const UserManagement: React.FC = () => {
               {/* TAB 2: ROLES */}
               {activeTab === 'roles' && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2 font-semibold">Assigned Role *</label>
+                  <label htmlFor="um-role" className="label label-required">Assigned Role</label>
                   <select
                     value={form.role_id || (roles.find(r => r.name === form.role)?.id ?? form.role)}
                     onChange={e => {
@@ -419,7 +426,7 @@ const UserManagement: React.FC = () => {
                         role: selected ? selected.name : e.target.value,
                       }));
                     }}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                    className="select"
                     id="um-role"
                   >
                     {roles.length > 0 ? (
@@ -437,7 +444,7 @@ const UserManagement: React.FC = () => {
                       ))
                     )}
                   </select>
-                  <p className="text-xs text-gray-500 mt-2">
+                  <p className="field-hint">
                     Roles define user permissions across the platform. Changing roles may affect which modules are accessible.
                   </p>
                 </div>
@@ -447,11 +454,11 @@ const UserManagement: React.FC = () => {
               {activeTab === 'schools' && isGlobalManager && (
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Primary School</label>
+                    <label htmlFor="um-school" className="label">Primary School</label>
                     <select
                       value={form.school_id}
                       onChange={e => setForm(f => ({ ...f, school_id: e.target.value }))}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                      className="select"
                       id="um-school"
                     >
                       <option value="">-- Select School --</option>
@@ -461,16 +468,16 @@ const UserManagement: React.FC = () => {
                     </select>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2 font-semibold">Assigned Schools</label>
-                    <div className="grid grid-cols-1 gap-2 p-3 bg-slate-50 border border-gray-200 rounded-lg max-h-48 overflow-y-auto">
+                  <div role="group" aria-labelledby="um-schools-label">
+                    <span id="um-schools-label" className="label">Assigned Schools</span>
+                    <div className="grid max-h-48 grid-cols-1 gap-1 overflow-y-auto rounded-md border border-neutral-200 bg-neutral-50 p-2">
                       {schools.length === 0 ? (
-                        <span className="text-gray-400 text-xs">No schools available</span>
+                        <span className="p-2 text-[13px] text-neutral-500">No schools available</span>
                       ) : (
                         schools.map(s => {
                           const isChecked = form.school_ids.includes(s.id);
                           return (
-                            <label key={s.id} className="flex items-center space-x-3 text-sm text-gray-700 hover:bg-slate-100 p-2 rounded cursor-pointer transition-colors">
+                            <label key={s.id} className="flex min-h-[2.5rem] cursor-pointer items-center gap-3 rounded px-2 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-100">
                               <input
                                 type="checkbox"
                                 checked={isChecked}
@@ -487,9 +494,9 @@ const UserManagement: React.FC = () => {
                                     };
                                   });
                                 }}
-                                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                               />
-                              <span className="font-medium text-gray-900">{s.school_name}</span>
+                              <span className="min-w-0 break-words font-medium text-neutral-900">{s.school_name}</span>
                             </label>
                           );
                         })
@@ -502,16 +509,16 @@ const UserManagement: React.FC = () => {
               {/* TAB 4: BRANCH ACCESS */}
               {activeTab === 'branches' && (
                 <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2 font-semibold">Assigned Branches</label>
-                    <div className="grid grid-cols-1 gap-2 p-3 bg-slate-50 border border-gray-200 rounded-lg max-h-56 overflow-y-auto">
+                  <div role="group" aria-labelledby="um-branches-label">
+                    <span id="um-branches-label" className="label">Assigned Branches</span>
+                    <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto rounded-md border border-neutral-200 bg-neutral-50 p-2">
                       {filteredBranches.length === 0 ? (
-                        <span className="text-gray-400 text-xs">No branches available for the selected school(s)</span>
+                        <span className="p-2 text-[13px] text-neutral-500">No branches available for the selected school(s)</span>
                       ) : (
                         filteredBranches.map(b => {
                           const isChecked = form.branch_ids.includes(b.id);
                           return (
-                            <label key={b.id} className="flex items-center space-x-3 text-sm text-gray-700 hover:bg-slate-100 p-2 rounded cursor-pointer transition-colors">
+                            <label key={b.id} className="flex min-h-[2.5rem] cursor-pointer items-center gap-3 rounded px-2 py-1.5 text-sm text-neutral-700 transition-colors hover:bg-neutral-100">
                               <input
                                 type="checkbox"
                                 checked={isChecked}
@@ -527,11 +534,11 @@ const UserManagement: React.FC = () => {
                                     };
                                   });
                                 }}
-                                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                               />
-                              <div className="flex flex-col">
-                                <span className="font-medium text-gray-900">{b.branch_name}</span>
-                                <span className="text-gray-400 text-xs">({b.branch_code})</span>
+                              <div className="flex min-w-0 flex-col">
+                                <span className="break-words font-medium text-neutral-900">{b.branch_name}</span>
+                                <span className="text-xs text-neutral-500">({b.branch_code})</span>
                               </div>
                             </label>
                           );
@@ -542,41 +549,25 @@ const UserManagement: React.FC = () => {
                 </div>
               )}
             </div>
-
-            <div className="flex gap-3 p-5 border-t bg-slate-50">
-              <button
-                onClick={handleSave}
-                className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow"
-                id="um-save-btn"
-              >
-                {editingId ? 'Update User' : 'Create User'}
-              </button>
-              <button
-                onClick={resetForm}
-                className="flex-1 bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* ── Filters ──────────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-xl border p-4 mb-4 flex flex-col sm:flex-row gap-3">
+      <div className="card card-body mb-4 flex flex-col gap-3 sm:flex-row">
         <input
           type="text"
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
           placeholder="Search by username or email..."
-          className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          aria-label="Search by username or email"
+          className="input min-w-0 sm:flex-1"
           id="um-search"
         />
         {isGlobalManager && (
           <select
             value={filterSchool}
             onChange={e => setFilterSchool(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            aria-label="Filter by school"
+            className="select sm:w-52"
           >
             <option value="">All Schools</option>
             {schools.map(s => (
@@ -587,7 +578,8 @@ const UserManagement: React.FC = () => {
         <select
           value={filterRole}
           onChange={e => setFilterRole(e.target.value)}
-          className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          aria-label="Filter by role"
+          className="select sm:w-44"
         >
           <option value="">All Roles</option>
           {roles.length > 0
@@ -598,87 +590,82 @@ const UserManagement: React.FC = () => {
       </div>
 
       {/* ── Users Table ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-xl border overflow-hidden">
+      <div>
         {loading ? (
-          <div className="flex items-center justify-center py-16 text-gray-400">
-            <svg className="animate-spin w-6 h-6 mr-2" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-            </svg>
-            Loading users...
+          <div className="card">
+            <LoadingState label="Loading users..." />
           </div>
         ) : displayedUsers.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">
-            <svg className="mx-auto mb-3 w-10 h-10 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <p className="text-sm">No users found</p>
+          <div className="card">
+            <EmptyState title="No users found" />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 border-b">
+          <div className="table-wrap">
+            <table className="data-table table-stack">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">#</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">User</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Role</th>
+                  <th>#</th>
+                  <th>User</th>
+                  <th>Role</th>
                   {isGlobalManager && (
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">School</th>
+                    <th>School</th>
                   )}
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Branch</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Status</th>
-                  <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Actions</th>
+                  <th>Branch</th>
+                  <th>Status</th>
+                  <th className="actions">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody>
                 {displayedUsers.map((u, idx) => (
-                  <tr key={u.user_id} className={`hover:bg-gray-50 transition-colors ${!u.is_active ? 'opacity-50' : ''}`}>
-                    <td className="px-4 py-3 text-gray-400">{idx + 1}</td>
-                    <td className="px-4 py-3">
-                      <div className="font-semibold text-gray-800">{u.username}</div>
-                      <div className="text-xs text-gray-400">{u.useremail}</div>
+                  <tr key={u.user_id} className={!u.is_active ? 'opacity-60' : ''}>
+                    <td data-label="#" className="text-neutral-500">{idx + 1}</td>
+                    <td data-label="User" data-primary>
+                      <div className="min-w-0">
+                        <div className="break-words font-semibold text-neutral-900">{u.username}</div>
+                        <div className="break-all text-xs font-normal text-neutral-500">{u.useremail}</div>
+                      </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full ${ROLE_COLORS[u.role] || 'bg-gray-100 text-gray-700'}`}>
+                    <td data-label="Role">
+                      <span className={`badge ${ROLE_COLORS[u.role] || 'badge-neutral'}`}>
                         {u.role}
                       </span>
                     </td>
                     {isGlobalManager && (
-                      <td className="px-4 py-3 text-gray-600 text-xs">{u.school_name || '—'}</td>
+                      <td data-label="School" className="text-[13px] text-neutral-600">{u.school_name || '—'}</td>
                     )}
-                    <td className="px-4 py-3 text-gray-600 text-xs">{u.branch_name || '—'}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`inline-flex text-xs font-medium px-2 py-0.5 rounded-full ${u.is_active
-                        ? 'bg-green-50 text-green-700'
-                        : 'bg-red-50 text-red-700'}`}>
+                    <td data-label="Branch" className="text-[13px] text-neutral-600">{u.branch_name || '—'}</td>
+                    <td data-label="Status">
+                      <span className={`badge badge-dot ${u.is_active ? 'badge-success' : 'badge-danger'}`}>
                         {u.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-center gap-2">
+                    <td className="actions">
+                      <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => openEdit(u)}
-                          className="text-blue-500 hover:text-blue-700 hover:bg-blue-50 p-1.5 rounded transition-colors"
+                          className="btn-icon text-primary-600 hover:bg-primary-50 hover:text-primary-700"
                           title="Edit"
+                          aria-label={`Edit ${u.username}`}
                         >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                           </svg>
                         </button>
                         {u.user_id !== currentUser?.user_id && (
                           <button
                             onClick={() => handleToggleActive(u)}
-                            className={`p-1.5 rounded transition-colors ${u.is_active
-                              ? 'text-red-400 hover:text-red-600 hover:bg-red-50'
-                              : 'text-green-500 hover:text-green-700 hover:bg-green-50'}`}
+                            className={`btn-icon ${u.is_active
+                              ? 'text-danger-600 hover:bg-danger-50 hover:text-danger-700'
+                              : 'text-accent-600 hover:bg-accent-50 hover:text-accent-700'}`}
                             title={u.is_active ? 'Deactivate' : 'Reactivate'}
+                            aria-label={`${u.is_active ? 'Deactivate' : 'Reactivate'} ${u.username}`}
                           >
                             {u.is_active ? (
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                               </svg>
                             ) : (
-                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                               </svg>
                             )}
@@ -693,7 +680,7 @@ const UserManagement: React.FC = () => {
           </div>
         )}
         {/* Footer */}
-        <div className="px-4 py-3 border-t bg-gray-50 text-xs text-gray-500">
+        <div className="mt-3 text-xs text-neutral-500">
           Showing {displayedUsers.length} of {users.length} users
         </div>
       </div>
