@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import React, { useMemo, useRef } from 'react';
+import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { Page } from '../App';
 import { useAuth } from '../contexts/AuthContext';
 import Learnspacelogo1 from '../images/Learnspacelogo1.png';
-import { findTrail, getVisibleSections, leafPage, VisibleSection } from '../navigation';
+import { findTrail, getVisibleSections, VisibleSection } from '../navigation';
 import { useDialogBehaviour } from '../ui';
 
 interface SidebarProps {
@@ -26,99 +26,34 @@ interface SidebarBodyProps {
 }
 
 const SidebarBody: React.FC<SidebarBodyProps> = ({ sections, currentPage, activeSectionId, collapsed, onNavigate }) => {
-  const { hasPermission } = useAuth();
-  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => (activeSectionId ? { [activeSectionId]: true } : {}));
-
-  // Opening a page inside a section reveals that section's children.
-  useEffect(() => {
-    if (activeSectionId) setExpanded((prev) => (prev[activeSectionId] ? prev : { ...prev, [activeSectionId]: true }));
-  }, [activeSectionId]);
-
+  // The sidebar lists top-level modules only. Each module's own screens are
+  // reached from its landing page (tabs / module tiles), quick search and
+  // breadcrumbs, so they are deliberately not repeated here.
   const renderSection = (section: VisibleSection) => {
     const Icon = section.icon;
-    const hasChildren = section.groups.length > 0;
-    const isActiveSection = section.id === activeSectionId;
-    const isLanding = section.page === currentPage;
-    const isOpen = !collapsed && hasChildren && !!expanded[section.id];
-    const listId = `nav-group-${section.id}`;
+    const isActive = section.id === activeSectionId || section.page === currentPage;
 
     return (
       <li key={section.id}>
-        <div
-          className={`group flex items-center rounded-lg ${
-            isLanding
-              ? 'bg-primary-50 text-primary-800'
-              : isActiveSection
-                ? 'text-primary-800'
-                : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
+        <a
+          href={`#${section.page}`}
+          title={collapsed ? section.title : undefined}
+          aria-current={section.page === currentPage ? 'page' : isActive ? 'true' : undefined}
+          onClick={(event) => {
+            event.preventDefault();
+            onNavigate(section.page);
+          }}
+          className={`group flex min-h-[2.5rem] min-w-0 items-center gap-3 rounded-lg text-sm font-medium ${collapsed ? 'justify-center px-0' : 'px-3'} ${
+            isActive ? 'bg-primary-50 text-primary-800' : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900'
           }`}
         >
-          <a
-            href={`#${section.page}`}
-            title={collapsed ? section.title : undefined}
-            aria-current={isLanding ? 'page' : undefined}
-            onClick={(event) => {
-              event.preventDefault();
-              if (hasChildren) setExpanded((prev) => ({ ...prev, [section.id]: true }));
-              onNavigate(section.page);
-            }}
-            className={`flex min-h-[2.5rem] min-w-0 flex-1 items-center gap-3 rounded-lg text-sm font-medium ${collapsed ? 'justify-center px-0' : 'px-3'}`}
-          >
-            <Icon
-              className={`h-[1.125rem] w-[1.125rem] shrink-0 ${isActiveSection ? 'text-primary-600' : 'text-neutral-500 group-hover:text-neutral-700'}`}
-              strokeWidth={1.9}
-              aria-hidden="true"
-            />
-            {collapsed ? <span className="sr-only">{section.title}</span> : <span className="truncate">{section.title}</span>}
-          </a>
-          {hasChildren && !collapsed && (
-            <button
-              type="button"
-              aria-expanded={isOpen}
-              aria-controls={listId}
-              aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${section.title}`}
-              onClick={() => setExpanded((prev) => ({ ...prev, [section.id]: !prev[section.id] }))}
-              className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-200/70 hover:text-neutral-700"
-            >
-              <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
-        {isOpen && (
-          <div id={listId} className="ml-[1.4rem] mt-0.5 border-l border-neutral-200 pb-1 pl-2.5">
-            {section.groups.map((group) => (
-              <div key={group.id}>
-                {section.groups.length > 1 && <p className="eyebrow px-2.5 pb-1 pt-2.5 text-[10.5px]">{group.title}</p>}
-                <ul>
-                  {group.items.map((leaf) => {
-                    const target = leafPage(leaf, hasPermission);
-                    const active = target === currentPage || leaf.page === currentPage;
-                    return (
-                      <li key={leaf.id}>
-                        <a
-                          href={`#${target}`}
-                          aria-current={active ? 'page' : undefined}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            onNavigate(target);
-                          }}
-                          className={`flex min-h-[2.125rem] items-center rounded-md px-2.5 py-1.5 text-[13px] leading-snug ${
-                            active
-                              ? 'bg-primary-50 font-semibold text-primary-800'
-                              : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
-                          }`}
-                        >
-                          {leaf.title}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
+          <Icon
+            className={`h-[1.125rem] w-[1.125rem] shrink-0 ${isActive ? 'text-primary-600' : 'text-neutral-500 group-hover:text-neutral-700'}`}
+            strokeWidth={1.9}
+            aria-hidden="true"
+          />
+          {collapsed ? <span className="sr-only">{section.title}</span> : <span className="truncate">{section.title}</span>}
+        </a>
       </li>
     );
   };
