@@ -10,6 +10,8 @@ import {
     UserIcon, 
 } from './icons';
 import { LauncherPage, ModuleGrid } from './ModuleLauncher';
+import { useSchoolSettings } from '../hooks/useSchoolSettings';
+import { useAuth } from '../contexts/AuthContext';
 
 interface AcademicManagementProps {
     navigateTo: (page: Page) => void;
@@ -25,7 +27,20 @@ interface AcademicModule {
     comingSoon?: boolean;
 }
 
+const HIFZ_PERMISSIONS = [
+    'academics.hifz.hifz-academic',
+    'academics.hifz.progress-entry',
+    'academics.hifz.rewards',
+    'academics.hifz.target-settings',
+    'academics.hifz.reward-settings',
+];
+
 const AcademicManagement: React.FC<AcademicManagementProps> = ({ navigateTo }) => {
+    // Hifz Academic is shown only for schools with Hifz switched on.
+    const { hifzEnabled } = useSchoolSettings();
+    const { hasPermission } = useAuth();
+    const showHifz = hifzEnabled && HIFZ_PERMISSIONS.some((code) => hasPermission(code, 'read'));
+
     const academicModules: AcademicModule[] = [
         {
             id: 'academic',
@@ -35,6 +50,14 @@ const AcademicManagement: React.FC<AcademicManagementProps> = ({ navigateTo }) =
             iconColor: 'text-blue-600',
             page: 'academics'
         },
+        ...(showHifz ? [{
+            id: 'hifz-academic',
+            name: 'Hifz Academic',
+            icon: <DocumentReportIcon className="w-8 h-8" />,
+            iconBg: 'bg-emerald-50',
+            iconColor: 'text-emerald-600',
+            page: 'hifz-academic' as Page,
+        }] : []),
         {
             id: 'classwork',
             name: 'Classwork',

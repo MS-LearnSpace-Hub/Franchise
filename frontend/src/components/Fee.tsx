@@ -59,6 +59,7 @@ const Fee: React.FC<FeeProps> = ({ navigateTo }) => {
         concession: [
             { name: 'Concession Template', action: () => navigateTo('concession-master') },
             { name: 'Set Student Concession', action: () => navigateTo('student-concession') },
+            { name: 'Approve Concession', action: () => navigateTo('approve-concession') },
             /*{ name: 'Set Bulk Concession', action: () => console.log('Set Bulk Concession') },
             { name: 'Student Availing Concessions', action: () => console.log('Student Availing Concessions') },*/
             { name: 'Paid Concession Report', action: () => console.log('Paid Concession Report') },

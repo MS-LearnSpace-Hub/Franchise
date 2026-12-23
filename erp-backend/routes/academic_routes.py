@@ -24,6 +24,13 @@ def create_subject(current_user):
 
         subject_name = data["subject_name"].strip()
         subject_type = data.get("subject_type", "Academic")
+        from flask import g as _g
+        from models import School as _School
+        from school_settings import canonical_category, subject_type_allowed
+        subject_type = canonical_category(subject_type) or "Academic"
+        _school = _School.query.get(_g.school_id) if getattr(_g, "school_id", None) else None
+        if not subject_type_allowed(_school, subject_type):
+            return jsonify({"error": f"'{subject_type}' is not a subject category of this school."}), 400
         academic_year = data.get("academic_year")
         is_active = data.get("is_active", True) # Default to True if not sent
 
@@ -184,7 +191,13 @@ def update_subject(current_user, subject_id):
             subject.subject_name = data["subject_name"].strip()
             
         if "subject_type" in data:
-            subject.subject_type = data["subject_type"]
+            from models import School as _School
+            from school_settings import canonical_category, subject_type_allowed
+            _new_type = canonical_category(data["subject_type"]) or "Academic"
+            _school = _School.query.get(subject.school_id) if subject.school_id else None
+            if _new_type != subject.subject_type and not subject_type_allowed(_school, _new_type):
+                return jsonify({"error": f"'{_new_type}' is not a subject category of this school."}), 400
+            subject.subject_type = _new_type
 
         if "is_active" in data:
             subject.is_active = data["is_active"]
@@ -1154,6 +1167,13 @@ def create_subject(current_user):
 
         subject_name = data["subject_name"].strip()
         subject_type = data.get("subject_type", "Academic")
+        from flask import g as _g
+        from models import School as _School
+        from school_settings import canonical_category, subject_type_allowed
+        subject_type = canonical_category(subject_type) or "Academic"
+        _school = _School.query.get(_g.school_id) if getattr(_g, "school_id", None) else None
+        if not subject_type_allowed(_school, subject_type):
+            return jsonify({"error": f"'{subject_type}' is not a subject category of this school."}), 400
         academic_year = data.get("academic_year")
         is_active = data.get("is_active", True) # Default to True if not sent
 
@@ -1418,7 +1438,13 @@ def update_subject(current_user, subject_id):
             subject.subject_name = data["subject_name"].strip()
             
         if "subject_type" in data:
-            subject.subject_type = data["subject_type"]
+            from models import School as _School
+            from school_settings import canonical_category, subject_type_allowed
+            _new_type = canonical_category(data["subject_type"]) or "Academic"
+            _school = _School.query.get(subject.school_id) if subject.school_id else None
+            if _new_type != subject.subject_type and not subject_type_allowed(_school, _new_type):
+                return jsonify({"error": f"'{_new_type}' is not a subject category of this school."}), 400
+            subject.subject_type = _new_type
 
         if "is_active" in data:
             subject.is_active = data["is_active"]

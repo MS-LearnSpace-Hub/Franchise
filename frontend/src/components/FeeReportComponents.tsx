@@ -39,7 +39,7 @@ interface ReportProps {
 // --------------------------------------------------------------------------
 // Date Formatting Helper
 // --------------------------------------------------------------------------
-const formatDateDDMMYYYY = (dateStr: string | undefined | null): string => {
+export const formatDateDDMMYYYY = (dateStr: string | undefined | null): string => {
     if (!dateStr) return '-';
 
     try {
@@ -73,7 +73,7 @@ const formatDateDDMMYYYY = (dateStr: string | undefined | null): string => {
 // Shared Components
 // --------------------------------------------------------------------------
 
-const StatCard = ({ label, value, subtext }: any) => {
+export const StatCard = ({ label, value, subtext }: any) => {
     return (
         <div className="min-w-0 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs">
             <p className="kpi-label">{label}</p>
@@ -86,7 +86,7 @@ const StatCard = ({ label, value, subtext }: any) => {
 };
 
 // Reusable Filter Wrapper
-const FilterContainer = ({ children }: { children: React.ReactNode }) => (
+export const FilterContainer = ({ children }: { children: React.ReactNode }) => (
     <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4">
         <h3 className="eyebrow mb-3">Filters</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
@@ -96,7 +96,7 @@ const FilterContainer = ({ children }: { children: React.ReactNode }) => (
 );
 
 // Reusable Pagination Component
-const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPage }: any) => {
+export const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPage }: any) => {
     if (totalPages <= 1) return null;
 
     const visiblePages = 3;
@@ -162,7 +162,20 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPa
 };
 
 // HOOK: Dynamic Sections based on Class
-const useClassSections = (selectedClass: string) => {
+// Due report rows: the due is worked out from fee - concession - paid
+// (calculated_due_amount); the stored figure is only shown when it disagrees.
+const dueRowNumber = (v: unknown): number => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+};
+export const dueRowDue = (s: any): number => dueRowNumber(s?.calculated_due_amount ?? s?.due_amount);
+export const dueRowStoredDue = (s: any): number => dueRowNumber(s?.stored_due_amount ?? s?.due_amount);
+export const dueRowPaid = (s: any): number => dueRowNumber(s?.paid_amount);
+export const dueRowFee = (s: any): number => dueRowNumber(s?.gross_fee ?? s?.total_fee);
+export const dueRowConcession = (s: any): number => dueRowNumber(s?.concession);
+export const dueRowHasMismatch = (s: any): boolean => Boolean(s?.has_balance_discrepancy);
+
+export const useClassSections = (selectedClass: string) => {
     const [sections, setSections] = useState<string[]>(['All']);
 
     useEffect(() => {
@@ -1710,10 +1723,17 @@ export const DueReport: React.FC = () => {
             if (minDueAmount) params2.append('min_due', minDueAmount);
 
             const res = await api.get(`/reports/fees/due?${params2.toString()}`);
+            if (!Array.isArray(res.data)) {
+                throw { response: { data: { error: 'Unexpected response from the server.' } } };
+            }
             setData(res.data);
             setFilteredData(res.data);
         } catch (err: any) {
-            setError(err.response?.data?.error || 'Error fetching report');
+            setData([]);
+            setFilteredData([]);
+            setError(err.response
+                ? (err.response.data?.error || 'Error fetching report')
+                : 'Could not reach the server. Check your connection and try again.');
         } finally {
             setLoading(false);
         }
@@ -1748,8 +1768,11 @@ export const DueReport: React.FC = () => {
         setFilteredData(res);
     }, [searchTerm, data, selectedClass, selectedSection]);
 
-    const totalDue = filteredData.reduce((sum, s) => sum + (s.due_amount || 0), 0);
-    const totalFee = filteredData.reduce((sum, s) => sum + (s.total_fee || 0), 0);
+    const totalDue = filteredData.reduce((sum, s) => sum + dueRowDue(s), 0);
+    const totalFee = filteredData.reduce((sum, s) => sum + dueRowFee(s), 0);
+    const totalPaid = filteredData.reduce((sum, s) => sum + dueRowPaid(s), 0);
+    const totalConcession = filteredData.reduce((sum, s) => sum + dueRowConcession(s), 0);
+    const mismatchCount = filteredData.filter(dueRowHasMismatch).length;
 
     const downloadExcel = () => {
         if (!filteredData.length) return;
@@ -1759,9 +1782,13 @@ export const DueReport: React.FC = () => {
             Class: `${s.class} ${s.section || ''}`,
             FatherName: s.father_name || s.father || s.parent_name || '-',
             FatherMobile: s.father_mobile,
-            TotalFee: s.total_fee,
-            PaidAmount: s.paid_amount || (s.total_fee - s.due_amount),
-            DueAmount: s.due_amount
+            TotalFee: dueRowFee(s),
+            Concession: dueRowConcession(s),
+            NetPayable: s.net_payable ?? (dueRowFee(s) - dueRowConcession(s)),
+            PaidAmount: dueRowPaid(s),
+            DueAmount: dueRowDue(s),
+            StoredDueAmount: dueRowStoredDue(s),
+            BalanceMismatch: dueRowHasMismatch(s) ? 'Yes' : ''
         }));
 
         const worksheet = XLSX.utils.json_to_sheet(excelData);
@@ -1780,7 +1807,7 @@ export const DueReport: React.FC = () => {
         doc.text("Due Fee Report", 14, 15);
 
         const tableColumn = [
-            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Paid", "Due"
+            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Concession", "Paid", "Due"
         ];
 
         const tableRows = filteredData.map((s: any) => ([
@@ -1789,9 +1816,10 @@ export const DueReport: React.FC = () => {
             `${s.class} ${s.section || ''}`,
             s.father_name || s.father || s.parent_name || '-',
             s.father_mobile,
-            s.total_fee,
-            s.paid_amount || (s.total_fee - s.due_amount),
-            s.due_amount
+            dueRowFee(s),
+            dueRowConcession(s),
+            dueRowPaid(s),
+            dueRowDue(s)
         ]));
 
         autoTable(doc, {
@@ -1876,11 +1904,17 @@ export const DueReport: React.FC = () => {
 
             {loading && <LoadingState label="Loading..." className="!py-6" />}
             {error && <Alert tone="danger">{error}</Alert>}
+            {!loading && !error && mismatchCount > 0 && (
+                <Alert tone="warning">
+                    {mismatchCount} student{mismatchCount === 1 ? '' : 's'} in this list {mismatchCount === 1 ? 'has' : 'have'} a stored due amount that does not match fee − concession − paid.
+                    The Due Amount column shows the calculated figure; the stored figure is shown beside it. Use Fee Reconciliation Audit to review these.
+                </Alert>
+            )}
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard label="Total Students with Dues" value={String(filteredData.length)} />
-                <StatCard label="Total Fee Demand" value={totalFee} />
+                <StatCard label="Total Fee Demand" value={totalFee} subtext={`Concession ₹${totalConcession.toLocaleString('en-IN')} · Paid ₹${totalPaid.toLocaleString('en-IN')}`} />
                 <StatCard label="Total Due Amount" value={totalDue} />
                 <StatCard
                     label="Avg Due per Student"
@@ -1901,6 +1935,7 @@ export const DueReport: React.FC = () => {
                                 <th>Father Name</th>
                                 <th>Mobile</th>
                                 <th className="num">Total Fee</th>
+                                <th className="num">Concession</th>
                                 <th className="num">Paid</th>
                                 <th className="num">Due Amount</th>
                             </tr>
@@ -1908,8 +1943,11 @@ export const DueReport: React.FC = () => {
                         <tbody>
                             {filteredData.length === 0 ? (
                                 <tr>
-                                    <td colSpan={9}>
-                                        <EmptyState title="No students with pending dues!" className="!py-8" />
+                                    <td colSpan={10}>
+                                        <EmptyState
+                                            title={error ? 'Report could not be loaded' : loading ? 'Loading...' : 'No students with pending dues!'}
+                                            className="!py-8"
+                                        />
                                     </td>
                                 </tr>
                             ) : (
@@ -1928,12 +1966,20 @@ export const DueReport: React.FC = () => {
                                                         {s.father_mobile}
                                                     </a>
                                                 </td>
-                                                <td className="num">₹{s.total_fee?.toLocaleString('en-IN')}</td>
+                                                <td className="num">₹{dueRowFee(s).toLocaleString('en-IN')}</td>
+                                                <td className="num text-warning-700">
+                                                    {dueRowConcession(s) > 0 ? `₹${dueRowConcession(s).toLocaleString('en-IN')}` : '-'}
+                                                </td>
                                                 <td className="num text-accent-600">
-                                                    ₹{(s.paid_amount || (s.total_fee - s.due_amount))?.toLocaleString('en-IN')}
+                                                    ₹{dueRowPaid(s).toLocaleString('en-IN')}
                                                 </td>
                                                 <td className="num font-bold text-danger-600">
-                                                    ₹{s.due_amount?.toLocaleString('en-IN')}
+                                                    ₹{dueRowDue(s).toLocaleString('en-IN')}
+                                                    {dueRowHasMismatch(s) && (
+                                                        <div className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-warning-800" title="Stored due amount differs from fee − concession − paid">
+                                                            Mismatch · stored ₹{dueRowStoredDue(s).toLocaleString('en-IN')}
+                                                        </div>
+                                                    )}
                                                 </td>
                                             </tr>
                                         );
@@ -1941,7 +1987,7 @@ export const DueReport: React.FC = () => {
                                     {/* Empty rows for stability */}
                                     {Array.from({ length: rowsPerPage - (filteredData.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).length) }).map((_, i) => (
                                         <tr key={`empty-${i}`} className="h-[45px]">
-                                            <td colSpan={9}>&nbsp;</td>
+                                            <td colSpan={10}>&nbsp;</td>
                                         </tr>
                                     ))}
                                 </>
@@ -1952,8 +1998,9 @@ export const DueReport: React.FC = () => {
                                 <tr>
                                     <td colSpan={6} className="num">Total:</td>
                                     <td className="num">₹{totalFee.toLocaleString('en-IN')}</td>
+                                    <td className="num text-warning-700">₹{totalConcession.toLocaleString('en-IN')}</td>
                                     <td className="num text-accent-600">
-                                        ₹{(totalFee - totalDue).toLocaleString('en-IN')}
+                                        ₹{totalPaid.toLocaleString('en-IN')}
                                     </td>
                                     <td className="num text-danger-600">
                                         ₹{totalDue.toLocaleString('en-IN')}
@@ -1980,7 +2027,7 @@ export const DueReport: React.FC = () => {
                         {Object.entries(
                             filteredData.reduce((acc: any, s) => {
                                 const key = `${s.class} ${s.section || ''}`;
-                                acc[key] = (acc[key] || 0) + (s.due_amount || 0);
+                                acc[key] = (acc[key] || 0) + dueRowDue(s);
                                 return acc;
                             }, {})
                         ).map(([cls, amt]: any) => (
@@ -2060,10 +2107,17 @@ export const LateFeeDueReport: React.FC = () => {
             if (minDueAmount) params2.append('min_due', minDueAmount);
 
             const res = await api.get(`/reports/fees/late-due?${params2.toString()}`);
+            if (!Array.isArray(res.data)) {
+                throw { response: { data: { error: 'Unexpected response from the server.' } } };
+            }
             setData(res.data);
             setFilteredData(res.data);
         } catch (err: any) {
-            setError(err.response?.data?.error || 'Error fetching report');
+            setData([]);
+            setFilteredData([]);
+            setError(err.response
+                ? (err.response.data?.error || 'Error fetching report')
+                : 'Could not reach the server. Check your connection and try again.');
         } finally {
             setLoading(false);
         }
@@ -2098,8 +2152,11 @@ export const LateFeeDueReport: React.FC = () => {
         setFilteredData(res);
     }, [searchTerm, data, selectedClass, selectedSection]);
 
-    const totalDue = filteredData.reduce((sum, s) => sum + (s.due_amount || 0), 0);
-    const totalFee = filteredData.reduce((sum, s) => sum + (s.total_fee || 0), 0);
+    const totalDue = filteredData.reduce((sum, s) => sum + dueRowDue(s), 0);
+    const totalFee = filteredData.reduce((sum, s) => sum + dueRowFee(s), 0);
+    const totalPaid = filteredData.reduce((sum, s) => sum + dueRowPaid(s), 0);
+    const totalConcession = filteredData.reduce((sum, s) => sum + dueRowConcession(s), 0);
+    const mismatchCount = filteredData.filter(dueRowHasMismatch).length;
 
     const downloadExcel = () => {
         if (!filteredData.length) return;
@@ -2109,9 +2166,13 @@ export const LateFeeDueReport: React.FC = () => {
             Class: `${s.class} ${s.section || ''}`,
             FatherName: s.father_name || s.father || s.parent_name || '-',
             FatherMobile: s.father_mobile,
-            TotalFee: s.total_fee,
-            PaidAmount: s.paid_amount || (s.total_fee - s.due_amount),
-            DueAmount: s.due_amount
+            TotalFee: dueRowFee(s),
+            Concession: dueRowConcession(s),
+            NetPayable: s.net_payable ?? (dueRowFee(s) - dueRowConcession(s)),
+            PaidAmount: dueRowPaid(s),
+            DueAmount: dueRowDue(s),
+            StoredDueAmount: dueRowStoredDue(s),
+            BalanceMismatch: dueRowHasMismatch(s) ? 'Yes' : ''
         }));
 
         const worksheet = XLSX.utils.json_to_sheet(excelData);
@@ -2130,7 +2191,7 @@ export const LateFeeDueReport: React.FC = () => {
         doc.text("Late Fee Due Report", 14, 15);
 
         const tableColumn = [
-            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Paid", "Due"
+            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Concession", "Paid", "Due"
         ];
 
         const tableRows = filteredData.map((s: any) => ([
@@ -2139,9 +2200,10 @@ export const LateFeeDueReport: React.FC = () => {
             `${s.class} ${s.section || ''}`,
             s.father_name || s.father || s.parent_name || '-',
             s.father_mobile,
-            s.total_fee,
-            s.paid_amount || (s.total_fee - s.due_amount),
-            s.due_amount
+            dueRowFee(s),
+            dueRowConcession(s),
+            dueRowPaid(s),
+            dueRowDue(s)
         ]));
 
         autoTable(doc, {
@@ -2226,11 +2288,17 @@ export const LateFeeDueReport: React.FC = () => {
 
             {loading && <LoadingState label="Loading..." className="!py-6" />}
             {error && <Alert tone="danger">{error}</Alert>}
+            {!loading && !error && mismatchCount > 0 && (
+                <Alert tone="warning">
+                    {mismatchCount} student{mismatchCount === 1 ? '' : 's'} in this list {mismatchCount === 1 ? 'has' : 'have'} a stored due amount that does not match fee − concession − paid.
+                    The Due Amount column shows the calculated figure; the stored figure is shown beside it. Use Fee Reconciliation Audit to review these.
+                </Alert>
+            )}
 
             {/* Summary Cards */}
             <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard label="Total Students with Dues" value={String(filteredData.length)} />
-                <StatCard label="Total Fee Demand" value={totalFee} />
+                <StatCard label="Total Fee Demand" value={totalFee} subtext={`Concession ₹${totalConcession.toLocaleString('en-IN')} · Paid ₹${totalPaid.toLocaleString('en-IN')}`} />
                 <StatCard label="Total Due Amount" value={totalDue} />
                 <StatCard
                     label="Avg Due per Student"
@@ -2251,6 +2319,7 @@ export const LateFeeDueReport: React.FC = () => {
                                 <th>Father Name</th>
                                 <th>Mobile</th>
                                 <th className="num">Total Fee</th>
+                                <th className="num">Concession</th>
                                 <th className="num">Paid</th>
                                 <th className="num">Due Amount</th>
                             </tr>
@@ -2258,8 +2327,11 @@ export const LateFeeDueReport: React.FC = () => {
                         <tbody>
                             {filteredData.length === 0 ? (
                                 <tr>
-                                    <td colSpan={9}>
-                                        <EmptyState title="No students with pending dues!" className="!py-8" />
+                                    <td colSpan={10}>
+                                        <EmptyState
+                                            title={error ? 'Report could not be loaded' : loading ? 'Loading...' : 'No students with pending dues!'}
+                                            className="!py-8"
+                                        />
                                     </td>
                                 </tr>
                             ) : (
@@ -2278,12 +2350,20 @@ export const LateFeeDueReport: React.FC = () => {
                                                         {s.father_mobile}
                                                     </a>
                                                 </td>
-                                                <td className="num">₹{s.total_fee?.toLocaleString('en-IN')}</td>
+                                                <td className="num">₹{dueRowFee(s).toLocaleString('en-IN')}</td>
+                                                <td className="num text-warning-700">
+                                                    {dueRowConcession(s) > 0 ? `₹${dueRowConcession(s).toLocaleString('en-IN')}` : '-'}
+                                                </td>
                                                 <td className="num text-accent-600">
-                                                    ₹{(s.paid_amount || (s.total_fee - s.due_amount))?.toLocaleString('en-IN')}
+                                                    ₹{dueRowPaid(s).toLocaleString('en-IN')}
                                                 </td>
                                                 <td className="num font-bold text-danger-600">
-                                                    ₹{s.due_amount?.toLocaleString('en-IN')}
+                                                    ₹{dueRowDue(s).toLocaleString('en-IN')}
+                                                    {dueRowHasMismatch(s) && (
+                                                        <div className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-warning-800" title="Stored due amount differs from fee − concession − paid">
+                                                            Mismatch · stored ₹{dueRowStoredDue(s).toLocaleString('en-IN')}
+                                                        </div>
+                                                    )}
                                                 </td>
                                             </tr>
                                         );
@@ -2291,7 +2371,7 @@ export const LateFeeDueReport: React.FC = () => {
                                     {/* Empty rows for stability */}
                                     {Array.from({ length: rowsPerPage - (filteredData.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).length) }).map((_, i) => (
                                         <tr key={`empty-${i}`} className="h-[45px]">
-                                            <td colSpan={9}>&nbsp;</td>
+                                            <td colSpan={10}>&nbsp;</td>
                                         </tr>
                                     ))}
                                 </>
@@ -2302,8 +2382,9 @@ export const LateFeeDueReport: React.FC = () => {
                                 <tr>
                                     <td colSpan={6} className="num">Total:</td>
                                     <td className="num">₹{totalFee.toLocaleString('en-IN')}</td>
+                                    <td className="num text-warning-700">₹{totalConcession.toLocaleString('en-IN')}</td>
                                     <td className="num text-accent-600">
-                                        ₹{(totalFee - totalDue).toLocaleString('en-IN')}
+                                        ₹{totalPaid.toLocaleString('en-IN')}
                                     </td>
                                     <td className="num text-danger-600">
                                         ₹{totalDue.toLocaleString('en-IN')}
@@ -2330,7 +2411,7 @@ export const LateFeeDueReport: React.FC = () => {
                         {Object.entries(
                             filteredData.reduce((acc: any, s) => {
                                 const key = `${s.class} ${s.section || ''}`;
-                                acc[key] = (acc[key] || 0) + (s.due_amount || 0);
+                                acc[key] = (acc[key] || 0) + dueRowDue(s);
                                 return acc;
                             }, {})
                         ).map(([cls, amt]: any) => (

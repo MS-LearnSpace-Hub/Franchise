@@ -1,8 +1,12 @@
 import React, { useEffect, useState, useRef } from "react";
 import api from "../api";
+import { useSchoolSettings, refreshSchoolSettings } from "../hooks/useSchoolSettings";
+import { useAuth } from "../contexts/AuthContext";
 import { confirmDialog, notify } from "../ui";
 
-type SubjectType = "Academic" | "Deeniyath" | "Non-Scholastic";
+// A built-in category or one the school created itself
+type SubjectType = string;
+const BUILT_IN_CATEGORIES = ["Academic", "Deeniyath", "Non-Scholastic", "Hifz"];
 
 interface Subject {
     id: number;
@@ -19,6 +23,50 @@ interface BranchOption {
 }
 
 const SubjectMaster: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
+    const { hasPermission } = useAuth();
+    const canManageCategories = hasPermission('academics.academic.subject-categories', 'write');
+    const [newCategory, setNewCategory] = useState("");
+    const [savingCategories, setSavingCategories] = useState(false);
+
+    // Saves the school's whole category list. Hifz is left out: it follows the school's Hifz switch.
+    const saveCategories = async (next: string[], done: string) => {
+        setSavingCategories(true);
+        try {
+            await api.put('/school-settings/subject-categories', {
+                subject_categories: next.filter((c) => c !== 'Hifz'),
+            });
+            refreshSchoolSettings();
+            notify(done, 'success');
+            return true;
+        } catch (err: any) {
+            notify(err.response
+                ? (err.response.data?.error || 'Could not save subject categories')
+                : 'Could not reach the server. Check your connection and try again.', 'error');
+            return false;
+        } finally {
+            setSavingCategories(false);
+        }
+    };
+
+    const addCategory = async () => {
+        const name = newCategory.trim().replace(/\s+/g, ' ');
+        if (!name) return;
+        if (subjectCategories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+            notify(`'${name}' is already a category of this school.`, 'error');
+            return;
+        }
+        if (await saveCategories([...subjectCategories, name], `Category '${name}' created.`)) setNewCategory("");
+    };
+
+    const removeCategory = async (name: string) => {
+        const ok = await confirmDialog(
+            `Remove category '${name}'? It will no longer be offered for this school. A category that still has subjects cannot be removed.`
+        );
+        if (!ok) return;
+        await saveCategories(subjectCategories.filter((c) => c !== name), `Category '${name}' removed.`);
+    };
     // Context from Storage (Shared Header State)
     const academicYear = localStorage.getItem("academicYear") || "2024-2025";
     const currentBranch = localStorage.getItem('currentBranch');
@@ -277,6 +325,57 @@ const SubjectMaster: React.FC = () => {
                 )}
             </div>
 
+            {/* Subject categories of this school */}
+            {canManageCategories && (
+                <div className="card card-body">
+                    <h3 className="text-base font-semibold text-neutral-900">Subject categories</h3>
+                    <p className="field-hint !mt-0.5">
+                        Categories this school uses. Create your own, then choose it as the group when adding a subject.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        {subjectCategories.map((c) => (
+                            <span key={c} className="inline-flex min-h-[2rem] items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-800">
+                                {c}
+                                {!BUILT_IN_CATEGORIES.includes(c) && <span className="badge badge-info">Own</span>}
+                                {c !== 'Hifz' && subjectCategories.filter((x) => x !== 'Hifz').length > 1 && (
+                                    <button
+                                        type="button"
+                                        className="-mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900"
+                                        onClick={() => removeCategory(c)}
+                                        disabled={savingCategories}
+                                        aria-label={`Remove category ${c}`}
+                                    >
+                                        ×
+                                    </button>
+                                )}
+                            </span>
+                        ))}
+                    </div>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <div className="w-full sm:w-64">
+                            <label htmlFor="subject-master-new-category" className="label">New category</label>
+                            <input
+                                id="subject-master-new-category"
+                                value={newCategory}
+                                onChange={(e) => setNewCategory(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') addCategory(); }}
+                                className="input"
+                                maxLength={30}
+                                placeholder="For example Languages"
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            className="btn btn-secondary w-full sm:w-auto"
+                            onClick={addCategory}
+                            disabled={savingCategories || !newCategory.trim()}
+                        >
+                            {savingCategories ? 'Saving...' : 'Create category'}
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Add Subject */}
             {!isSpecificBranch ? (
                 <div className="alert alert-warning">
@@ -304,9 +403,7 @@ const SubjectMaster: React.FC = () => {
                                 onChange={(e) => setGroup(e.target.value as SubjectType)}
                                 className="select"
                             >
-                                <option value="Academic">Academic</option>
-                                <option value="Deeniyath">Deeniyath</option>
-                                <option value="Non-Scholastic">Non-Scholastic</option>
+                                {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                         </div>
 
@@ -355,12 +452,11 @@ const SubjectMaster: React.FC = () => {
                                             className="select h-9"
                                             aria-label="Group"
                                         >
-                                            <option value="Academic">Academic</option>
-                                            <option value="Deeniyath">Deeniyath</option>
-                                            <option value="Non-Scholastic">Non-Scholastic</option>
+                                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                                            {!subjectCategories.includes(editGroup) && <option value={editGroup}>{editGroup}</option>}
                                         </select>
                                     ) : (
-                                        <span className={`badge ${s.subject_type === 'Deeniyath' ? 'badge-success' : s.subject_type === 'Non-Scholastic' ? 'badge-warning' : 'badge-primary'
+                                        <span className={`badge ${s.subject_type === 'Deeniyath' ? 'badge-success' : s.subject_type === 'Non-Scholastic' ? 'badge-warning' : s.subject_type === 'Hifz' ? 'badge-neutral' : 'badge-primary'
                                             }`}>
                                             {s.subject_type || 'Academic'}
                                         </span>

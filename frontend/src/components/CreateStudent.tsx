@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
 import { UserIcon } from "./icons";
 import { notify } from "../ui";
 
@@ -249,6 +250,8 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
   onCancel,
   onEdit,
 }) => {
+  // Admission categories this school uses (School Management)
+  const { admissionCategories } = useSchoolSettings();
   const formRef = useRef<HTMLFormElement>(null);
   const [classList, setClassList] = useState<string[]>([]);
   const [sectionList, setSectionList] = useState<string[]>([]);
@@ -1141,8 +1144,10 @@ const CreateStudent: React.FC<CreateStudentProps> = ({
               disabled={isViewMode}
             >
               <option value="">-- Select --</option>
-              <option value="Regular">Regular</option>
-              <option value="Day-Scholar">Day-Scholar</option>
+              {admissionCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+              {formData.AdmissionCategory && !admissionCategories.includes(formData.AdmissionCategory) && (
+                <option value={formData.AdmissionCategory}>{formData.AdmissionCategory}</option>
+              )}
             </FormField>
             <FormField
               label="Admission Class"

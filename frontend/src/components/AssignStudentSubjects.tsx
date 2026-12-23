@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
 import { EmptyState, LoadingState, notify } from "../ui";
 
 interface Student {
@@ -16,6 +17,8 @@ interface Subject {
 }
 
 const AssignStudentSubjects: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // Context / Filters
     const [academicYear, setAcademicYear] = useState("");
     const [branch, setBranch] = useState("");
@@ -313,39 +316,19 @@ const AssignStudentSubjects: React.FC = () => {
                     <fieldset className="sm:col-span-2 lg:col-span-4">
                         <legend className="label">Subject Type</legend>
                         <div className="flex flex-wrap gap-x-5 gap-y-1">
-                            <label className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 text-sm text-neutral-800">
-                                <input
-                                    type="radio"
-                                    name="subjectType"
-                                    className="h-4 w-4 accent-primary-600"
-                                    value="Academic"
-                                    checked={subjectType === "Academic"}
-                                    onChange={(e) => setSubjectType(e.target.value)}
-                                />
-                                Academic
-                            </label>
-                            <label className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 text-sm text-neutral-800">
-                                <input
-                                    type="radio"
-                                    name="subjectType"
-                                    className="h-4 w-4 accent-primary-600"
-                                    value="Deeniyath"
-                                    checked={subjectType === "Deeniyath"}
-                                    onChange={(e) => setSubjectType(e.target.value)}
-                                />
-                                Deeniyath
-                            </label>
-                            <label className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 text-sm text-neutral-800">
-                                <input
-                                    type="radio"
-                                    name="subjectType"
-                                    className="h-4 w-4 accent-primary-600"
-                                    value="Non-Scholastic"
-                                    checked={subjectType === "Non-Scholastic"}
-                                    onChange={(e) => setSubjectType(e.target.value)}
-                                />
-                                Non-Scholastic
-                            </label>
+                            {subjectCategories.map((c) => (
+                                <label key={c} className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 text-sm text-neutral-800">
+                                    <input
+                                        type="radio"
+                                        name="subjectType"
+                                        className="h-4 w-4 accent-primary-600"
+                                        value={c}
+                                        checked={subjectType === c}
+                                        onChange={(e) => setSubjectType(e.target.value)}
+                                    />
+                                    {c}
+                                </label>
+                            ))}
                         </div>
                     </fieldset>
                 </div>

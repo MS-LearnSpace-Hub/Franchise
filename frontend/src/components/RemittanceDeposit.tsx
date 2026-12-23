@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api, { remittanceApi } from '../api';
-import { Building2, History, IndianRupee, Landmark, Lock, Paperclip, Plus, Printer, RefreshCw, Save, Upload, X } from 'lucide-react';
-import { EmptyState, PageHeader, notify } from '../ui';
+import { AlertTriangle, Building2, History, IndianRupee, Landmark, Lock, Paperclip, Plus, Printer, RefreshCw, Save, Upload, X } from 'lucide-react';
+import { EmptyState, ErrorState, LoadingState, Modal, PageHeader, notify } from '../ui';
 
 interface DenominationRow {
   denomination: number;
@@ -10,6 +10,75 @@ interface DenominationRow {
 }
 
 const DEFAULT_DENOMINATIONS = [500, 200, 100, 50, 20, 10, 5, 2, 1];
+
+interface UnremittedReceipt {
+  payment_id: number;
+  receipt_no: string | null;
+  student_name: string;
+  class_name: string | null;
+  payment_mode: string | null;
+  payment_date: string;
+  amount: number;
+}
+
+interface CashPosition {
+  cash_in_hand: number;
+  opening_balance: number;
+  fy_opening_balance: number;
+  today_collection: number;
+  today_cancelled: number;
+  today_remitted: number;
+  total_cash_collected: number;
+  total_cash_cancelled: number;
+  total_remitted: number;
+  fy_cash_collected: number;
+  fy_cash_cancelled: number;
+  fy_net_cash_collected: number;
+  fy_remitted: number;
+  academic_year: string;
+  fy_start: string;
+  fy_end: string;
+  unremitted_receipts: UnremittedReceipt[];
+  branch_name: string;
+}
+
+const EMPTY_POSITION: CashPosition = {
+  cash_in_hand: 0,
+  opening_balance: 0,
+  fy_opening_balance: 0,
+  today_collection: 0,
+  today_cancelled: 0,
+  today_remitted: 0,
+  total_cash_collected: 0,
+  total_cash_cancelled: 0,
+  total_remitted: 0,
+  fy_cash_collected: 0,
+  fy_cash_cancelled: 0,
+  fy_net_cash_collected: 0,
+  fy_remitted: 0,
+  academic_year: '',
+  fy_start: '',
+  fy_end: '',
+  unremitted_receipts: [],
+  branch_name: ''
+};
+
+const toNum = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Rupee amount; negatives keep their sign. */
+const inr = (v: unknown): string => {
+  const n = toNum(v);
+  const text = Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  return n < 0 ? `-₹${text}` : `₹${text}`;
+};
+
+const requestError = (err: any, fallback: string): string => {
+  if (err?.response) return err.response.data?.error || err.response.data?.message || fallback;
+  return 'Could not reach the server. Check your connection and try again.';
+};
 
 const RemittanceDeposit: React.FC = () => {
   const [branches, setBranches] = useState<any[]>([]);
@@ -20,25 +89,13 @@ const RemittanceDeposit: React.FC = () => {
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   // Read-only system calculated cash position
-  const [cashPosition, setCashPosition] = useState<{
-    cash_in_hand: number;
-    opening_balance: number;
-    today_collection: number;
-    today_remitted: number;
-    total_cash_collected: number;
-    total_remitted: number;
-    unremitted_receipts: any[];
-    branch_name: string;
-  }>({
-    cash_in_hand: 0,
-    opening_balance: 0,
-    today_collection: 0,
-    today_remitted: 0,
-    total_cash_collected: 0,
-    total_remitted: 0,
-    unremitted_receipts: [],
-    branch_name: ''
-  });
+  const [cashPosition, setCashPosition] = useState<CashPosition>(EMPTY_POSITION);
+  // The figures are only trustworthy after a successful load for the selected branch.
+  const [positionLoaded, setPositionLoaded] = useState<boolean>(false);
+  const [positionError, setPositionError] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [receiptsModal, setReceiptsModal] = useState<any | null>(null);
 
   // Form State
   const [businessDate, setBusinessDate] = useState<string>(new Date().toISOString().split('T')[0]);
@@ -65,6 +122,11 @@ const RemittanceDeposit: React.FC = () => {
 
   useEffect(() => {
     selectedBranchRef.current = selectedBranch;
+    setCashPosition(EMPTY_POSITION);
+    setPositionLoaded(false);
+    setPositionError(null);
+    setRecentRemittances([]);
+    setHistoryError(null);
     if (selectedBranch) {
       const controller = new AbortController();
       fetchCashPosition(selectedBranch, controller.signal);
@@ -102,31 +164,44 @@ const RemittanceDeposit: React.FC = () => {
   };
 
   const fetchCashPosition = async (branchToFetch = selectedBranch, signal?: AbortSignal) => {
+    if (!branchToFetch) return;
     setLoading(true);
-    setMessage(null);
+    setPositionError(null);
     try {
       const res = await remittanceApi.getCashPosition({ branch_id: branchToFetch }, { signal });
       if (branchToFetch !== selectedBranchRef.current) return;
-      if (res.data) {
-        setCashPosition({
-          cash_in_hand: res.data.cash_in_hand || 0,
-          opening_balance: res.data.opening_balance || 0,
-          today_collection: res.data.today_collection || 0,
-          today_remitted: res.data.today_remitted || 0,
-          total_cash_collected: res.data.total_cash_collected || 0,
-          total_remitted: res.data.total_remitted || 0,
-          unremitted_receipts: res.data.unremitted_receipts || [],
-          branch_name: res.data.branch_name || ''
-        });
+      const d = res.data;
+      if (!d || typeof d !== 'object' || d.cash_in_hand === undefined) {
+        throw { response: { data: { error: 'Unexpected cash position response from the server.' } } };
       }
+      setCashPosition({
+        cash_in_hand: toNum(d.cash_in_hand),
+        opening_balance: toNum(d.opening_balance),
+        fy_opening_balance: toNum(d.fy_opening_balance),
+        today_collection: toNum(d.today_collection),
+        today_cancelled: toNum(d.today_cancelled),
+        today_remitted: toNum(d.today_remitted),
+        total_cash_collected: toNum(d.total_cash_collected),
+        total_cash_cancelled: toNum(d.total_cash_cancelled),
+        total_remitted: toNum(d.total_remitted),
+        fy_cash_collected: toNum(d.fy_cash_collected),
+        fy_cash_cancelled: toNum(d.fy_cash_cancelled),
+        fy_net_cash_collected: toNum(d.fy_net_cash_collected),
+        fy_remitted: toNum(d.fy_remitted),
+        academic_year: d.academic_year || '',
+        fy_start: d.fy_start || '',
+        fy_end: d.fy_end || '',
+        unremitted_receipts: Array.isArray(d.unremitted_receipts) ? d.unremitted_receipts : [],
+        branch_name: d.branch_name || ''
+      });
+      setPositionLoaded(true);
     } catch (err: any) {
       if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED' || err.message === 'canceled') return;
       if (branchToFetch !== selectedBranchRef.current) return;
       console.error('Failed to fetch cash position:', err);
-      setMessage({
-        text: err.response?.data?.error || 'Failed to fetch read-only cash position from system.',
-        type: 'error'
-      });
+      setCashPosition(EMPTY_POSITION);
+      setPositionLoaded(false);
+      setPositionError(requestError(err, 'Failed to fetch the cash position from the system.'));
     } finally {
       if (branchToFetch === selectedBranchRef.current) {
         setLoading(false);
@@ -135,16 +210,24 @@ const RemittanceDeposit: React.FC = () => {
   };
 
   const fetchRecentRemittances = async (branchToFetch = selectedBranch, signal?: AbortSignal) => {
+    if (!branchToFetch) return;
+    setHistoryLoading(true);
+    setHistoryError(null);
     try {
       const res = await remittanceApi.listRemittances({ branch_id: branchToFetch }, { signal });
       if (branchToFetch !== selectedBranchRef.current) return;
-      if (res.data && Array.isArray(res.data)) {
-        setRecentRemittances(res.data);
+      if (!Array.isArray(res.data)) {
+        throw { response: { data: { error: 'Unexpected remittance list response from the server.' } } };
       }
+      setRecentRemittances(res.data);
     } catch (e: any) {
       if (e.name === 'CanceledError' || e.code === 'ERR_CANCELED' || e.message === 'canceled') return;
       if (branchToFetch !== selectedBranchRef.current) return;
       console.error('Error fetching recent remittances:', e);
+      setRecentRemittances([]);
+      setHistoryError(requestError(e, 'Failed to load the remittance history.'));
+    } finally {
+      if (branchToFetch === selectedBranchRef.current) setHistoryLoading(false);
     }
   };
 
@@ -162,10 +245,17 @@ const RemittanceDeposit: React.FC = () => {
   const depositVal = parseFloat(depositAmount) || 0;
   const remainingCash = cashPosition.cash_in_hand - depositVal;
   const isDenomMatch = Math.abs(totalDenomValue - depositVal) < 0.01;
+  const exceedsCash = positionLoaded && depositVal > cashPosition.cash_in_hand;
+  const canSubmit = positionLoaded && !submitting && !loading && depositVal > 0 && !exceedsCash && isDenomMatch;
 
   const handleSubmit = async (e: React.FormEvent, shouldPrint: boolean = false) => {
     e.preventDefault();
     setMessage(null);
+
+    if (!positionLoaded) {
+      setMessage({ text: 'The cash position has not loaded for this branch. Refresh and try again before depositing.', type: 'error' });
+      return;
+    }
 
     if (depositVal <= 0) {
       setMessage({ text: 'Please enter a valid deposit amount greater than zero.', type: 'error' });
@@ -174,7 +264,7 @@ const RemittanceDeposit: React.FC = () => {
 
     if (depositVal > cashPosition.cash_in_hand) {
       setMessage({
-        text: `Fraud Prevention Verification Failed: Deposit Amount (₹${depositVal.toLocaleString()}) cannot exceed available system Cash in Hand (₹${cashPosition.cash_in_hand.toLocaleString()}).`,
+        text: `Deposit Amount (${inr(depositVal)}) cannot exceed available system Cash in Hand (${inr(cashPosition.cash_in_hand)}).`,
         type: 'error'
       });
       return;
@@ -182,7 +272,7 @@ const RemittanceDeposit: React.FC = () => {
 
     if (!isDenomMatch) {
       setMessage({
-        text: `Denomination breakdown total (₹${totalDenomValue.toLocaleString()}) must exactly match Deposit Amount (₹${depositVal.toLocaleString()}).`,
+        text: `Denomination breakdown total (${inr(totalDenomValue)}) must exactly match Deposit Amount (${inr(depositVal)}).`,
         type: 'error'
       });
       return;
@@ -222,13 +312,19 @@ const RemittanceDeposit: React.FC = () => {
       }
 
       const res = await remittanceApi.createRemittance(formData);
+      // `status` is the request outcome ("success"); the remittance state is `remittance_status`.
+      if (!res.data || res.data.status !== 'success' || !res.data.remittance_no) {
+        throw { response: { data: { error: res.data?.error || res.data?.message || 'The server did not confirm the remittance. Check the history before retrying.' } } };
+      }
+      const remittanceState: string = res.data.remittance_status || res.data.remittance?.status || 'Pending';
       setMessage({
-        text: `Remittance ${res.data.remittance_no} submitted successfully! Pending Head Office review.`,
+        text: `Remittance ${res.data.remittance_no} submitted. Status: ${remittanceState === 'Pending' ? 'Pending Head Office review' : remittanceState}.`,
         type: 'success'
       });
 
       const fullRemittance = res.data.remittance || {
         ...res.data,
+        status: remittanceState,
         branch_name: branches.find((b: any) => b.id.toString() === selectedBranch)?.branch_name || selectedBranch,
         business_date: businessDate,
         deposit_type: depositType,
@@ -261,10 +357,22 @@ const RemittanceDeposit: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Submission failed:', err);
-      setMessage({
-        text: err.response?.data?.error || 'Failed to submit remittance deposit.',
-        type: 'error'
-      });
+      const body = err.response?.data;
+      if (body?.error_code === 'DEPOSIT_EXCEEDS_CASH_IN_HAND') {
+        const serverCash = body.cash_in_hand;
+        setMessage({
+          text: `Deposit rejected: the amount (${inr(depositVal)}) is more than the cash in hand the server now holds for this branch`
+            + `${serverCash !== undefined && serverCash !== null ? ` (${inr(serverCash)})` : ''}. The cash position has been refreshed; correct the amount and submit again.`,
+          type: 'error'
+        });
+        fetchCashPosition();
+        fetchRecentRemittances();
+      } else {
+        setMessage({
+          text: requestError(err, 'Failed to submit remittance deposit.'),
+          type: 'error'
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -397,39 +505,74 @@ const RemittanceDeposit: React.FC = () => {
 
       {activeTab === 'deposit' ? (
         <div className="space-y-4">
-          {/* KPI Summary Cards (Audit Proof) */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="card flex flex-col justify-between p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="kpi-label">Opening Balance</span>
-                <span className="badge badge-neutral">Yesterday Closing</span>
-              </div>
-              <span className="kpi-value mt-2 break-words">₹{(cashPosition.opening_balance || 0).toLocaleString()}</span>
-              <p className="mt-1 text-xs text-neutral-500">Yesterday's closing cash carry-forward</p>
+          {/* Cash position (financial year) */}
+          {positionError && (
+            <div className="card">
+              <ErrorState
+                title="Could not load the cash position"
+                description={`${positionError} A deposit cannot be submitted until the cash position loads.`}
+                onRetry={() => fetchCashPosition()}
+              />
             </div>
+          )}
+          {!positionError && !positionLoaded && (
+            <div className="card"><LoadingState label="Loading cash position..." /></div>
+          )}
+          {positionLoaded && (
+            <>
+              <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 lg:grid-cols-5">
+                <div className="card flex flex-col justify-between p-4">
+                  <span className="kpi-label">FY Opening Balance</span>
+                  <span className={`kpi-value mt-2 break-words ${cashPosition.fy_opening_balance < 0 ? '!text-danger-600' : ''}`}>{inr(cashPosition.fy_opening_balance)}</span>
+                  <p className="mt-1 text-xs text-neutral-500">Brought forward{cashPosition.fy_start ? ` on ${cashPosition.fy_start}` : ''}</p>
+                </div>
 
-            <div className="card flex flex-col justify-between p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="kpi-label">Today Collections</span>
-                <span className="badge badge-primary">Cash Fee</span>
-              </div>
-              <span className="kpi-value mt-2 break-words">₹{(cashPosition.today_collection || 0).toLocaleString()}</span>
-              <p className="mt-1 text-xs text-neutral-500">Today's collection of fee in cash mode</p>
-            </div>
+                <div className="card flex flex-col justify-between p-4">
+                  <span className="kpi-label">Cash Collected</span>
+                  <span className="kpi-value mt-2 break-words">{inr(cashPosition.fy_cash_collected)}</span>
+                  <p className="mt-1 text-xs text-neutral-500">This year · Today {inr(cashPosition.today_collection)}</p>
+                </div>
 
-            <div className="card flex flex-col justify-between border-warning-300 bg-warning-50 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="kpi-label !text-warning-800">Current Cash in Hand</span>
-                <span className="badge bg-warning-500 text-white">
-                  <Lock className="h-3 w-3" aria-hidden="true" /> System Locked
-                </span>
+                <div className="card flex flex-col justify-between p-4">
+                  <span className="kpi-label">Cash Receipts Cancelled</span>
+                  <span className={`kpi-value mt-2 break-words ${cashPosition.fy_cash_cancelled > 0 ? '!text-warning-700' : ''}`}>{inr(cashPosition.fy_cash_cancelled)}</span>
+                  <p className="mt-1 text-xs text-neutral-500">This year · Today {inr(cashPosition.today_cancelled)}</p>
+                </div>
+
+                <div className="card flex flex-col justify-between p-4">
+                  <span className="kpi-label">Remitted</span>
+                  <span className="kpi-value mt-2 break-words">{inr(cashPosition.fy_remitted)}</span>
+                  <p className="mt-1 text-xs text-neutral-500">Pending + Approved · Today {inr(cashPosition.today_remitted)}</p>
+                </div>
+
+                <div className={`card flex flex-col justify-between p-4 xs:col-span-2 lg:col-span-1 ${cashPosition.cash_in_hand < 0 ? 'border-danger-300 bg-danger-50' : 'border-warning-300 bg-warning-50'}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`kpi-label ${cashPosition.cash_in_hand < 0 ? '!text-danger-800' : '!text-warning-800'}`}>Cash in Hand</span>
+                    <span className={`badge text-white ${cashPosition.cash_in_hand < 0 ? 'bg-danger-600' : 'bg-warning-500'}`}>
+                      <Lock className="h-3 w-3" aria-hidden="true" /> System
+                    </span>
+                  </div>
+                  <span className={`kpi-value mt-2 break-words ${cashPosition.cash_in_hand < 0 ? '!text-danger-700' : '!text-warning-900'}`}>{inr(cashPosition.cash_in_hand)}</span>
+                  <p className={`mt-1 text-xs font-medium ${cashPosition.cash_in_hand < 0 ? 'text-danger-800' : 'text-warning-800'}`}>
+                    Opening + Collected − Cancelled − Remitted
+                  </p>
+                </div>
               </div>
-              <span className="kpi-value mt-2 break-words !text-warning-900">₹{(cashPosition.cash_in_hand || 0).toLocaleString()}</span>
-              <p className="mt-1 text-xs font-medium text-warning-800">
-                Cash in Hand = Opening Balance + Today Collection {cashPosition.today_remitted > 0 ? `(minus today's deposits ₹${cashPosition.today_remitted.toLocaleString()})` : ''}
+              <p className="text-xs text-neutral-500">
+                Financial year {cashPosition.academic_year || '—'}
+                {cashPosition.fy_start && cashPosition.fy_end ? ` (${cashPosition.fy_start} to ${cashPosition.fy_end})` : ''}
+                {' · '}Balance at start of today: {inr(cashPosition.opening_balance)}
               </p>
-            </div>
-          </div>
+              {cashPosition.cash_in_hand < 0 && (
+                <div role="alert" className="alert alert-danger">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    Cash in hand is negative ({inr(cashPosition.cash_in_hand)}). This happens when a receipt is cancelled after its cash was already remitted. No deposit can be made until the balance is positive.
+                  </span>
+                </div>
+              )}
+            </>
+          )}
 
           {/* Form & Denomination Grid */}
           <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -467,15 +610,15 @@ const RemittanceDeposit: React.FC = () => {
                         placeholder="0"
                         value={depositAmount}
                         onChange={(e) => setDepositAmount(e.target.value)}
-                        aria-invalid={depositVal > cashPosition.cash_in_hand ? true : undefined}
-                        className={`input h-11 pl-8 text-lg font-semibold ${depositVal > cashPosition.cash_in_hand ? 'bg-danger-50 text-danger-700' : ''
+                        aria-invalid={exceedsCash ? true : undefined}
+                        className={`input h-11 pl-8 text-lg font-semibold ${exceedsCash ? 'bg-danger-50 text-danger-700' : ''
                           }`}
                         required
                       />
                     </div>
-                    {depositVal > cashPosition.cash_in_hand && (
+                    {exceedsCash && (
                       <p className="field-error">
-                        Cannot deposit more than current system Cash in Hand (₹{cashPosition.cash_in_hand.toLocaleString()}).
+                        Cannot deposit more than current system Cash in Hand ({inr(cashPosition.cash_in_hand)}).
                       </p>
                     )}
                   </div>
@@ -484,7 +627,7 @@ const RemittanceDeposit: React.FC = () => {
                   <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-3">
                     <span className="eyebrow">Projected Remaining Cash:</span>
                     <span className={`text-lg font-semibold tabular-nums ${remainingCash < 0 ? 'text-danger-600' : 'text-accent-700'}`}>
-                      ₹{isNaN(remainingCash) ? '0' : remainingCash.toLocaleString()}
+                      {!positionLoaded || isNaN(remainingCash) ? '—' : inr(remainingCash)}
                     </span>
                   </div>
 
@@ -616,7 +759,7 @@ const RemittanceDeposit: React.FC = () => {
                 <button
                   type="button"
                   onClick={(e) => handleSubmit(e, false)}
-                  disabled={submitting || loading || depositVal <= 0 || depositVal > cashPosition.cash_in_hand || !isDenomMatch}
+                  disabled={!canSubmit}
                   className="btn btn-secondary btn-lg w-full sm:w-auto"
                 >
                   {submitting ? 'Submitting...' : <><Save className="h-4 w-4" aria-hidden="true" /> Save Deposit Only</>}
@@ -624,7 +767,7 @@ const RemittanceDeposit: React.FC = () => {
                 <button
                   type="button"
                   onClick={(e) => handleSubmit(e, true)}
-                  disabled={submitting || loading || depositVal <= 0 || depositVal > cashPosition.cash_in_hand || !isDenomMatch}
+                  disabled={!canSubmit}
                   className="btn btn-primary btn-lg w-full sm:w-auto"
                 >
                   {submitting ? 'Submitting...' : <><Printer className="h-4 w-4" aria-hidden="true" /> Save & Print Receipt</>}
@@ -684,49 +827,61 @@ const RemittanceDeposit: React.FC = () => {
                   </tfoot>
                 </table>
               </div>
+              {depositVal > 0 && !isDenomMatch && (
+                <p role="alert" className="field-error px-4 pb-3 sm:px-5">
+                  Denomination total ({inr(totalDenomValue)}) must equal the deposit amount ({inr(depositVal)}). Difference: {inr(depositVal - totalDenomValue)}.
+                </p>
+              )}
             </div>
           </form>
 
-          {/* Unremitted Cash Receipts Table (Audit View) */}
-          <div className="hidden">
-            {/*<div className="flex items-center justify-between border-b pb-3 mb-4">
-              <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
-                <span>📋</span> Active Cash Fee Receipts Contributing to Balance ({cashPosition.unremitted_receipts.length})
-              </h3>
-              <span className="text-xs text-slate-500">Only physical cash fee receipts appear in this audit log.</span>
-            </div>
-
-            {cashPosition.unremitted_receipts.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 font-medium bg-slate-50/50 rounded-lg border border-dashed border-slate-200">
-                No unremitted cash receipts found for this branch. All collected cash has been accounted for!
+          {/* Unremitted cash receipts (read only) */}
+          {positionLoaded && (
+            <div className="card overflow-hidden">
+              <div className="card-header">
+                <div className="min-w-0">
+                  <h2 className="section-title">Cash receipts not yet remitted ({cashPosition.unremitted_receipts.length})</h2>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    Active cash receipts not fully covered by a Pending or Approved remittance, oldest first. A deposit is matched to these in this order.
+                  </p>
+                </div>
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-700 font-bold text-xs uppercase border-y">
-                      <th className="p-3">Receipt No</th>
-                      <th className="p-3">Student Name</th>
-                      <th className="p-3">Class</th>
-                      <th className="p-3">Payment Date</th>
-                      <th className="p-3 text-right">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {cashPosition.unremitted_receipts.map((rec) => (
-                      <tr key={rec.payment_id} className="hover:bg-slate-50 font-medium">
-                        <td className="p-3 font-extrabold text-blue-600">{rec.receipt_no}</td>
-                        <td className="p-3 text-slate-800 font-semibold">{rec.student_name}</td>
-                        <td className="p-3 text-slate-600">{rec.class_name || 'N/A'}</td>
-                        <td className="p-3 text-slate-600">{rec.payment_date}</td>
-                        <td className="p-3 text-right font-extrabold text-slate-900">₹{rec.amount.toLocaleString()}</td>
+              {cashPosition.unremitted_receipts.length === 0 ? (
+                <EmptyState title="No unremitted cash receipts" description="Every active cash receipt of this branch is covered by a remittance." />
+              ) : (
+                <div className="table-wrap rounded-none border-0 p-3 sm:max-h-96 sm:overflow-y-auto sm:p-0">
+                  <table className="data-table table-stack">
+                    <thead>
+                      <tr>
+                        <th>Receipt No</th>
+                        <th>Student</th>
+                        <th>Class</th>
+                        <th>Payment Date</th>
+                        <th className="num">Unremitted Amount</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}*/}
-          </div>
+                    </thead>
+                    <tbody>
+                      {cashPosition.unremitted_receipts.map((rec) => (
+                        <tr key={rec.payment_id}>
+                          <td data-label="Receipt No" data-primary className="font-semibold text-primary-700">{rec.receipt_no || `#${rec.payment_id}`}</td>
+                          <td data-label="Student">{rec.student_name || '-'}</td>
+                          <td data-label="Class">{rec.class_name || '-'}</td>
+                          <td data-label="Payment Date" className="whitespace-nowrap">{rec.payment_date || 'Undated'}</td>
+                          <td data-label="Unremitted Amount" className="num font-semibold">{inr(rec.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={4} className="text-right">Total not yet remitted:</td>
+                        <td data-label="Total" className="num">{inr(cashPosition.unremitted_receipts.reduce((sum, r) => sum + toNum(r.amount), 0))}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         /* History Tab */
@@ -741,7 +896,11 @@ const RemittanceDeposit: React.FC = () => {
             </button>
           </div>
 
-          {recentRemittances.length === 0 ? (
+          {historyLoading && recentRemittances.length === 0 ? (
+            <LoadingState label="Loading remittance history..." />
+          ) : historyError ? (
+            <ErrorState title="Could not load the remittance history" description={historyError} onRetry={() => fetchRecentRemittances()} />
+          ) : recentRemittances.length === 0 ? (
             <EmptyState title="No cash remittances found for this branch." />
           ) : (
             <div className="table-wrap rounded-none border-0 p-3 sm:p-0">
@@ -760,7 +919,20 @@ const RemittanceDeposit: React.FC = () => {
                 <tbody>
                   {recentRemittances.map((rem) => (
                     <tr key={rem.id}>
-                      <td data-label="Remittance No" data-primary className="font-semibold text-primary-700">{rem.remittance_no}</td>
+                      <td data-label="Remittance No" data-primary className="font-semibold text-primary-700">
+                        {rem.remittance_no}
+                        {rem.academic_year && <div className="text-xs font-normal text-neutral-500">FY {rem.academic_year}</div>}
+                        {rem.has_cancelled_receipts && (
+                          <button
+                            type="button"
+                            onClick={() => setReceiptsModal(rem)}
+                            className="badge badge-danger mt-1 whitespace-normal text-left"
+                            title="This remittance includes a receipt that was cancelled afterwards. Click to see the receipts."
+                          >
+                            <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" /> Cancelled receipt inside: {inr(rem.cancelled_linked_amount)}
+                          </button>
+                        )}
+                      </td>
                       <td data-label="Type & Details" className="text-xs">
                         <div className="flex flex-col items-end gap-0.5 sm:items-start">
                         <span className={`badge ${rem.deposit_type === 'Bank' ? 'badge-success' : 'badge-primary'
@@ -780,8 +952,8 @@ const RemittanceDeposit: React.FC = () => {
                         </div>
                       </td>
                       <td data-label="Business Date" className="whitespace-nowrap">{rem.business_date}</td>
-                      <td data-label="Deposit Amount" className="num font-semibold">₹{rem.deposit_amount.toLocaleString()}</td>
-                      <td data-label="Remaining Cash" className="num text-neutral-600">₹{rem.remaining_cash.toLocaleString()}</td>
+                      <td data-label="Deposit Amount" className="num font-semibold">{inr(rem.deposit_amount)}</td>
+                      <td data-label="Remaining Cash" className={`num ${toNum(rem.remaining_cash) < 0 ? 'text-danger-600' : 'text-neutral-600'}`}>{inr(rem.remaining_cash)}</td>
                       <td data-label="Status">
                         <span className={`badge badge-dot ${rem.status === 'Approved'
                           ? 'badge-success'
@@ -791,8 +963,23 @@ const RemittanceDeposit: React.FC = () => {
                           }`}>
                           {rem.status === 'Approved' ? 'Approved' : rem.status === 'Rejected' ? 'Rejected' : 'Pending HO Review'}
                         </span>
+                        <div className="mt-1 text-xs text-neutral-500">
+                          {rem.created_by_name && <div>By: {rem.created_by_name}</div>}
+                          {rem.status !== 'Pending' && rem.approved_by_name && (
+                            <div>{rem.status === 'Rejected' ? 'Rejected' : 'Approved'} by: {rem.approved_by_name}</div>
+                          )}
+                        </div>
                       </td>
                       <td className="actions space-x-1.5">
+                        {Array.isArray(rem.receipts) && rem.receipts.length > 0 && (
+                          <button
+                            onClick={() => setReceiptsModal(rem)}
+                            className="btn btn-secondary btn-sm"
+                            title="Receipts matched to this remittance"
+                          >
+                            Receipts ({rem.receipts.length})
+                          </button>
+                        )}
                         {rem.attachment_path && (
                           <button
                             onClick={() => handleDownloadAttachment(rem.id, rem.remittance_no)}
@@ -818,6 +1005,60 @@ const RemittanceDeposit: React.FC = () => {
           )}
         </div>
       )}
+
+      <Modal
+        open={Boolean(receiptsModal)}
+        onClose={() => setReceiptsModal(null)}
+        title={receiptsModal ? `Receipts in ${receiptsModal.remittance_no}` : ''}
+        size="lg"
+        footer={<button type="button" className="btn btn-secondary" onClick={() => setReceiptsModal(null)}>Close</button>}
+      >
+        {receiptsModal && (
+          <div className="space-y-3">
+            {receiptsModal.has_cancelled_receipts && (
+              <div role="alert" className="alert alert-danger">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  {inr(receiptsModal.cancelled_linked_amount)} of this remittance is matched to receipts that were cancelled afterwards.
+                </span>
+              </div>
+            )}
+            <div className="table-wrap">
+              <table className="data-table table-stack">
+                <thead>
+                  <tr>
+                    <th>Receipt No</th>
+                    <th>Status</th>
+                    <th>Cancellation</th>
+                    <th className="num">Matched Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(receiptsModal.receipts || []).map((rc: any, i: number) => (
+                    <tr key={`${rc.fee_receipt_id}-${i}`}>
+                      <td data-label="Receipt No" data-primary className="font-semibold">{rc.receipt_no}</td>
+                      <td data-label="Status">
+                        <span className={`badge badge-dot ${rc.status === 'I' ? 'badge-danger' : 'badge-success'}`}>
+                          {rc.status === 'I' ? 'Cancelled' : 'Active'}
+                        </span>
+                      </td>
+                      <td data-label="Cancellation" className="text-xs">
+                        {rc.status === 'I' ? (
+                          <div>
+                            <div>{rc.cancelled_at || 'Date not recorded'}</div>
+                            <div className="break-words text-neutral-600">{rc.cancel_reason || 'No reason provided'}</div>
+                          </div>
+                        ) : '-'}
+                      </td>
+                      <td data-label="Matched Amount" className="num font-semibold">{inr(rc.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {printModalData && (
         <div className="modal-overlay no-print">

@@ -6,6 +6,7 @@ import CommandPalette from './CommandPalette';
 import { useNavigationHistory } from '../hooks/useNavigationHistory';
 import { Page } from '../App';
 import { findTrail } from '../navigation';
+import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { EmptyState, ErrorState, PageSkeleton } from '../ui';
 import { InstallBanner, OfflineBanner } from '../pwa/PwaUi';
 
@@ -46,12 +47,14 @@ const SetupSchool = lazyPage(() => import('./SetupSchool'));
 const ClassesManagement = lazyPage(() => import('./ClassesManagement'));
 const AcademicManagement = lazyPage(() => import('./AcademicManagement'));
 const Academics = lazyPage(() => import('./Academics'));
+const HifzAcademic = lazyPage(() => import('./HifzAcademic'));
 const Timetable = lazyPage(() => import('./Timetable'));
 const OnlineClass = lazyPage(() => import('./OnlineClass'));
 const StudentAttendance = lazyPage(() => import('./StudentAttendance'));
 const StudentAdministration = lazyPage(() => import('./StudentAdministration'));
 const ConcessionMaster = lazyPage(() => import('./ConcessionMaster'));
 const StudentConcession = lazyPage(() => import('./StudentConcession'));
+const ApproveConcession = lazyPage(() => import('./ApproveConcession'));
 const UpdateStudentFeeStructure = lazyPage(() => import('./UpdateStudentFeeStructure'));
 const UpdateRebateDate = lazyPage(() => import('./UpdateRebateDate'));
 const DeleteFeeReceipt = lazyPage(() => import('./DeleteFeeReceipt'));
@@ -78,6 +81,7 @@ const SmsCenter = lazyPage(() => import('./SmsCenter'));
 const HRManagement = lazyPage(() => import('./HRManagement'));
 const HRLayout = lazyPage(() => import('./HRLayout'));
 const ReconciliationDashboard = lazyPage(() => import('./ReconciliationDashboard'));
+const FeeReconciliationAudit = lazyPage(() => import('./FeeReconciliationAudit'));
 const RemittanceApprovals = lazyPage(() => import('./RemittanceApprovals'));
 const RemittanceDeposit = lazyPage(() => import('./RemittanceDeposit'));
 const DepartmentMaster = lazyPage(() => import('./DepartmentMaster'));
@@ -101,16 +105,16 @@ const hrPages = [
 
 const financialPages = [
   'fee', 'fee-type', 'class-fee-structure', 'assign-special-fee',
-  'fee-installments', 'take-fee', 'concession-master', 'student-concession',
+  'fee-installments', 'take-fee', 'concession-master', 'student-concession', 'approve-concession',
   'update-student-fee-structure', 'update-rebate-date', 'delete-fee-receipt', 'fee-reports',
   'deleted-receipts', 'fee-concession-report', 'adjust-fee-report',
   'petty-cash', 'petty-cash-report', 'fund-allocation', 'month-wise-ledger', 'petty-cash-approval',
-  'reconciliation-dashboard', 'remittance-approvals', 'remittance-deposit'
+  'reconciliation-dashboard', 'fee-reconciliation-audit', 'remittance-approvals', 'remittance-deposit'
 ];
 
 /** Pages rendered outside the Financial and HR layouts. */
 const generalPages = [
-  'dashboard', 'profile', 'administration', 'academic', 'academics', 'timetable', 'online-class', 'setup',
+  'dashboard', 'profile', 'administration', 'academic', 'academics', 'hifz-academic', 'timetable', 'online-class', 'setup',
   'classes-management', 'student-attendance', 'student-administration', 'configuration', 'document-management',
   'user-management', 'role-permissions', 'franchise-management', 'school-management', 'control-panel',
   'staffsupport', 'sms-center'
@@ -154,6 +158,8 @@ class PageErrorBoundary extends React.Component<{ children: React.ReactNode }, {
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ onLogout, initialPage }) => {
+  // Loads the per-school switches once so menus can show Hifz Academic where it is on.
+  useSchoolSettings();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     try {
@@ -261,6 +267,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout, initialPage }) => {
                     {currentPage === 'take-fee' && <TakeFee navigateTo={navigateTo} />}
                     {currentPage === 'concession-master' && <ConcessionMaster />}
                     {currentPage === 'student-concession' && <StudentConcession />}
+                    {currentPage === 'approve-concession' && <ApproveConcession />}
                     {currentPage === 'update-student-fee-structure' && <UpdateStudentFeeStructure />}
                     {currentPage === 'update-rebate-date' && <UpdateRebateDate />}
                     {currentPage === 'delete-fee-receipt' && <DeleteFeeReceipt />}
@@ -274,6 +281,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout, initialPage }) => {
                     {currentPage === 'month-wise-ledger' && <MonthWiseLedger />}
                     {currentPage === 'petty-cash-approval' && <PettyCashApproval />}
                     {currentPage === 'reconciliation-dashboard' && <ReconciliationDashboard />}
+                    {currentPage === 'fee-reconciliation-audit' && <FeeReconciliationAudit />}
                     {currentPage === 'remittance-approvals' && <RemittanceApprovals />}
                     {currentPage === 'remittance-deposit' && <RemittanceDeposit />}
                   </Suspense>
@@ -308,6 +316,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout, initialPage }) => {
                   {currentPage === 'administration' && <Administration navigateTo={navigateTo} />}
                   {currentPage === 'academic' && <AcademicManagement navigateTo={navigateTo} />}
                   {currentPage === 'academics' && <Academics />}
+                  {currentPage === 'hifz-academic' && <HifzAcademic />}
                   {currentPage === 'timetable' && <Timetable />}
                   {currentPage === 'online-class' && <OnlineClass />}
                   {currentPage === 'setup' && <SetupSchool navigateTo={navigateTo} />}

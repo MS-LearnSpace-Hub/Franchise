@@ -10,6 +10,7 @@ import {
   HistoricalPerformance
 } from '../reportcardtypes';
 import ReportCard from './ReportCard';
+import HifzReportCard from './HifzReportCard';
 import { Filter, RotateCcw, FileText, Printer, Info } from 'lucide-react';
 import { Alert, EmptyState, LoadingState } from '../ui';
 
@@ -17,7 +18,18 @@ import { Alert, EmptyState, LoadingState } from '../ui';
 
 // API_BASE_URL is now handled by the api instance
 
-const StudentReportCard: React.FC = () => {
+interface StudentReportCardProps {
+  /**
+   * Which report card template to print.
+   *  - 'standard' (default): the Academics report card, used by every school.
+   *  - 'hifz': the Hifz report card, opened only from the Hifz Academic module.
+   * The two are separate templates and are never mixed.
+   */
+  template?: 'standard' | 'hifz';
+}
+
+const StudentReportCard: React.FC<StudentReportCardProps> = ({ template = 'standard' }) => {
+  const Card = template === 'hifz' ? HifzReportCard : ReportCard;
   // ============== PRINT STYLES ==============
   React.useEffect(() => {
     // Add print-specific styles
@@ -796,12 +808,12 @@ const StudentReportCard: React.FC = () => {
 
           {/* Render single student report */}
           {data && (
-            <ReportCard data={data} />
+            <Card data={data} />
           )}
 
           {/* Render all students reports */}
           {allStudentsData.length > 0 && allStudentsData.map((studentData, index) => (
-            <ReportCard key={index} data={studentData} />
+            <Card key={index} data={studentData} />
           ))}
         </div>
       )}

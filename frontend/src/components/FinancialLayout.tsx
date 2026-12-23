@@ -15,7 +15,8 @@ const FinancialLayout: React.FC<FinancialLayoutProps> = ({ children, currentPage
     const { user, hasPermission } = useAuth();
     const canAccess = (permission?: string) => {
         if (!permission) return true;
-        return hasPermission(permission, 'read');
+        // Several codes separated by commas: any one grants access (same rule as navigation.tsx).
+        return permission.split(',').some((code) => hasPermission(code.trim(), 'read'));
     };
 
     const menuItems = [
@@ -60,16 +61,18 @@ const FinancialLayout: React.FC<FinancialLayoutProps> = ({ children, currentPage
                 { name: 'Month Wise Ledger', page: 'month-wise-ledger' as Page, icon: <ChartBarIcon className="w-4 h-4" />, permission: 'fees.fee.petty-cash-monthly-expenses' },
                 { name: 'Petty Cash Approval', page: 'petty-cash-approval' as Page, icon: <DocumentReportIcon className="w-4 h-4" />, permission: 'fees.fee.petty-cash-approval' },
                 { name: 'Reconciliation Dashboard', page: 'reconciliation-dashboard' as Page, icon: <ChartBarIcon className="w-4 h-4" />, permission: 'fees.fee.reconciliation-dashboard' },
+                { name: 'Fee Reconciliation Audit', page: 'fee-reconciliation-audit' as Page, icon: <DocumentReportIcon className="w-4 h-4" />, permission: 'fees.fee.fee-reconciliation-audit' },
             ]
         },
         {
             name: 'Concessions',
             id: 'concessions',
             icon: <UserIcon className="w-5 h-5" />,
-            permission: 'fees.fee.concession-master',
+            permission: 'fees.fee.concession-master,fees.fee.concession-approval',
             subItems: [
                 { name: 'Concession Template', page: 'concession-master' as Page, icon: <DocumentIcon className="w-4 h-4" />, permission: 'fees.fee.concession-master' },
                 { name: 'Set Student Concession', page: 'student-concession' as Page, icon: <UserIcon className="w-4 h-4" />, permission: 'administration.student.student-concession' },
+                { name: 'Approve Concession', page: 'approve-concession' as Page, icon: <DocumentReportIcon className="w-4 h-4" />, permission: 'fees.fee.concession-approval' },
             ]
         }
     ];

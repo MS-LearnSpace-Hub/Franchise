@@ -5,6 +5,7 @@ import FeeReceipt from './FeeReceipt';
 import { Page } from '../App';
 import { useAuth } from '../contexts/AuthContext';
 import { EmptyState, notify } from '../ui';
+import { generateIdempotencyKey, getApiErrorCode, getApiErrorMessage, normalizePaymentAllocations } from '../utils/feeCalculations';
 
 // Removed monthOrder in favor of Sr based dynamic grouping
 
@@ -124,6 +125,8 @@ interface FeeInstallment {
     month?: string;
     concession?: number;
     due_date?: string;
+    /** Sum of concession requests still waiting for approval on this installment. */
+    pending_concession_requested?: number;
 }
 
 interface ConcessionItem {
@@ -218,7 +221,14 @@ const InstallmentRow: React.FC<{
                 )}
             </td>
             <td className="border-b border-neutral-200 px-2 py-2 text-center text-sm tabular-nums text-neutral-600">{sr}</td>
-            <td className="border-b border-neutral-200 px-2 py-2 text-sm text-neutral-900">{title}</td>
+            <td className="border-b border-neutral-200 px-2 py-2 text-sm text-neutral-900">
+                {title}
+                {Number(installment.pending_concession_requested || 0) > 0 && (
+                    <span className="badge badge-warning ml-2 align-middle">
+                        Pending Conc. Req: ₹{Number(installment.pending_concession_requested).toLocaleString('en-IN')}
+                    </span>
+                )}
+            </td>
             <td className="border-b border-neutral-200 px-2 py-2 text-xs text-neutral-600">{details}</td>
         </tr>
     );
@@ -257,6 +267,11 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
     const [showHistory, setShowHistory] = useState(false);
     const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
     const [showCancelled, setShowCancelled] = useState(false);
+
+    // One key per payment attempt. It is kept across a failed or timed-out submit so that a retry
+    // of the same payment is replayed by the server instead of being posted twice.
+    const [idempotencyKey, setIdempotencyKey] = useState(() => generateIdempotencyKey());
+    const [isCollectingFee, setIsCollectingFee] = useState(false);
 
     const fetchPaymentHistory = async () => {
         if (!selectedStudent) return;
@@ -714,6 +729,7 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
         setChequeNo('');
         setBankName('');
         setChequeDate('');
+        setIdempotencyKey(generateIdempotencyKey());
     };
 
     const handleTakeFee = async () => {
@@ -727,6 +743,29 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
             notify('Please enter a paying amount greater than 0.', 'warning');
             return;
         }
+
+        if (isCollectingFee) return;
+        setIsCollectingFee(true);
+
+        const globalBranch = localStorage.getItem('currentBranch') || 'All';
+        const branchParam =
+            globalBranch === "All Branches" || globalBranch === "All" ? "All" : globalBranch;
+
+        const refreshStudentBalances = async () => {
+            const params = new URLSearchParams();
+            if (selectedClass) params.append('class', selectedClass);
+            if (selectedSection) params.append('section', selectedSection);
+            params.append("branch", branchParam);
+
+            const stResponse = await api.get(`/fees/students?${params}`);
+            const stData = stResponse.data;
+            setStudents(Array.isArray(stData) ? stData : stData.students || []);
+
+            const instResponse = await api.get(
+                `/fees/student-details/${selectedStudent.student_id}?branch=${branchParam}`
+            );
+            setInstallments(instResponse.data.installments || []);
+        };
 
         try {
             const feeAllocations = selectedItems.map((item: FeeInstallment) => {
@@ -749,30 +788,59 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
                 return;
             }
 
-            const globalBranch = localStorage.getItem('currentBranch') || 'All';
-            const branchParam =
-                globalBranch === "All Branches" || globalBranch === "All" ? "All" : globalBranch;
             const response = await api.post(`/fees/payment?branch=${branchParam}`, {
                 student_id: selectedStudent.student_id,
-                amount_paid: totalToPay,
+                amount_paid: totalToPay.toFixed(2),
+                idempotency_key: idempotencyKey,
                 payment_mode: paymentMode,
                 payment_date: paymentDate,
                 note: paymentNote,
                 receipt_no: schoolReceiptNo,
+                external_transaction_reference: transactionId,
+                external_transaction_description: transactionIdDescription,
                 transaction_id: transactionId,
                 transaction_id_description: transactionIdDescription,
                 cheque_no: chequeNo,
                 bank_name: bankName,
                 cheque_date: chequeDate,
-                fee_allocations: activeAllocations
+                // One line per student_fee_id, amounts as 2-decimal strings.
+                fee_allocations: normalizePaymentAllocations(activeAllocations)
             });
 
             const realReceiptNo = response.data.receipt_no;
+            const isReplay = response.data.idempotent_replay === true;
+            // The attempt is settled on the server: the next payment needs its own key.
+            setIdempotencyKey(generateIdempotencyKey());
 
-            // Send fee receipt SMS
+            if (isReplay && response.data.lifecycle_status && response.data.lifecycle_status !== 'POSTED') {
+                // The same submission was recorded earlier and that receipt has since been cancelled.
+                notify(
+                    `This payment was already recorded as receipt ${realReceiptNo}, which has since been cancelled. No new payment was taken. Review the balances and collect again if needed.`,
+                    'warning',
+                    { duration: 0 }
+                );
+                await refreshStudentBalances();
+                return;
+            }
+            if (isReplay) {
+                notify(
+                    `This payment was already recorded as receipt ${realReceiptNo}. It has not been charged again.`,
+                    'info',
+                    { duration: 0 }
+                );
+            }
+            if (response.data.reconciliation_warning) {
+                notify(
+                    'Payment recorded. Note: one or more installments have a historical ledger discrepancy flagged for Admin reconciliation.',
+                    'warning',
+                    { duration: 0 }
+                );
+            }
+
+            // Send fee receipt SMS (not repeated when the server replayed an earlier submission)
             try {
                 const phone = selectedStudent.fatherPhone;
-                if (phone) {
+                if (phone && !isReplay) {
                     await api.post('/sms/send-fee-receipt', {
                         phone: String(phone).replace('+91', '').trim(),
                         paid_amount: totalToPay,
@@ -841,22 +909,55 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
             setReceiptData(data);
             setShowReceipt(true);
 
-            const params = new URLSearchParams();
-            if (selectedClass) params.append('class', selectedClass);
-            if (selectedSection) params.append('section', selectedSection);
-            params.append("branch", branchParam);
-
-            const stResponse = await api.get(`/fees/students?${params}`);
-            const stData = stResponse.data;
-            setStudents(Array.isArray(stData) ? stData : stData.students || []);
-
-            const instResponse = await api.get(
-                `/fees/student-details/${selectedStudent.student_id}?branch=${branchParam}`
-            );
-            setInstallments(instResponse.data.installments || []);
+            try {
+                await refreshStudentBalances();
+            } catch (refreshError) {
+                console.error('Payment succeeded, but balance refresh failed:', refreshError);
+                notify(
+                    'Payment was recorded, but student balances could not be refreshed. Please reload or re-select the student.',
+                    'warning',
+                    { duration: 0 }
+                );
+            }
         } catch (error: any) {
             console.error('Error recording payment:', error);
-            notify(error.response?.data?.error || "Failed to record payment", 'error', { duration: 0 });
+            const errorCode = getApiErrorCode(error);
+            const serverMessage = getApiErrorMessage(error, '');
+            if (errorCode === 'IDEMPOTENCY_KEY_CONFLICT') {
+                // An earlier submit of this attempt did reach the server, and the form was changed
+                // before retrying. Show what was actually recorded instead of posting a second receipt.
+                setIdempotencyKey(generateIdempotencyKey());
+                notify(
+                    `${serverMessage} A payment from this screen was already recorded before the details were changed. Balances have been reloaded; check the payment history before collecting again.`,
+                    'error',
+                    { duration: 0 }
+                );
+                try {
+                    await refreshStudentBalances();
+                } catch (refreshError) {
+                    console.error('Balance refresh failed:', refreshError);
+                }
+            } else if (!error.response) {
+                // No answer from the server: the payment may or may not have been saved.
+                // The key is kept, so pressing Collect Fee again cannot create a second receipt.
+                notify(
+                    'No response from the server, so it is not known whether the payment was saved. Press Collect Fee again without changing anything: it will not be charged twice.',
+                    'error',
+                    { duration: 0 }
+                );
+            } else {
+                notify(serverMessage || "Failed to record payment", 'error', { duration: 0 });
+                if (errorCode === 'INSUFFICIENT_FEE_BALANCE' || errorCode === 'STUDENT_FEE_NOT_FOUND' || errorCode === 'CANNOT_REDUCE_BELOW_COLLECTED' || errorCode === 'INVALID_CONCESSION') {
+                    // The balances on screen are stale (for example a concession was approved meanwhile).
+                    try {
+                        await refreshStudentBalances();
+                    } catch (refreshError) {
+                        console.error('Balance refresh failed:', refreshError);
+                    }
+                }
+            }
+        } finally {
+            setIsCollectingFee(false);
         }
     };
 
@@ -1309,9 +1410,9 @@ const TakeFee: React.FC<{ navigateTo?: (page: Page) => void }> = () => {
                                 type="button"
                                 onClick={handleTakeFee}
                                 className="btn btn-primary btn-lg sm:min-h-[2.5rem]"
-                                disabled={!selectedStudent}
+                                disabled={!selectedStudent || isCollectingFee}
                             >
-                                Collect Fee
+                                {isCollectingFee ? 'Processing...' : 'Collect Fee'}
                             </button>
                             <button
                                 type="button"

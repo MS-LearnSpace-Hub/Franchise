@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
 import { Save, Edit, FileDown, Upload, ChevronDown } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { Alert, notify } from "../ui";
@@ -29,6 +30,8 @@ interface MarksData {
 }
 
 const MarksEntryAllSubjects: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // --- State ---
     const [academicYear, setAcademicYear] = useState<string>("");
     const [branches, setBranches] = useState<any[]>([]);
@@ -437,9 +440,7 @@ const MarksEntryAllSubjects: React.FC = () => {
                             className="select"
                         >
                             <option value="All">All Types</option>
-                            <option value="Academic">Academic</option>
-                            <option value="Deeniyath">Deeniyath</option>
-                            <option value="Non-Scholastic">Non-Scholastic</option>
+                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
                             {/* Dynamic types? Maybe in future */}
                         </select>
                     </div>

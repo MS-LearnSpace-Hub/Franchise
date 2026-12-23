@@ -17,6 +17,7 @@ export type Page =
   | "administration"
   | "academic"
   | "academics"
+  | "hifz-academic"
   | "timetable"
   | "online-class"
   | "setup"
@@ -25,6 +26,7 @@ export type Page =
   | "student-administration"
   | "concession-master"
   | "student-concession"
+  | "approve-concession"
   | "update-student-fee-structure"
   | "update-rebate-date"
   | "delete-fee-receipt"
@@ -68,6 +70,7 @@ export type Page =
   | 'hr-staff-update-list'
   | 'staff-profile'
   | 'reconciliation-dashboard'
+  | 'fee-reconciliation-audit'
   | 'remittance-approvals'
   | 'remittance-deposit';
 

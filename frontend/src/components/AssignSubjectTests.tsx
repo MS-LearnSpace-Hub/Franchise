@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
 import { Copy, Save } from "lucide-react";
 import CopySubjectTestModal from "./CopySubjectTestModal";
 import { EmptyState, LoadingState, notify } from "../ui";
@@ -19,6 +20,8 @@ interface DropdownItem {
 }
 
 export default function AssignSubjectTests() {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     /* ---------------- STATE ---------------- */
     const [filters, setFilters] = useState({
         academic_year_id: localStorage.getItem("academicYear") || "",
@@ -300,9 +303,7 @@ export default function AssignSubjectTests() {
                             onChange={e => setFilters({ ...filters, subject_type: e.target.value })}
                         >
                             <option value="">All Types</option>
-                            <option value="Academic">Academic</option>
-                            <option value="Deeniyath">Deeniyath</option>
-                            <option value="Non-Scholastic">Non-Scholastic</option>
+                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
                         </select>
                     </div>
                 </div>

@@ -3,6 +3,7 @@ import api from '../api';
 import { PencilIcon, TrashIcon, RefreshIcon } from './icons';
 import { ClipboardList } from 'lucide-react';
 import { EmptyState, Modal, PageHeader, confirmDialog, notify } from '../ui';
+import { getApiErrorCode, getApiErrorMessage } from '../utils/feeCalculations';
 
 interface FeeInstallment {
     sr: number;
@@ -131,6 +132,16 @@ const UpdateStudentFeeStructure: React.FC = () => {
         }
     };
 
+    // The fee service answers with { error, error_code }. Show its message as sent, and reload
+    // the installments when the code says the rows on screen are out of date.
+    const notifyFeeError = (error: any, fallback: string) => {
+        notify(getApiErrorMessage(error, fallback), 'error', { duration: 0 });
+        const errorCode = getApiErrorCode(error);
+        if (errorCode === 'STUDENT_FEE_NOT_FOUND' || errorCode === 'CANNOT_REDUCE_BELOW_COLLECTED' || errorCode === 'CANNOT_DELETE_PAID_FEE') {
+            fetchInstallments();
+        }
+    };
+
     const handleUpdateFee = async (id: number, totalFee: number, concession: number) => {
         try {
             await api.put(`/fees/student-fee/${id}`, {
@@ -141,7 +152,7 @@ const UpdateStudentFeeStructure: React.FC = () => {
             setEditingFee(null);
             notify('Fee updated successfully', 'success');
         } catch (error: any) {
-            notify(error.response?.data?.error || 'Failed to update fee', 'error');
+            notifyFeeError(error, 'Failed to update fee');
         }
     };
 
@@ -152,7 +163,7 @@ const UpdateStudentFeeStructure: React.FC = () => {
             fetchInstallments();
             notify('Fee deleted successfully', 'success');
         } catch (error: any) {
-            notify(error.response?.data?.error || 'Failed to delete fee', 'error');
+            notifyFeeError(error, 'Failed to delete fee');
         }
     };
 
@@ -169,7 +180,7 @@ const UpdateStudentFeeStructure: React.FC = () => {
             setShowAddModal(false);
             notify('Fee added successfully', 'success');
         } catch (error: any) {
-            notify(error.response?.data?.error || 'Failed to add fee', 'error');
+            notifyFeeError(error, 'Failed to add fee');
         }
     };
 
@@ -186,7 +197,7 @@ const UpdateStudentFeeStructure: React.FC = () => {
             setShowAssignStandardModal(false);
             notify('Standard fees assigned successfully', 'success');
         } catch (error: any) {
-            notify(error.response?.data?.error || 'Failed to assign standard fees', 'error');
+            notifyFeeError(error, 'Failed to assign standard fees');
         }
     };
 

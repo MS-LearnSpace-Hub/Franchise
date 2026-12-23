@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Menu } from 'lucide-react';
 import { Page } from '../App';
 import { useAuth } from '../contexts/AuthContext';
-import { findTrail, getVisibleSections } from '../navigation';
+import { findTrail, getVisibleSections, useNavFeatures } from '../navigation';
 
 interface MobileNavProps {
   currentPage: Page;
@@ -17,9 +17,11 @@ interface MobileNavProps {
  */
 const MobileNav: React.FC<MobileNavProps> = ({ currentPage, navigateTo, onOpenMenu, menuOpen }) => {
   const { hasPermission } = useAuth();
+  const navFeatures = useNavFeatures();
   const tabs = useMemo(
     () => getVisibleSections(hasPermission).filter((section) => section.placement === 'main').slice(0, 4),
-    [hasPermission]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasPermission, navFeatures]
   );
   const activeSectionId = findTrail(currentPage).section?.id;
 

@@ -9,23 +9,29 @@ import {
     LateFeeDueReport,
     SearchStudentReport
 } from './FeeReportComponents';
+import FeeDueReports from './FeeDueReports';
+import FeeConsolidatedReport from './FeeConsolidatedReport';
 import FeeReceipt from './FeeReceipt';
 import api from '../api';
 import { LoadingState, notify } from '../ui';
+import { useAuth } from '../contexts/AuthContext';
 
 const FeeReports: React.FC = () => {
+    const { hasPermission } = useAuth();
     const [activeTab, setActiveTab] = useState('today');
     const [receiptData, setReceiptData] = useState<any>(null);
     const [loadingReceipt, setLoadingReceipt] = useState(false);
     const [error, setError] = useState('');
 
-    const handleViewReceipt = async (receiptNo: string) => {
+    const handleViewReceipt = async (receiptNo: string, studentIdParam?: number) => {
         try {
             setLoadingReceipt(true);
             setError('');
 
             // 1. Fetch the raw receipt data (flat list of payments)
-            const res = await api.get(`/reports/fees/receipt/${receiptNo}`);
+            const res = await api.get(`/reports/fees/receipt/${encodeURIComponent(receiptNo)}`, {
+                params: typeof studentIdParam === 'number' ? { student_id: studentIdParam } : undefined,
+            });
             const payments = res.data.items || [];
 
             if (payments.length === 0) {
@@ -123,7 +129,9 @@ const FeeReports: React.FC = () => {
             setReceiptData(formattedData);
         } catch (err: any) {
             console.error(err);
-            notify(err.response?.data?.error || 'Failed to load receipt', 'error');
+            notify(err.response
+                ? (err.response.data?.error || 'Failed to load receipt')
+                : 'Could not reach the server. Check your connection and try again.', 'error');
         } finally {
             setLoadingReceipt(false);
         }
@@ -136,8 +144,10 @@ const FeeReports: React.FC = () => {
         { id: 'class', label: 'Class Wise' },
         { id: 'installment', label: 'Installment Wise' },
         { id: 'due', label: 'Due Report' },
+        ...(hasPermission('fees.fee.standard-due-report', 'read') ? [{ id: 'standard-due', label: 'Standard Due' }] : []),
         { id: 'late-due', label: 'Late Fee Due' },
         { id: 'search', label: 'Search Student' },
+        ...(hasPermission('fees.fee.consolidated-fee-report', 'read') ? [{ id: 'consolidate', label: 'Consolidated' }] : []),
     ];
 
     return (
@@ -180,6 +190,8 @@ const FeeReports: React.FC = () => {
                 {activeTab === 'class' && <ClassWiseReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'installment' && <InstallmentWiseReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'due' && <DueReport />}
+                {activeTab === 'standard-due' && <FeeDueReports />}
+                {activeTab === 'consolidate' && <FeeConsolidatedReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'late-due' && <LateFeeDueReport />}
                 {activeTab === 'search' && <SearchStudentReport onViewReceipt={handleViewReceipt} />}
             </div>

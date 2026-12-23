@@ -4,7 +4,9 @@ import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { useAuth } from '../contexts/AuthContext';
 import { Alert, EmptyState, LoadingState } from '../ui';
-import AttendanceMobileView from './hr/AttendanceMobileView';
+import AttendanceStaffDetail from './hr/AttendanceStaffDetail';
+import AttendanceTeamView from './hr/AttendanceTeamView';
+import { groupByStaff } from './hr/attendanceModel';
 
 const generateMonthOptions = () => {
   const options = [];
@@ -250,6 +252,9 @@ const HRAttendanceSummary: React.FC = () => {
     return Array.from(map.values());
   }, [records, datesInMonth.length]);
 
+  // Per-person month figures for the summary views (same records, nothing refetched).
+  const staffList = useMemo(() => groupByStaff(records), [records]);
+
   const formatTime12h = (timeStr: string | null) => {
     if (!timeStr) return '-';
     const [h, m] = timeStr.split(':');
@@ -265,85 +270,9 @@ const HRAttendanceSummary: React.FC = () => {
     return '';
   };
 
-  return (
-    <div>
-      <div className="page-header">
-        <div className="min-w-0">
-          <h1 className="page-title">Attendance Summary</h1>
-          <p className="page-subtitle">Daily in and out times for each staff member in the selected month.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <button
-            onClick={exportToExcel}
-            disabled={loading || groupedData.length === 0}
-            className="btn btn-secondary w-full sm:w-auto"
-          >
-            Download Excel
-          </button>
-          <button
-            onClick={async () => {
-              try {
-                setIsSyncing(true);
-                await hr.processAttendanceSync();
-                await fetchAttendance();
-              } catch (err: any) {
-                setError(err.message || 'Failed to process sync');
-              } finally {
-                setIsSyncing(false);
-              }
-            }}
-            disabled={isSyncing || loading}
-            className="btn btn-primary w-full sm:w-auto"
-          >
-            {isSyncing ? 'Processing...' : 'Process & Refresh'}
-          </button>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        {/* Filters */}
-        <div className="card grid grid-cols-2 gap-3 p-3 sm:p-4 lg:grid-cols-3">
-          <div className="col-span-2 lg:col-span-1">
-            <label htmlFor="att-summary-month" className="label">-Select- Month</label>
-            <select id="att-summary-month" value={selectedMonth} onChange={handleMonthChange} className="select">
-              <option value="">-Select-</option>
-              {monthOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-          {/* Staff viewing their own attendance cannot change this field, so it is left out on phones. */}
-          <div className={!isManager ? 'max-md:hidden' : 'max-xs:col-span-2'}>
-            <label htmlFor="att-summary-employee" className="label">Employee Search</label>
-            <input id="att-summary-employee" type="text" name="employee" placeholder="Name or ID..." value={filters.employee} onChange={handleFilterChange} disabled={!isManager} className={`input ${!isManager ? 'bg-neutral-100 cursor-not-allowed' : ''}`} />
-          </div>
-          <div>
-            <label htmlFor="att-summary-status" className="label">Status</label>
-            <select id="att-summary-status" name="status" value={filters.status} onChange={handleFilterChange} className="select">
-              <option value="ALL">All Statuses</option>
-              <option value="PRESENT">Present</option>
-              <option value="ABSENT">Absent</option>
-              <option value="HALF_DAY">Half Day</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Main Grid Table */}
-        <div>
-          {loading ? (
-            <div className="card"><LoadingState label="Loading attendance data..." /></div>
-          ) : error ? (
-            <Alert tone="danger">{error}</Alert>
-          ) : groupedData.length === 0 ? (
-            <div className="card"><EmptyState title="No attendance records found for the selected period." /></div>
-          ) : (
-            <>
-            {/* Phones: month summary and day-by-day list */}
-            <div className="md:hidden">
-              <AttendanceMobileView records={records} dateFrom={filters.date_from} dateTo={filters.date_to} />
-            </div>
-            {/* Tablet and desktop: full grid */}
-            <div className="table-wrap hidden max-h-[calc(100dvh-15rem)] min-h-[16rem] overflow-y-auto md:block">
+  // The classic wide table: one In and one Out column per day.
+  const timesTable = (
+            <div className="table-wrap max-h-[calc(100dvh-15rem)] min-h-[16rem] overflow-y-auto">
               <table className="w-full text-xs text-center whitespace-nowrap table-fixed border-collapse" style={{ minWidth: 'max-content' }}>
                 <thead className="bg-neutral-50 text-neutral-800 font-bold border-b border-neutral-300 sticky top-0 z-10">
                   <tr>
@@ -436,6 +365,105 @@ const HRAttendanceSummary: React.FC = () => {
                 </tbody>
               </table>
             </div>
+  );
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="min-w-0">
+          <h1 className="page-title">{isManager ? 'Attendance Summary' : 'My Attendance'}</h1>
+          <p className="page-subtitle">
+            {isManager
+              ? 'Month figures, today\'s position and day-by-day attendance for every staff member.'
+              : 'Your attendance, in and out times and working hours for the selected month.'}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <button
+            onClick={exportToExcel}
+            disabled={loading || groupedData.length === 0}
+            className="btn btn-secondary w-full sm:w-auto"
+          >
+            Download Excel
+          </button>
+          <button
+            onClick={async () => {
+              try {
+                setIsSyncing(true);
+                await hr.processAttendanceSync();
+                await fetchAttendance();
+              } catch (err: any) {
+                setError(err.message || 'Failed to process sync');
+              } finally {
+                setIsSyncing(false);
+              }
+            }}
+            disabled={isSyncing || loading}
+            className="btn btn-primary w-full sm:w-auto"
+          >
+            {isSyncing ? 'Processing...' : 'Process & Refresh'}
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {/* Filters */}
+        <div className={`card grid grid-cols-2 gap-3 p-3 sm:p-4 ${isManager ? 'lg:grid-cols-3' : ''}`}>
+          <div className={isManager ? 'col-span-2 lg:col-span-1' : ''}>
+            <label htmlFor="att-summary-month" className="label">Month</label>
+            <select id="att-summary-month" value={selectedMonth} onChange={handleMonthChange} className="select">
+              <option value="">-Select-</option>
+              {monthOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </div>
+          {/* Staff viewing their own attendance cannot change this field, so it is left out. */}
+          <div className={!isManager ? 'hidden' : 'max-xs:col-span-2'}>
+            <label htmlFor="att-summary-employee" className="label">Employee Search</label>
+            <input id="att-summary-employee" type="text" name="employee" placeholder="Name or ID..." value={filters.employee} onChange={handleFilterChange} disabled={!isManager} className={`input ${!isManager ? 'bg-neutral-100 cursor-not-allowed' : ''}`} />
+          </div>
+          <div>
+            <label htmlFor="att-summary-status" className="label">Status</label>
+            <select id="att-summary-status" name="status" value={filters.status} onChange={handleFilterChange} className="select">
+              <option value="ALL">All Statuses</option>
+              <option value="PRESENT">Present</option>
+              <option value="ABSENT">Absent</option>
+              <option value="HALF_DAY">Half Day</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Main Grid Table */}
+        <div className="space-y-4">
+          {loading ? (
+            <div className="card"><LoadingState label="Loading attendance data..." /></div>
+          ) : error ? (
+            <Alert tone="danger">{error}</Alert>
+          ) : groupedData.length === 0 ? (
+            <div className="card"><EmptyState title="No attendance records found for the selected period." /></div>
+          ) : (
+            <>
+              {filters.status !== 'ALL' && (
+                <Alert tone="warning">
+                  Only {filters.status.replace('_', ' ').toLowerCase()} days are loaded, so the figures below count those days only.
+                  Choose "All Statuses" for the full month.
+                </Alert>
+              )}
+              {isManager ? (
+                <AttendanceTeamView
+                  staffList={staffList}
+                  dateFrom={filters.date_from}
+                  dateTo={filters.date_to}
+                  timesTable={timesTable}
+                />
+              ) : (
+                <div className="space-y-6">
+                  {staffList.map((staff) => (
+                    <AttendanceStaffDetail key={staff.employee_id} staff={staff} dateFrom={filters.date_from} dateTo={filters.date_to} />
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>

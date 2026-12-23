@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import FeeReceipt from './FeeReceipt';
 import { TrashIcon, PrinterIcon, RefreshIcon } from './icons';
 import { EmptyState, LoadingState, Modal, notify } from '../ui';
+import { getApiErrorCode, getApiErrorMessage } from '../utils/feeCalculations';
 
 interface FeeItem {
     payment_id: number;
@@ -265,7 +266,7 @@ const DeleteFeeReceipt: React.FC = () => {
             setCurrentPage(1); // Reset to page 1 on new search
         } catch (err: any) {
             console.error("Error searching receipts:", err);
-            setError(err.response?.data?.error || "Failed to fetch fee receipts");
+            setError(getApiErrorMessage(err, "Failed to fetch fee receipts"));
         } finally {
             setLoading(false);
         }
@@ -330,7 +331,16 @@ const DeleteFeeReceipt: React.FC = () => {
             fetchReceipts();
         } catch (err: any) {
             console.error("Error cancelling receipt:", err);
-            notify(err.response?.data?.error || "Failed to cancel receipt.", 'error');
+            // The fee service answers with { error, error_code }. Its message names the exact
+            // blocker (remitted cash, linked remittance, locked record), so it stays on screen
+            // until dismissed.
+            const errorCode = getApiErrorCode(err);
+            notify(getApiErrorMessage(err, "Failed to cancel receipt."), 'error', { duration: 0 });
+            if (errorCode === 'ALREADY_CANCELLED' || errorCode === 'RECEIPT_NOT_FOUND') {
+                // The list on screen is out of date: close the dialog and reload it.
+                setReceiptToCancel(null);
+                fetchReceipts();
+            }
         } finally {
             setIsCancelling(false);
         }
@@ -400,7 +410,7 @@ const DeleteFeeReceipt: React.FC = () => {
             setReceiptDataForPrint(formatted);
         } catch (err: any) {
             console.error("Error loading receipt for print:", err);
-            notify(err.response?.data?.error || "Failed to load receipt details.", 'error');
+            notify(getApiErrorMessage(err, "Failed to load receipt details."), 'error');
         } finally {
             setLoadingReceiptData(false);
         }

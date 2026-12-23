@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   BookOpen,
@@ -36,7 +37,41 @@ export interface NavLeaf {
   resolvePage?: (can: PermissionCheck) => Page;
   /** Extra words matched by quick search. */
   keywords?: string;
+  /** Shown only for schools that have this feature switched on. */
+  feature?: NavFeature;
 }
+
+/* --------------------------------------------------------------------------
+   Per-school features
+   --------------------------------------------------------------------------
+   Some entries (Hifz Academic) exist only for schools that switched the
+   feature on in School Management. useSchoolSettings publishes the flags
+   here; menus re-read them through useNavFeatures(). */
+export type NavFeature = 'hifz';
+
+const FEATURE_KEY = 'ls.feature.';
+const FEATURE_EVENT = 'ls:nav-features';
+
+export const isFeatureOn = (feature?: NavFeature): boolean =>
+  !feature || localStorage.getItem(FEATURE_KEY + feature) === '1';
+
+export const setNavFeature = (feature: NavFeature, on: boolean): void => {
+  const next = on ? '1' : '0';
+  if (localStorage.getItem(FEATURE_KEY + feature) === next) return;
+  localStorage.setItem(FEATURE_KEY + feature, next);
+  window.dispatchEvent(new Event(FEATURE_EVENT));
+};
+
+/** Changes whenever a feature flag changes; use it as a memo dependency. */
+export const useNavFeatures = (): number => {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setVersion((v) => v + 1);
+    window.addEventListener(FEATURE_EVENT, bump);
+    return () => window.removeEventListener(FEATURE_EVENT, bump);
+  }, []);
+  return version;
+};
 
 export interface NavGroup {
   id: string;
@@ -85,6 +120,7 @@ export const navSections: NavSection[] = [
         title: 'Modules',
         items: [
           { id: 'academics', title: 'Academics', page: 'academics', keywords: 'marks exam subjects report card grading tests' },
+          { id: 'hifz-academic', title: 'Hifz Academic', page: 'hifz-academic', permission: 'academics.hifz.hifz-academic,academics.hifz.progress-entry,academics.hifz.rewards,academics.hifz.target-settings,academics.hifz.reward-settings', feature: 'hifz', keywords: 'hifz para progress rewards target nazira quran' },
           { id: 'timetable', title: 'Time Table', page: 'timetable', keywords: 'schedule periods' },
           { id: 'online-class', title: 'Online Class', page: 'online-class', keywords: 'meeting live class' },
         ],
@@ -142,15 +178,17 @@ export const navSections: NavSection[] = [
           { id: 'month-wise-ledger', title: 'Month Wise Ledger', page: 'month-wise-ledger', permission: 'fees.fee.petty-cash-monthly-expenses' },
           { id: 'petty-cash-approval', title: 'Petty Cash Approval', page: 'petty-cash-approval', permission: 'fees.fee.petty-cash-approval' },
           { id: 'reconciliation-dashboard', title: 'Reconciliation Dashboard', page: 'reconciliation-dashboard', permission: 'fees.fee.reconciliation-dashboard' },
+          { id: 'fee-reconciliation-audit', title: 'Fee Reconciliation Audit', page: 'fee-reconciliation-audit', permission: 'fees.fee.fee-reconciliation-audit', keywords: 'audit discrepancy mismatch ledger correction adjustment orphan payment' },
         ],
       },
       {
         id: 'concessions',
         title: 'Concessions',
-        permission: 'fees.fee.concession-master',
+        permission: 'fees.fee.concession-master,fees.fee.concession-approval',
         items: [
           { id: 'concession-master', title: 'Concession Template', page: 'concession-master', permission: 'fees.fee.concession-master' },
           { id: 'student-concession', title: 'Set Student Concession', page: 'student-concession', permission: 'administration.student.student-concession' },
+          { id: 'approve-concession', title: 'Approve Concession', page: 'approve-concession', permission: 'fees.fee.concession-approval', keywords: 'approve reject cancel concession request' },
         ],
       },
     ],
@@ -311,7 +349,7 @@ export const getVisibleSections = (can: PermissionCheck): VisibleSection[] =>
       ...section,
       groups: (section.groups ?? [])
         .filter((group) => canAccess(can, group.permission))
-        .map((group) => ({ ...group, items: group.items.filter((item) => canAccess(can, item.permission)) }))
+        .map((group) => ({ ...group, items: group.items.filter((item) => isFeatureOn(item.feature) && canAccess(can, item.permission)) }))
         .filter((group) => group.items.length > 0),
     }));
 

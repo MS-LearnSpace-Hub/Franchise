@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../api';
+import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { Edit, Trash2, Plus, Save, RotateCcw, AlertCircle, Check, X, Copy } from 'lucide-react';
 import { EmptyState, notify, confirmDialog } from '../ui';
 
@@ -24,9 +25,20 @@ const SCALE_FOR_LABELS: Record<string, string> = {
     ACADEMIC_TOTAL: 'Academic Total',
     DEENIYATH_TOTAL: 'Deeniyath Total',
     NON_SCHOLASTIC_TOTAL: 'Non-Scholastic Total',
+    HIFZ_TOTAL: 'Hifz Total',
+};
+
+// Which subject category each group-total scale belongs to.
+const TOTAL_CATEGORY: Record<string, string> = {
+    ACADEMIC_TOTAL: 'Academic',
+    DEENIYATH_TOTAL: 'Deeniyath',
+    NON_SCHOLASTIC_TOTAL: 'Non-Scholastic',
+    HIFZ_TOTAL: 'Hifz',
 };
 
 const GradeScaleManager: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // Context
     const [academicYear, setAcademicYear] = useState<string>('');
     const [branch, setBranch] = useState<string>('');
@@ -462,7 +474,9 @@ const GradeScaleManager: React.FC = () => {
                                 <div>
                                     <label htmlFor="gsm-scale-for" className="label">Scale for</label>
                                     <select id="gsm-scale-for" className="select" value={scaleFor} onChange={e => setScaleFor(e.target.value)}>
-                                        {Object.entries(SCALE_FOR_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                                        {Object.entries(SCALE_FOR_LABELS)
+                                            .filter(([k]) => k === scaleFor || !TOTAL_CATEGORY[k] || subjectCategories.includes(TOTAL_CATEGORY[k]))
+                                            .map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                                     </select>
                                 </div>
                             </div>
@@ -494,9 +508,8 @@ const GradeScaleManager: React.FC = () => {
                                     {appliesMode === 'GROUP' && (
                                         <div>
                                             <select className="select" aria-label="Subject group" value={groupType} onChange={e => setGroupType(e.target.value)}>
-                                                <option value="Academic">Academic</option>
-                                                <option value="Deeniyath">Deeniyath</option>
-                                                <option value="Non-Scholastic">Non-Scholastic</option>
+                                                {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                                                {!subjectCategories.includes(groupType) && <option value={groupType}>{groupType}</option>}
                                             </select>
                                             <p className="field-hint">
                                                 Covers the {subjects.filter(s => s.subject_type === groupType).length} {groupType} subject(s) that exist now.

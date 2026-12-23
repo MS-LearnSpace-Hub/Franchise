@@ -3,7 +3,7 @@ import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { Page } from '../App';
 import { useAuth } from '../contexts/AuthContext';
 import Learnspacelogo1 from '../images/Learnspacelogo1.png';
-import { findTrail, getVisibleSections, VisibleSection } from '../navigation';
+import { findTrail, getVisibleSections, useNavFeatures, VisibleSection } from '../navigation';
 import { useDialogBehaviour } from '../ui';
 
 interface SidebarProps {
@@ -77,7 +77,9 @@ const SidebarBody: React.FC<SidebarBodyProps> = ({ sections, currentPage, active
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, collapsed, onToggleCollapsed, navigateTo, currentPage }) => {
   const { hasPermission } = useAuth();
-  const sections = useMemo(() => getVisibleSections(hasPermission), [hasPermission]);
+  const navFeatures = useNavFeatures();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sections = useMemo(() => getVisibleSections(hasPermission), [hasPermission, navFeatures]);
   const activeSectionId = useMemo(() => findTrail(currentPage).section?.id, [currentPage]);
   const drawerRef = useRef<HTMLDivElement>(null);
   useDialogBehaviour(drawerRef, isOpen, onClose);

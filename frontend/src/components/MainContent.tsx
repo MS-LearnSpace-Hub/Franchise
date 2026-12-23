@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Page } from '../App';
 import SummaryBar from './SummaryBar';
 import { useAuth } from '../contexts/AuthContext';
-import { getVisibleSections, leafPage } from '../navigation';
+import { getVisibleSections, leafPage, useNavFeatures } from '../navigation';
 
 interface MainContentProps {
     navigateTo: (page: Page) => void;
@@ -23,9 +23,11 @@ const MainContent: React.FC<MainContentProps> = ({ navigateTo }) => {
     const user = savedUser ? JSON.parse(savedUser) : null;
 
     // Shortcuts into the modules this user is allowed to open.
+    const navFeatures = useNavFeatures();
     const sections = useMemo(
         () => getVisibleSections(hasPermission).filter((section) => section.id !== 'dashboard' && section.placement === 'main'),
-        [hasPermission]
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [hasPermission, navFeatures]
     );
 
     const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

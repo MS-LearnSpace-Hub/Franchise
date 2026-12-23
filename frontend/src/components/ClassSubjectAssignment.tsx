@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
 import { canWrite } from "../utils/permissions";
 import { EmptyState, LoadingState, notify } from "../ui";
 
@@ -24,6 +25,8 @@ interface ClassItem {
 }
 
 const ClassSubjectAssignment: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // Dropdown Data
     const [classes, setClasses] = useState<ClassItem[]>([]);
     const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -467,9 +470,7 @@ const ClassSubjectAssignment: React.FC = () => {
                             value={selectedSubjectType}
                             onChange={e => setSelectedSubjectType(e.target.value)}
                         >
-                            <option value="Academic">Academic</option>
-                            <option value="Deeniyath">Deeniyath</option>
-                            <option value="Non-Scholastic">Non-Scholastic</option>
+                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
                             <option value="All">All Types</option>
                         </select>
                     </div>
