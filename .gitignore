@@ -63,6 +63,8 @@ erp-backend/myenv312
 
 SDK msd1k only/
 
+# Backup import reports hold real fee totals and student numbers; keep them out of Git
+erp-backend/scripts/import_reports/
 # Backup import tool and test-data scripts: kept local until they are ready to ship
 erp-backend/scripts/import_mshifzedu_backup.py
 erp-backend/services/mshifz_backup_import.py
