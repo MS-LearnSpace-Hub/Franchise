@@ -2,6 +2,8 @@ import React from "react";
 import Login from "./components/Login";
 import Dashboard from "./components/Dashboard";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { FeedbackHost } from "./ui";
+import { OfflineBanner } from "./pwa/PwaUi";
 
 export type Page =
   | "dashboard"
@@ -15,6 +17,7 @@ export type Page =
   | "administration"
   | "academic"
   | "academics"
+  | "hifz-academic"
   | "timetable"
   | "online-class"
   | "setup"
@@ -23,6 +26,7 @@ export type Page =
   | "student-administration"
   | "concession-master"
   | "student-concession"
+  | "approve-concession"
   | "update-student-fee-structure"
   | "update-rebate-date"
   | "delete-fee-receipt"
@@ -66,6 +70,7 @@ export type Page =
   | 'hr-staff-update-list'
   | 'staff-profile'
   | 'reconciliation-dashboard'
+  | 'fee-reconciliation-audit'
   | 'remittance-approvals'
   | 'remittance-deposit';
 
@@ -88,8 +93,12 @@ const AppInner: React.FC = () => {
       {isAuthenticated ? (
         <Dashboard onLogout={handleLogout} initialPage={defaultPage} />
       ) : (
-        <Login onLoginSuccess={handleLoginSuccess} />
+        <>
+          <OfflineBanner />
+          <Login onLoginSuccess={handleLoginSuccess} />
+        </>
       )}
+      <FeedbackHost />
     </>
   );
 };

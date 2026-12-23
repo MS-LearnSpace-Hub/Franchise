@@ -15,6 +15,34 @@ report_bp = Blueprint('report', __name__)
 logger = logging.getLogger(__name__)
 
 
+def _build_hifz_graph_for_report(student_id):
+    """Hifz progress graph: expected vs actual paras by month (3-month steps
+    up to 30 months). Empty list when the student's school has Hifz off or
+    there is nothing to draw."""
+    try:
+        from routes.hifz_routes import get_graph_data_for_student
+        graph = get_graph_data_for_student(student_id)
+        expected = graph.get("expected", [])
+        actual = graph.get("actual", [])
+        if not expected and not actual:
+            return [], None
+
+        month_map = {m: {"month": m} for m in range(0, 31, 3)}
+        for p in expected:
+            month_map.setdefault(p["month"], {"month": p["month"]})["targetParas"] = p["paras"]
+        for p in actual:
+            month_map.setdefault(p["month"], {"month": p["month"]})["actualParas"] = p["paras"]
+        target = {
+            "name": graph.get("target_name") or "Hifz",
+            "totalMonths": graph.get("total_months"),
+            "totalParas": graph.get("total_paras"),
+        }
+        return sorted(month_map.values(), key=lambda x: x["month"]), target
+    except Exception as e:
+        logger.warning(f"Could not build Hifz graph for student_id={student_id}: {e}")
+        return [], None
+
+
 def resolve_branch_scope(current_user, requested_branch=None):
     """
     Returns (branch_filter, is_list)
@@ -324,8 +352,12 @@ def get_student_report(current_user):
         academic_data = []
         colors = ['#4ade80', '#38bdf8', '#f472b6', '#facc15', '#a78bfa', '#fb923c', '#f87171', '#34d399']
         
+        hifz_data = []
+        hifz_total_marks = 0
+        hifz_secured_marks = 0
         Deeniyath_total_marks = 0
         non_scholastic_data = []
+        custom_sections = {}  # school's own categories: name -> rows (insertion order kept)
         ns_total_marks = 0
         ns_secured_marks = 0
         Deeniyath_secured_marks = 0
@@ -354,6 +386,18 @@ def get_student_report(current_user):
         'grade': grade,
         'subject_order': subject['subject_order'] or 0,   # ← ADD THIS LINE
     })
+            elif subject['subject_type'] == 'Hifz':
+                hifz_total_marks += max_marks
+                hifz_secured_marks += secured
+                hifz_data.append({
+                    'subject': subject['subject_name'],
+                    'urduSubject': subject['subject_name_urdu'] or '',
+                    'totalMarks': max_marks,
+                    'securedMarks': 'AB' if is_absent else int(secured),
+                    'classMarks': int(subject['class_average']),
+                    'grade': grade,
+                    'subject_order': subject['subject_order'] or 0,
+                })
             elif subject['subject_type'] == 'Non-Scholastic':
                 ns_total_marks += max_marks
                 ns_secured_marks += secured
@@ -362,6 +406,17 @@ def get_student_report(current_user):
                     'urduSubject': subject['subject_name_urdu'] or '',
                     'totalMarks': max_marks,
                     'securedMarks': 'AB' if is_absent else int(secured),
+                    'grade': grade,
+                    'subject_order': subject['subject_order'] or 0,
+                })
+            elif subject['subject_type'] and subject['subject_type'] != 'Academic':
+                # A category the school created itself: printed as its own section.
+                custom_sections.setdefault(subject['subject_type'], []).append({
+                    'subject': subject['subject_name'],
+                    'urduSubject': subject['subject_name_urdu'] or '',
+                    'totalMarks': max_marks,
+                    'securedMarks': 'AB' if is_absent else int(secured),
+                    '_secured': secured,
                     'grade': grade,
                     'subject_order': subject['subject_order'] or 0,
                 })
@@ -393,6 +448,18 @@ def get_student_report(current_user):
                 'grade': Deeniyath_grade
             })
         
+        # Add totals to Hifz data (own total scale: HIFZ_TOTAL)
+        if hifz_data:
+            hifz_grade = get_grade(hifz_secured_marks, hifz_total_marks, require_exact_scale=True, scale_for='HIFZ_TOTAL') if hifz_total_marks > 0 else '-'
+            hifz_data.append({
+                'subject': 'Total/Grade',
+                'urduSubject': 'کل/گریڈ',
+                'totalMarks': hifz_total_marks,
+                'securedMarks': int(hifz_secured_marks),
+                'classMarks': 0,
+                'grade': hifz_grade
+            })
+
         # Add totals to Non-Scholastic data (grade only, no percentage)
         if non_scholastic_data:
             ns_grade = get_grade(ns_secured_marks, ns_total_marks, require_exact_scale=True, scale_for='NON_SCHOLASTIC_TOTAL') if ns_total_marks > 0 else '-'
@@ -404,6 +471,21 @@ def get_student_report(current_user):
                 'grade': ns_grade,
                 'percentage': round((ns_secured_marks / ns_total_marks) * 100) if ns_total_marks > 0 else 0
             })
+
+        # School-created categories: one section each, with marks total and percentage
+        custom_category_data = []
+        for category_name, rows in custom_sections.items():
+            c_total = sum(r['totalMarks'] or 0 for r in rows)
+            c_secured = sum(r.pop('_secured') for r in rows)
+            rows.append({
+                'subject': 'Total/Grade',
+                'urduSubject': 'کل/گریڈ',
+                'totalMarks': c_total,
+                'securedMarks': int(c_secured),
+                'grade': '-',
+                'percentage': round((c_secured / c_total) * 100) if c_total > 0 else 0,
+            })
+            custom_category_data.append({'category': category_name, 'rows': rows})
 
         # Add totals to academic data
         if academic_data:
@@ -707,6 +789,7 @@ def get_student_report(current_user):
             blk.pop('seen')
             blk['grades'].sort(key=lambda g: g['min'])
         # ========== Build Final Response ==========
+        hifz_graph_points, hifz_graph_target = _build_hifz_graph_for_report(student_id)
         response = {
             'reportTitle': f"Performance Dashboard OF {current_test_name.upper()}",
             'student': {
@@ -719,8 +802,10 @@ def get_student_report(current_user):
             },
             'gradingScales': grading_scales,
             'DeeniyathData': Deeniyath_data,
+            'hifzData': hifz_data,
             'academicPerformance': academic_data,
             'nonScholasticData': non_scholastic_data,
+            'customCategoryData': custom_category_data,
             'attendance': {
                 'monthly': monthly_attendance,
                 'summary': {
@@ -732,6 +817,8 @@ def get_student_report(current_user):
                 }
             },
             'DeeniyathTargetLevel': [],  # Keep empty as per requirement
+            'hifzTargetLevel': hifz_graph_points,
+            'hifzTarget': hifz_graph_target,
             'teacherRemark': '',     # Keep empty as per requirement
             'academicHistory': academic_history,
             'historicalPerformance': historical_performance
@@ -1104,6 +1191,7 @@ def get_student_report_by_year(current_user):
             avg_map = {row['subject_id']: round(float(row['avg'] or 0), 1) for row in avg_rows}
             
             Deeniyath_data = []
+            hifz_data = []
             academic_data = []
             colors = ['#4ade80', '#38bdf8', '#f472b6', '#facc15', '#a78bfa', '#fb923c']
             non_scholastic_data = []
@@ -1127,6 +1215,9 @@ def get_student_report_by_year(current_user):
                 if subj['subject_type'] == 'Deeniyath':
                     entry['classMarks'] = int(class_avg)
                     Deeniyath_data.append(entry)
+                elif subj['subject_type'] == 'Hifz':
+                    entry['classMarks'] = int(class_avg)
+                    hifz_data.append(entry)
                 elif subj['subject_type'] == 'Non-Scholastic':
                     non_scholastic_data.append(entry)
                 else:
@@ -1139,6 +1230,7 @@ def get_student_report_by_year(current_user):
                 'testName': test['test_name'],
                 'classTestId': test['class_test_id'],
                 'DeeniyathData': Deeniyath_data,
+                'hifzData': hifz_data,
                 'academicPerformance': academic_data,
                 'nonScholasticData': non_scholastic_data
             })

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Page } from '../App';
 import { useAuth } from '../contexts/AuthContext';
+import { ModuleGrid } from './ModuleLauncher';
 import { UserIcon, HomeIcon, TimeIcon, DocumentIcon, DashboardIcon, ChartBarIcon } from './icons';
 
 interface HRManagementProps {
@@ -161,76 +162,54 @@ const HRManagement: React.FC<HRManagementProps> = ({ navigateTo }) => {
         module.category === activeCategory && canAccess(module.permission)
     );
 
+    const activeCategoryName = categories.find((category) => category.id === activeCategory)?.name;
+
     return (
-        <div className="max-w-7xl mx-auto px-6 py-8">
+        <div>
             {activeCategory && (
-                <div className="mb-6">
-                    <button 
+                <div className="mb-4 flex items-center gap-3">
+                    <button
+                        type="button"
                         onClick={() => setActiveCategory(null)}
-                        className="text-sm text-slate-500 hover:text-slate-700 flex items-center transition-colors"
+                        className="btn btn-secondary btn-sm"
                     >
-                        <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                         </svg>
                         Back to Categories
                     </button>
+                    {activeCategoryName && <h2 className="section-title">{activeCategoryName}</h2>}
                 </div>
             )}
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                {!activeCategory ? (
-                    categories.map((category) => (
-                        <button
-                            key={category.id}
-                            onClick={() => setActiveCategory(category.id)}
-                            className="group relative bg-white rounded-xl p-6 border border-slate-200 text-left focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-all duration-200 hover:border-emerald-300 hover:shadow-lg cursor-pointer"
-                        >
-                            {/* Icon */}
-                            <div className={`${category.iconBg} ${category.iconColor} w-14 h-14 rounded-xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform duration-200`}>
-                                {category.icon}
-                            </div>
-    
-                            {/* Category Name */}
-                            <h3 className="font-semibold text-slate-900 text-base mb-1 group-hover:text-emerald-600 transition-colors">
-                                {category.name}
-                            </h3>
-                        </button>
-                    ))
-                ) : (
-                    visibleModules.map((module) => (
-                        <button
-                            key={module.id}
-                            onClick={() => {
-                                if (!module.comingSoon && navigateTo && module.page) {
-                                    navigateTo(module.page);
-                                }
-                            }}
-                            disabled={module.comingSoon}
-                            className={`group relative bg-white rounded-xl p-6 border border-slate-200 text-left focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 transition-all duration-200 ${module.comingSoon
-                                ? 'opacity-60 cursor-not-allowed'
-                                : 'hover:border-emerald-300 hover:shadow-lg cursor-pointer'
-                                }`}
-                        >
-                            {/* Icon */}
-                            <div className={`${module.iconBg} ${module.iconColor} w-14 h-14 rounded-xl flex items-center justify-center mb-4 ${!module.comingSoon && 'group-hover:scale-105'} transition-transform duration-200`}>
-                                {module.icon}
-                            </div>
-    
-                            {/* Module Name */}
-                            <h3 className={`font-semibold text-slate-900 text-base mb-1 ${!module.comingSoon && 'group-hover:text-emerald-600'} transition-colors`}>
-                                {module.name}
-                            </h3>
-    
-                            {/* Coming Soon Badge */}
-                            {module.comingSoon && (
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
-                                    Coming Soon
-                                </span>
-                            )}
-                        </button>
-                    ))
-                )}
-            </div>
+
+            {!activeCategory ? (
+                <ModuleGrid
+                    items={categories.map((category) => ({
+                        id: category.id as string,
+                        name: category.name,
+                        icon: category.icon,
+                        iconBg: category.iconBg,
+                        iconColor: category.iconColor,
+                        onClick: () => setActiveCategory(category.id),
+                    }))}
+                />
+            ) : (
+                <ModuleGrid
+                    items={visibleModules.map((module) => ({
+                        id: module.id,
+                        name: module.name,
+                        icon: module.icon,
+                        iconBg: module.iconBg,
+                        iconColor: module.iconColor,
+                        comingSoon: module.comingSoon,
+                        onClick: () => {
+                            if (!module.comingSoon && navigateTo && module.page) {
+                                navigateTo(module.page);
+                            }
+                        },
+                    }))}
+                />
+            )}
         </div>
     );
 };

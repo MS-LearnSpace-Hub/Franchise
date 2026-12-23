@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import api from "../api";
 import { Save, AlertCircle, CheckCircle, FileDown } from "lucide-react";
 import * as XLSX from 'xlsx';
+import { Alert } from "../ui";
 
 
  
@@ -311,166 +312,182 @@ const MarksEntry: React.FC<MarksEntryProps> = () => {
     // I will write the full component now including that state.
 
     return (
-        <div className="p-4">
-            <h2 className="text-xl font-bold text-gray-700 mb-4 border-b pb-2">Enter Subject Marks</h2>
-
-            {/* Filters */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6 bg-white p-4 rounded shadow-sm">
-                {/* Branch */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Branch</label>
-                    <select
-                        value={selectedBranch}
-                        onChange={e => setSelectedBranch(e.target.value)}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
-                        disabled={branches.length <= 1}
-                    >
-                        {branches.map(b => <option key={b.branch_code} value={b.branch_code}>{b.branch_name}</option>)}
-                    </select>
-                </div>
-
-                {/* Class */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Class</label>
-                    <select
-                        value={selectedClass}
-                        onChange={e => setSelectedClass(e.target.value)}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
-                    >
-                        <option value="">Select Class</option>
-                        {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
-                    </select>
-                </div>
-
-                {/* Section */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Section</label>
-                    <select
-                        value={selectedSection}
-                        onChange={e => setSelectedSection(e.target.value)}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
-                    >
-                        <option value="">Select Section</option>
-                        {sections.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                </div>
-
-                {/* Test */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Test</label>
-                    <select
-                        value={selectedTestId}
-                        onChange={e => setSelectedTestId(e.target.value)}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
-                    >
-                        <option value="">Select Test</option>
-                        {tests.map(t => <option key={t.test_id} value={t.test_id}>{t.test_name}</option>)}
-                        {/* Note: t.test_id here is the generic ID, not class_test.id */}
-                    </select>
-                </div>
-
-                {/* Subject */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Subject</label>
-                    <select
-                        value={selectedSubjectId}
-                        onChange={e => setSelectedSubjectId(e.target.value)}
-                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
-                    >
-                        <option value="">Select Subject</option>
-                        {subjects.map(s => <option key={s.id} value={s.id}>{s.subject_name}</option>)}
-                    </select>
+        <div className="space-y-4">
+            <div className="page-header !mb-0">
+                <div className="min-w-0">
+                    <h2 className="page-title">Enter Subject Marks</h2>
+                    <p className="page-subtitle">Select a class, test and subject, then enter marks for each student.</p>
                 </div>
             </div>
 
-            <div className="mb-4">
-                <button
-                    type="button"
-                    onClick={handleGetMarks}
-                    disabled={loading || !selectedTestId || !selectedSubjectId}
-                    className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400"
-                >
-                    {loading ? "Loading..." : "Get Marks"}
-                </button>
+            {/* Filters */}
+            <div className="card card-body space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                    {/* Branch */}
+                    <div>
+                        <label htmlFor="marks-entry-branch" className="label">Branch</label>
+                        <select
+                            id="marks-entry-branch"
+                            value={selectedBranch}
+                            onChange={e => setSelectedBranch(e.target.value)}
+                            className="select"
+                            disabled={branches.length <= 1}
+                        >
+                            {branches.map(b => <option key={b.branch_code} value={b.branch_code}>{b.branch_name}</option>)}
+                        </select>
+                    </div>
+
+                    {/* Class */}
+                    <div>
+                        <label htmlFor="marks-entry-class" className="label">Class</label>
+                        <select
+                            id="marks-entry-class"
+                            value={selectedClass}
+                            onChange={e => setSelectedClass(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">Select Class</option>
+                            {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
+                        </select>
+                    </div>
+
+                    {/* Section */}
+                    <div>
+                        <label htmlFor="marks-entry-section" className="label">Section</label>
+                        <select
+                            id="marks-entry-section"
+                            value={selectedSection}
+                            onChange={e => setSelectedSection(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">Select Section</option>
+                            {sections.map(s => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </div>
+
+                    {/* Test */}
+                    <div>
+                        <label htmlFor="marks-entry-test" className="label">Test</label>
+                        <select
+                            id="marks-entry-test"
+                            value={selectedTestId}
+                            onChange={e => setSelectedTestId(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">Select Test</option>
+                            {tests.map(t => <option key={t.test_id} value={t.test_id}>{t.test_name}</option>)}
+                            {/* Note: t.test_id here is the generic ID, not class_test.id */}
+                        </select>
+                    </div>
+
+                    {/* Subject */}
+                    <div>
+                        <label htmlFor="marks-entry-subject" className="label">Subject</label>
+                        <select
+                            id="marks-entry-subject"
+                            value={selectedSubjectId}
+                            onChange={e => setSelectedSubjectId(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">Select Subject</option>
+                            {subjects.map(s => <option key={s.id} value={s.id}>{s.subject_name}</option>)}
+                        </select>
+                    </div>
+                </div>
+
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={handleGetMarks}
+                        disabled={loading || !selectedTestId || !selectedSubjectId}
+                        className="btn btn-primary w-full sm:w-auto"
+                    >
+                        {loading ? "Loading..." : "Get Marks"}
+                    </button>
+                </div>
             </div>
 
             {/* Message */}
             {message && (
-                <div className={`p-3 rounded mb-4 ${message.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                <Alert tone={message.type === 'error' ? 'danger' : 'success'}>
                     {message.text}
-                </div>
+                </Alert>
             )}
 
             {/* Grid */}
             {students.length > 0 && (
-                <div className="bg-white shadow rounded overflow-hidden">
-                    <div className="p-3 bg-gray-50 border-b flex justify-between items-center">
-                        <span className="font-semibold text-gray-700">
+                <div className="card">
+                    <div className="card-header">
+                        <span className="section-title">
                             Max Marks: {subjectTotalMarks}
                         </span>
-                        <div className="text-sm text-gray-500">
+                        <div className="text-sm text-neutral-500">
                             Valid inputs: 0-{subjectTotalMarks}, "AB" (Absent)
                         </div>
                     </div>
 
-                    <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
-                            <tr>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">S.No</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Roll No</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Admission No</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Name</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Marks</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Grade</th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                            {students.map((student, index) => (
-                                <tr key={student.student_id}>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{index + 1}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{student.roll_number}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{student.admission_no}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{student.name}</td>
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <input
-                                            type="text"
-                                            value={student.is_absent ? 'AB' : (student.marks_obtained !== null && student.marks_obtained !== undefined ? String(student.marks_obtained).split('.')[0] : '')}
-                                            onChange={(e) => handleInputChange(student.student_id, e.target.value)}
-                                            onBlur={() => handleInputBlur(student.student_id)}
-                                            className={`border rounded px-2 py-1 w-24 focus:outline-none focus:ring-2 
-                                                ${student.is_absent ? 'bg-red-50 border-red-300 text-red-700 font-bold' : 'border-gray-300'}
-                                            `}
-                                            placeholder="-"
-                                        />
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700 font-bold">
-                                        {student.grade || '-'}
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        {student.is_absent ? (
-                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                                Absent
-                                            </span>
-                                        ) : (student.marks_obtained !== '' && student.marks_obtained !== null && student.marks_obtained !== undefined) ? (
-                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                Present
-                                            </span>
-                                        ) : (
-                                            <span className="text-gray-400">-</span>
-                                        )}
-                                    </td>
+                    <div className="table-wrap rounded-none border-0">
+                        <table className="data-table">
+                            <thead>
+                                <tr>
+                                    <th>S.No</th>
+                                    <th>Roll No</th>
+                                    <th>Admission No</th>
+                                    <th>Student Name</th>
+                                    <th>Marks</th>
+                                    <th>Grade</th>
+                                    <th>Status</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {students.map((student, index) => (
+                                    <tr key={student.student_id}>
+                                        <td className="whitespace-nowrap text-neutral-500">{index + 1}</td>
+                                        <td className="whitespace-nowrap">{student.roll_number}</td>
+                                        <td className="whitespace-nowrap text-neutral-500">{student.admission_no}</td>
+                                        <td className="whitespace-nowrap font-medium text-neutral-900">{student.name}</td>
+                                        <td className="whitespace-nowrap">
+                                            <input
+                                                type="text"
+                                                aria-label={`Marks for ${student.name}`}
+                                                value={student.is_absent ? 'AB' : (student.marks_obtained !== null && student.marks_obtained !== undefined ? String(student.marks_obtained).split('.')[0] : '')}
+                                                onChange={(e) => handleInputChange(student.student_id, e.target.value)}
+                                                onBlur={() => handleInputBlur(student.student_id)}
+                                                className={`input input-sm input-compact w-24
+                                                ${student.is_absent ? 'bg-danger-50 border-danger-300 text-danger-700 font-bold' : ''}
+                                            `}
+                                                placeholder="-"
+                                            />
+                                        </td>
+                                        <td className="whitespace-nowrap font-bold text-neutral-700">
+                                            {student.grade || '-'}
+                                        </td>
+                                        <td className="whitespace-nowrap">
+                                            {student.is_absent ? (
+                                                <span className="badge badge-danger">
+                                                    Absent
+                                                </span>
+                                            ) : (student.marks_obtained !== '' && student.marks_obtained !== null && student.marks_obtained !== undefined) ? (
+                                                <span className="badge badge-success">
+                                                    Present
+                                                </span>
+                                            ) : (
+                                                <span className="text-neutral-400">-</span>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
 
-                    <div className="p-4 bg-gray-50 border-t flex justify-end space-x-3">
+                    {/* Actions stay in reach while scrolling a long class list */}
+                    <div className="sticky bottom-0 z-10 flex flex-col-reverse gap-2 rounded-b-xl border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
                         <button
                             type="button"
                             onClick={handleCancel}
                             disabled={saving}
-                            className={`bg-gray-500 text-white px-6 py-2 rounded hover:bg-gray-600 flex items-center gap-2 ${saving ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            className="btn btn-ghost w-full sm:w-auto"
                         >
                             Cancel
                         </button>
@@ -480,9 +497,9 @@ const MarksEntry: React.FC<MarksEntryProps> = () => {
                             type="button"
                             onClick={handleDownloadExcel}
                             disabled={saving || students.length === 0}
-                            className={`bg-blue-500 text-white px-6 py-2 rounded hover:bg-blue-600 flex items-center gap-2 ${saving || students.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            className="btn btn-secondary w-full sm:w-auto"
                         >
-                            <FileDown size={18} />
+                            <FileDown size={18} aria-hidden="true" />
                             Download Excel
                         </button>
 
@@ -490,9 +507,9 @@ const MarksEntry: React.FC<MarksEntryProps> = () => {
                             type="button"
                             onClick={handleSave}
                             disabled={saving}
-                            className={`bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 flex items-center gap-2 ${saving ? 'opacity-50 cursor-not-allowed' : ''}`}
+                            className="btn btn-primary w-full sm:w-auto"
                         >
-                            <Save size={18} />
+                            <Save size={18} aria-hidden="true" />
                             {saving ? "Saving..." : "Save Marks"}
                         </button>
                     </div>

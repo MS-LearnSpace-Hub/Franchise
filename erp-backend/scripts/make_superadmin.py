@@ -19,7 +19,7 @@ with app.app_context():
         print(f"  ID={u.user_id} | username={u.username} | role={u.role}")
 
     # ── CHANGE THIS ──────────────────────────────────────────
-    TARGET_USERNAME = "admin"      # <-- put your admin username here
+    TARGET_USERNAME = "Admin"      # <-- put your admin username here
     # ─────────────────────────────────────────────────────────
 
     user = User.query.filter_by(username=TARGET_USERNAME).first()

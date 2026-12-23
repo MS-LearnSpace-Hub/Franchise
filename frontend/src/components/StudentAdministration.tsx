@@ -1,9 +1,11 @@
 // ---------------- COMPLETE & FIXED StudentAdministration.tsx ----------------
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Ban, CheckCircle2, Info, Lock, Pencil, Printer } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Page } from '../App';
 import { ChevronDownIcon, SearchIcon, UserIcon } from './icons';
+import { EmptyState, Modal, TableSkeleton, confirmDialog, notify } from '../ui';
 import ComingSoon from './ComingSoon';
 import ImportStudentData from './ImportStudentData';
 import CreateStudent from './CreateStudent';
@@ -31,36 +33,18 @@ type StudentAdminView =
     | 'inactive' | 'inactiveReport' | 'demote' | 'updateDetails' | 'changeSection';
 
 // ---------------------------------------------------------------------------
-// Dropdown Component
+// Dropdown menu item
 // ---------------------------------------------------------------------------
-const Dropdown: React.FC<{ title: string; isOpen: boolean; onToggle: () => void; children: any }> =
-    ({ title, isOpen, onToggle, children }) => (
-        <div className="relative inline-block text-left">
-            <button
-                className="inline-flex justify-center w-full rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50"
-                onClick={onToggle}
-            >
-                {title}
-                <ChevronDownIcon className="ml-2 h-5 w-5" />
-            </button>
-
-            {isOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-20">
-                    <div className="py-1">{children}</div>
-                </div>
-            )}
-        </div>
-    );
-
-const DropdownItem: React.FC<{ children: any; onClick?: () => void }> =
-    ({ children, onClick }) => (
-        <a
-            href="#"
+const DropdownItem: React.FC<{ children: any; onClick?: () => void; active?: boolean }> =
+    ({ children, onClick, active }) => (
+        <button
+            type="button"
+            role="menuitem"
             onClick={(e) => { e.preventDefault(); onClick?.(); }}
-            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            className={`menu-item ${active ? 'menu-item-active' : ''}`}
         >
             {children}
-        </a>
+        </button>
     );
 
 // ---------------------------------------------------------------------------
@@ -116,28 +100,32 @@ const Pagination: React.FC<PaginationProps> = ({
 
     const { pages, showLastPage } = getPages();
 
+    const pageBtn = (active: boolean) =>
+        `btn btn-sm min-w-[2rem] px-2 ${active ? 'btn-primary' : 'btn-ghost'}`;
+
     return (
-        <div className="p-4 border-t bg-gray-50 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <span className="text-sm text-gray-500 italic">
+        <nav aria-label="Pagination" className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <span className="text-sm text-neutral-500">
                 Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, totalItems)} of {totalItems} records
             </span>
             <div className="flex items-center gap-1 flex-wrap">
                 <button
+                    type="button"
                     disabled={currentPage === 1}
                     onClick={() => onPageChange(currentPage - 1)}
-                    className="px-2 py-1 text-sm font-medium text-gray-600 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-600 mr-2"
+                    className="btn btn-secondary btn-sm mr-1"
                 >
                     Previous
                 </button>
 
                 {pages.map(p => (
                     <button
+                        type="button"
                         key={p}
                         onClick={() => onPageChange(p)}
-                        className={`min-w-[28px] px-1.5 py-0.5 text-sm font-semibold transition-colors ${currentPage === p
-                            ? 'text-indigo-700 underline underline-offset-4'
-                            : 'text-gray-500 hover:text-gray-800'
-                            }`}
+                        aria-current={currentPage === p ? 'page' : undefined}
+                        aria-label={`Page ${p}`}
+                        className={pageBtn(currentPage === p)}
                     >
                         {p}
                     </button>
@@ -145,13 +133,13 @@ const Pagination: React.FC<PaginationProps> = ({
 
                 {showLastPage && (
                     <>
-                        <span className="px-1 text-sm text-gray-400">...</span>
+                        <span className="px-1 text-sm text-neutral-400" aria-hidden="true">...</span>
                         <button
+                            type="button"
                             onClick={() => onPageChange(totalPages)}
-                            className={`min-w-[28px] px-1.5 py-0.5 text-sm font-semibold transition-colors ${currentPage === totalPages
-                                ? 'text-indigo-700 underline underline-offset-4'
-                                : 'text-gray-500 hover:text-gray-800'
-                                }`}
+                            aria-current={currentPage === totalPages ? 'page' : undefined}
+                            aria-label={`Page ${totalPages}`}
+                            className={pageBtn(currentPage === totalPages)}
                         >
                             {totalPages}
                         </button>
@@ -159,14 +147,15 @@ const Pagination: React.FC<PaginationProps> = ({
                 )}
 
                 <button
+                    type="button"
                     disabled={currentPage === totalPages}
                     onClick={() => onPageChange(currentPage + 1)}
-                    className="px-2 py-1 text-sm font-medium text-gray-600 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-600 ml-2"
+                    className="btn btn-secondary btn-sm ml-1"
                 >
                     Next
                 </button>
             </div>
-        </div>
+        </nav>
     );
 };
 
@@ -177,35 +166,52 @@ const StudentAdminHeader: React.FC<{ activeView: StudentAdminView; setActiveView
     ({ activeView, setActiveView }) => {
         const { hasPermission } = useAuth();
         const [open, setOpen] = useState<string | null>(null);
+        const barRef = useRef<HTMLDivElement>(null);
+        const inactiveRef = useRef<HTMLButtonElement>(null);
 
         const toggle = (name: string) => setOpen(open === name ? null : name);
 
         const btn = (view: StudentAdminView) =>
-            `px-3 py-2 text-sm rounded-md ${activeView === view
-                ? 'bg-violet-600 text-white'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-            }`;
+            `tab ${activeView === view ? 'tab-active' : ''}`;
+
+        const current = (view: StudentAdminView) => (activeView === view ? 'page' as const : undefined);
+
+        // The tab bar scrolls sideways, so the "Inactive" menu is rendered outside it
+        // and lined up with its trigger.
+        const menuLeft = () => {
+            const bar = barRef.current;
+            const trigger = inactiveRef.current;
+            if (!bar || !trigger) return 0;
+            return Math.max(0, Math.min(trigger.offsetLeft - bar.scrollLeft, bar.clientWidth - 224));
+        };
+
+        const inactiveActive = activeView === 'inactive' || activeView === 'inactiveReport';
 
         return (
-            <div className="bg-gray-50 p-3 border-b border-gray-300">
-                <div className="flex justify-between items-center flex-wrap gap-2">
-                    <h2 className="text-xl font-semibold text-gray-800">STUDENTS</h2>
+            <div className="no-print mb-4">
+                <div className="page-header">
+                    <div className="min-w-0">
+                        <h1 className="page-title">Students</h1>
+                        <p className="page-subtitle">Admissions, student records and class movement</p>
+                    </div>
+                </div>
 
-                    <div className="flex items-center flex-wrap gap-2">
+                <div className="relative">
+                    <nav ref={barRef} aria-label="Student administration" className="tabs">
                         {hasPermission('administration.student.student-administration', 'read') && (
-                            <button className={btn('students')} onClick={() => setActiveView('students')}>Students</button>
+                            <button type="button" className={btn('students')} aria-current={current('students')} onClick={() => setActiveView('students')}>Students</button>
                         )}
                         {hasPermission('administration.student.create-student', 'write') && (
-                            <button className={btn('addStudent')} onClick={() => setActiveView('addStudent')}>Create Student</button>
+                            <button type="button" className={btn('addStudent')} aria-current={current('addStudent')} onClick={() => setActiveView('addStudent')}>Create Student</button>
                         )}
                         {hasPermission('administration.student.search-student', 'read') && (
-                            <button className={btn('search')} onClick={() => setActiveView('search')}>Search</button>
+                            <button type="button" className={btn('search')} aria-current={current('search')} onClick={() => setActiveView('search')}>Search</button>
                         )}
                         {hasPermission('administration.student.update-student-details', 'write') && (
-                            <button className={btn('updateDetails')} onClick={() => setActiveView('updateDetails')}>Update Student Details</button>
+                            <button type="button" className={btn('updateDetails')} aria-current={current('updateDetails')} onClick={() => setActiveView('updateDetails')}>Update Student Details</button>
                         )}
                         {(hasPermission('setup.school-setup.class-summary', 'read') || hasPermission('administration.student.student-administration', 'read')) && (
-                            <button className={btn('summary')} onClick={() => setActiveView('summary')}>Class Summary</button>
+                            <button type="button" className={btn('summary')} aria-current={current('summary')} onClick={() => setActiveView('summary')}>Class Summary</button>
                         )}
 
                         {/*<Dropdown title="Report" isOpen={open === 'report'} onToggle={() => toggle('report')}>
@@ -219,30 +225,40 @@ const StudentAdminHeader: React.FC<{ activeView: StudentAdminView; setActiveView
                         </Dropdown>*/}
 
                         {hasPermission('administration.student.make-student-inactive', 'write') && (
-                            <Dropdown
-                                title="Inactive"
-                                isOpen={open === 'inactive'}
-                                onToggle={() => toggle('inactive')}
+                            <button
+                                ref={inactiveRef}
+                                type="button"
+                                className={`tab ${inactiveActive ? 'tab-active' : ''}`}
+                                aria-haspopup="menu"
+                                aria-expanded={open === 'inactive'}
+                                onClick={() => toggle('inactive')}
                             >
-                                <DropdownItem onClick={() => { setActiveView('inactive'); setOpen(null); }}>
-                                    Make Student Inactive
-                                </DropdownItem>
-                                <DropdownItem onClick={() => { setActiveView('inactiveReport'); setOpen(null); }}>
-                                    Inactive Student Report
-                                </DropdownItem>
-                            </Dropdown>
+                                Inactive
+                                <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
+                            </button>
                         )}
 
                         {hasPermission('administration.student.change-section', 'write') && (
-                            <button className={btn('changeSection')} onClick={() => setActiveView('changeSection')}>Change Section</button>
+                            <button type="button" className={btn('changeSection')} aria-current={current('changeSection')} onClick={() => setActiveView('changeSection')}>Change Section</button>
                         )}
                         {hasPermission('administration.student.promote-students', 'write') && (
-                            <button className={btn('upgrade')} onClick={() => setActiveView('upgrade')}>Upgrade</button>
+                            <button type="button" className={btn('upgrade')} aria-current={current('upgrade')} onClick={() => setActiveView('upgrade')}>Upgrade</button>
                         )}
                         {hasPermission('administration.student.demote-students', 'write') && (
-                            <button className={btn('demote')} onClick={() => setActiveView('demote')}>De-promote</button>
+                            <button type="button" className={btn('demote')} aria-current={current('demote')} onClick={() => setActiveView('demote')}>De-promote</button>
                         )}
-                    </div>
+                    </nav>
+
+                    {hasPermission('administration.student.make-student-inactive', 'write') && open === 'inactive' && (
+                        <div role="menu" aria-label="Inactive" className="menu absolute top-full mt-1 w-56" style={{ left: menuLeft() }}>
+                            <DropdownItem active={activeView === 'inactive'} onClick={() => { setActiveView('inactive'); setOpen(null); }}>
+                                Make Student Inactive
+                            </DropdownItem>
+                            <DropdownItem active={activeView === 'inactiveReport'} onClick={() => { setActiveView('inactiveReport'); setOpen(null); }}>
+                                Inactive Student Report
+                            </DropdownItem>
+                        </div>
+                    )}
                 </div>
             </div>
         );
@@ -398,39 +414,39 @@ const StudentList: React.FC<{ onView: any; onEdit: any }> =
         };
 
         const handleActivate = async (s: any) => {
-            if (window.confirm(`Are you sure you want to Activate ${s.name}?`)) {
+            if (await confirmDialog(`Are you sure you want to Activate ${s.name}?`)) {
                 try {
                     await api.put(`/students/${s.student_id || s.id}`, { status: 'Active' });
-                    alert("Student Activated successfully");
+                    notify("Student Activated successfully", 'success');
                     loadStudents();
                 } catch (e) {
                     console.error(e);
-                    alert("Failed to activate student");
+                    notify("Failed to activate student", 'error');
                 }
             }
         };
 
         // Confirm Delete
         const confirmDelete = async () => {
-            if (!password) return alert("Please enter password");
+            if (!password) { notify("Please enter password", 'warning'); return; }
 
             try {
                 const verifyRes = await api.post('/verify-current-password', { password });
                 if (verifyRes.data.success) {
                     const id = studentToDelete.student_id || studentToDelete.id;
                     await api.delete(`/students/${id}`);
-                    alert("Student marked as Inactive successfully");
+                    notify("Student marked as Inactive successfully", 'success');
                     setPasswordModalOpen(false);
                     loadStudents();
                 } else {
-                    alert("Invalid Password");
+                    notify("Invalid Password", 'error');
                 }
             } catch (error: any) {
                 console.error(error);
                 if (error.response && error.response.data && error.response.data.error) {
-                    alert(error.response.data.error);
+                    notify(error.response.data.error, 'error');
                 } else {
-                    alert("Error deleting student");
+                    notify("Error deleting student", 'error');
                 }
             }
         };
@@ -539,91 +555,120 @@ const StudentList: React.FC<{ onView: any; onEdit: any }> =
 
         // Render table
         const table = () => {
-            if (loading) return <div className="p-6 text-gray-600 text-center">Loading...</div>;
-            if (!students.length) return <div className="p-6 text-gray-600 text-center">No students found</div>;
+            if (loading) return <TableSkeleton rows={8} columns={6} />;
+            if (!students.length) return (
+                <div className="card">
+                    <EmptyState title="No students found" description="Try a different class, section or search term." />
+                </div>
+            );
+
+            const sortMark = (key: string) => (sortConfig?.key === key ? (sortConfig.direction === 'asc' ? '↑' : '↓') : '↕');
+            const ariaSort = (key: string) =>
+                sortConfig?.key === key ? (sortConfig.direction === 'asc' ? 'ascending' as const : 'descending' as const) : undefined;
 
             return (
-                <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-                    <div className="overflow-auto">
-                        <table className="min-w-full text-sm divide-y divide-gray-200">
-                            <thead className="bg-violet-600 text-white">
+                <div className="space-y-3">
+                    {/* Column headers are hidden in the phone card layout, so sorting gets its own row there */}
+                    <div className="flex items-center gap-2 sm:hidden">
+                        <span className="text-xs font-medium text-neutral-500">Sort by</span>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSort('name')}>
+                            Name <span aria-hidden="true">{sortMark('name')}</span>
+                        </button>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSort('class')}>
+                            Class <span aria-hidden="true">{sortMark('class')}</span>
+                        </button>
+                    </div>
+
+                    <div className="table-wrap">
+                        <table className="data-table table-stack">
+                            <thead>
                                 <tr>
-                                    <th className="px-4 py-3 text-left cursor-pointer hover:bg-violet-700 select-none" onClick={() => handleSort('name')}>
-                                        Student Name <span className="ml-1 opacity-75">{sortConfig?.key === 'name' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
+                                    <th className="cursor-pointer select-none hover:text-neutral-900" aria-sort={ariaSort('name')} onClick={() => handleSort('name')}>
+                                        Student Name <span className="ml-1 opacity-75" aria-hidden="true">{sortConfig?.key === 'name' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
                                     </th>
-                                    <th className="px-4 py-3 text-left">Adm No.</th>
-                                    <th className="px-4 py-3 text-left">Roll No.</th>
-                                    <th className="px-4 py-3 text-left cursor-pointer hover:bg-violet-700 select-none" onClick={() => handleSort('class')}>
-                                        Class <span className="ml-1 opacity-75">{sortConfig?.key === 'class' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
+                                    <th>Adm No.</th>
+                                    <th>Roll No.</th>
+                                    <th className="cursor-pointer select-none hover:text-neutral-900" aria-sort={ariaSort('class')} onClick={() => handleSort('class')}>
+                                        Class <span className="ml-1 opacity-75" aria-hidden="true">{sortConfig?.key === 'class' ? (sortConfig.direction === 'asc' ? '↑' : '↓') : '↕'}</span>
                                     </th>
-                                    <th className="px-4 py-3 text-left">Branch</th>
-                                    <th className="px-4 py-3 text-left">Father/ Guardian Name</th>
-                                    <th className="px-4 py-3 text-left">Father Mobile</th>
-                                    <th className="px-4 py-3 text-left">Tools</th>
+                                    <th>Branch</th>
+                                    <th>Father/ Guardian Name</th>
+                                    <th>Father Mobile</th>
+                                    <th className="actions">Tools</th>
                                 </tr>
                             </thead>
 
-                            <tbody className="divide-y divide-gray-200 bg-white">
+                            <tbody>
                                 {paginationData.currentStudents.map(s => (
-                                    <tr key={s.admNo} className="hover:bg-gray-50">
-                                        <td className="px-4 py-2 flex items-center gap-2">
-                                            {s.photo ? (
-                                                <img src={s.photo} className="w-8 h-8 rounded-full object-cover border" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
-                                            ) : (
-                                                <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center border">
-                                                    <UserIcon className="w-5 h-5 text-gray-400" />
-                                                </div>
-                                            )}
-                                            <span className="font-medium text-blue-600">{s.name}</span>
+                                    <tr key={s.admNo}>
+                                        <td data-label="Student Name" data-primary>
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                {s.photo ? (
+                                                    <img src={s.photo} alt="" className="w-8 h-8 shrink-0 rounded-full object-cover border border-neutral-200" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                                                ) : (
+                                                    <div className="w-8 h-8 shrink-0 rounded-full bg-neutral-100 flex items-center justify-center border border-neutral-200" aria-hidden="true">
+                                                        <UserIcon className="w-5 h-5 text-neutral-400" />
+                                                    </div>
+                                                )}
+                                                <span className="font-medium text-primary-700">{s.name}</span>
+                                            </div>
                                         </td>
-                                        <td className="px-4 py-2">{s.admNo}</td>
-                                        <td className="px-4 py-2">{s.rollNo}</td>
-                                        <td className="px-4 py-2">{s.class} {s.section}</td>
-                                        <td className="px-4 py-2">{s.branch}</td>
-                                        <td className="px-4 py-2">{s.father}</td>
-                                        <td className="px-4 py-2">{s.fatherMobile}</td>
+                                        <td data-label="Adm No.">{s.admNo}</td>
+                                        <td data-label="Roll No.">{s.rollNo}</td>
+                                        <td data-label="Class">{s.class} {s.section}</td>
+                                        <td data-label="Branch">{s.branch}</td>
+                                        <td data-label="Father/ Guardian Name">{s.father}</td>
+                                        <td data-label="Father Mobile">{s.fatherMobile}</td>
 
-                                        <td className="px-4 py-2">
-                                            <div className="flex items-center gap-1">
-                                                <button onClick={() => onView(s)} className="px-2 py-1 text-xs bg-indigo-100 text-indigo-700 rounded hover:bg-indigo-200 flex items-center gap-1" title="Details">
-                                                    <span>ℹ️</span> Details
+                                        <td className="actions">
+                                            <div className="flex flex-wrap items-center justify-end gap-1">
+                                                <button type="button" onClick={() => onView(s)} className="btn btn-secondary btn-sm" title="Details">
+                                                    <Info className="h-3.5 w-3.5" aria-hidden="true" /> Details
                                                 </button>
                                                 {hasPermission('administration.student.update-student-details', 'write') && (
                                                     <button
+                                                        type="button"
                                                         onClick={() => {
                                                             if (s.is_locked) {
-                                                                alert("This student record is locked for this academic year and cannot be edited.");
+                                                                notify("This student record is locked for this academic year and cannot be edited.", 'warning');
                                                             } else {
                                                                 onEdit(s);
                                                             }
                                                         }}
-                                                        className={`px-2 py-1 text-xs flex items-center gap-1 rounded ${s.is_locked ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
+                                                        aria-disabled={s.is_locked ? true : undefined}
+                                                        className="btn btn-secondary btn-sm"
                                                         title={s.is_locked ? "Record locked (Promoted)" : "Edit"}
                                                     >
-                                                        <span>{s.is_locked ? '🔒' : '✏️'}</span> Edit
+                                                        {s.is_locked
+                                                            ? <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            : <Pencil className="h-3.5 w-3.5" aria-hidden="true" />} Edit
                                                     </button>
                                                 )}
-                                                <button onClick={() => handlePrint(s)} className="px-2 py-1 text-xs bg-orange-100 text-orange-700 rounded hover:bg-orange-200 flex items-center gap-1" title="Print">
-                                                    <span>🖨️</span> Print
+                                                <button type="button" onClick={() => handlePrint(s)} className="btn btn-secondary btn-sm" title="Print">
+                                                    <Printer className="h-3.5 w-3.5" aria-hidden="true" /> Print
                                                 </button>
                                                 {hasPermission('administration.student.make-student-inactive', 'write') && (
                                                     <>
                                                         <button
+                                                            type="button"
                                                             onClick={() => {
                                                                 if (s.is_locked) {
-                                                                    alert("This student record is locked for this academic year and cannot be deactivated.");
+                                                                    notify("This student record is locked for this academic year and cannot be deactivated.", 'warning');
                                                                 } else {
                                                                     handleDeleteClick(s);
                                                                 }
                                                             }}
-                                                            className={`px-2 py-1 text-xs flex items-center gap-1 rounded ${s.is_locked ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : 'bg-red-100 text-red-700 hover:bg-red-200'}`}
+                                                            aria-disabled={s.is_locked ? true : undefined}
+                                                            className={`btn btn-sm ${s.is_locked ? 'btn-secondary' : 'btn-danger-outline'}`}
                                                             title={s.is_locked ? "Record locked (Promoted)" : "Deactivate"}
                                                         >
-                                                            <span>{s.is_locked ? '🔒' : '🚫'}</span> Inactivate
+                                                            {s.is_locked
+                                                                ? <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                : <Ban className="h-3.5 w-3.5" aria-hidden="true" />} Inactivate
                                                         </button>
                                                         {s.status === 'Inactive' && (
-                                                            <button onClick={() => handleActivate(s)} className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded hover:bg-green-200 flex items-center gap-1" title="Activate">
-                                                                <span>✅</span> Activate
+                                                            <button type="button" onClick={() => handleActivate(s)} className="btn btn-success btn-sm" title="Activate">
+                                                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Activate
                                                             </button>
                                                         )}
                                                     </>
@@ -649,75 +694,89 @@ const StudentList: React.FC<{ onView: any; onEdit: any }> =
         };
 
         return (
-            <div className="p-6">
+            <div className="space-y-4">
 
                 {/* Filters */}
-                <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-6">
-                    {/* Class dropdown */}
-                    <select
-                        value={selectedClass}
-                        onChange={(e) => setSelectedClass(e.target.value)}
-                        className="border px-3 py-2 rounded-md"
-                    >
-                        <option value="">-- All Classes --</option>
-                        {Array.isArray(classOptions) && classOptions.map(c => (
-                            <option key={c.id} value={c.class_name}>
-                                {c.class_name}
-                            </option>
-                        ))}
-                    </select>
+                <div className="card card-body">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+                        {/* Class dropdown */}
+                        <div>
+                            <label htmlFor="student-list-class" className="label">Class</label>
+                            <select
+                                id="student-list-class"
+                                value={selectedClass}
+                                onChange={(e) => setSelectedClass(e.target.value)}
+                                className="select"
+                            >
+                                <option value="">-- All Classes --</option>
+                                {Array.isArray(classOptions) && classOptions.map(c => (
+                                    <option key={c.id} value={c.class_name}>
+                                        {c.class_name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                    {/* Section dropdown */}
-                    <select
-                        value={selectedSection}
-                        onChange={(e) => setSelectedSection(e.target.value)}
-                        className="border px-3 py-2 rounded-md"
-                    >
-                        <option value="">-- All Sections --</option>
-                        {sectionOptions.map(section => (
-                            <option key={section} value={section}>{section}</option>
-                        ))}
-                    </select>
+                        {/* Section dropdown */}
+                        <div>
+                            <label htmlFor="student-list-section" className="label">Section</label>
+                            <select
+                                id="student-list-section"
+                                value={selectedSection}
+                                onChange={(e) => setSelectedSection(e.target.value)}
+                                className="select"
+                            >
+                                <option value="">-- All Sections --</option>
+                                {sectionOptions.map(section => (
+                                    <option key={section} value={section}>{section}</option>
+                                ))}
+                            </select>
+                        </div>
 
-                    <div className="md:col-span-2 relative">
-                        <input
-                            className="border px-3 py-2 w-full rounded-md pl-10"
-                            placeholder="Search by Name, Adm No..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                        <SearchIcon className="h-5 w-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <div className="sm:col-span-2">
+                            <label htmlFor="student-list-search" className="label">Search</label>
+                            <div className="relative">
+                                <input
+                                    id="student-list-search"
+                                    className="input pl-10"
+                                    placeholder="Search by Name, Adm No..."
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                                <SearchIcon className="h-5 w-5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" aria-hidden="true" />
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={loadStudents}
+                            className="btn btn-primary w-full"
+                        >
+                            Search
+                        </button>
+
+                        <div className="flex min-h-[2.5rem] items-center">
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={showInactive}
+                                    onChange={e => setShowInactive(e.target.checked)}
+                                />
+                                <span className="text-sm text-neutral-700">Show Inactive</span>
+                            </label>
+                        </div>
                     </div>
-
-                    <button
-                        onClick={loadStudents}
-                        className="bg-violet-600 text-white px-4 py-2 rounded-md"
-                    >
-                        Search
-                    </button>
-
-                    <div className="flex items-center">
-                        <label className="flex items-center space-x-2 cursor-pointer">
-                            <input
-                                type="checkbox"
-                                checked={showInactive}
-                                onChange={e => setShowInactive(e.target.checked)}
-                                className="h-4 w-4 text-violet-600 focus:ring-violet-500 border-gray-300 rounded"
-                            />
-                            <span className="text-sm text-gray-700">Show Inactive</span>
-                        </label>
-                    </div>
-
                 </div>
 
                 {/* Items per page selector */}
                 {students.length > 0 && (
-                    <div className="flex items-center justify-end mb-3 gap-2">
-                        <label className="text-sm text-gray-600">Show:</label>
+                    <div className="flex items-center justify-end gap-2">
+                        <label htmlFor="student-list-page-size" className="text-sm text-neutral-600">Show:</label>
                         <select
+                            id="student-list-page-size"
                             value={itemsPerPage}
                             onChange={(e) => setItemsPerPage(Number(e.target.value))}
-                            className="border border-gray-300 rounded px-2 py-1 text-sm"
+                            className="select input-sm w-auto"
                         >
                             <option value={10}>10</option>
                             <option value={15}>15</option>
@@ -725,42 +784,47 @@ const StudentList: React.FC<{ onView: any; onEdit: any }> =
                             <option value={50}>50</option>
                             <option value={100}>100</option>
                         </select>
-                        <span className="text-sm text-gray-600">per page</span>
+                        <span className="text-sm text-neutral-600">per page</span>
                     </div>
                 )}
 
                 {table()}
 
                 {/* Password Modal */}
-                {passwordModalOpen && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                        <div className="bg-white p-6 rounded-lg shadow-lg w-96">
-                            <h3 className="text-lg font-bold mb-4">Confirm Deactivation</h3>
-                            <p className="mb-4 text-gray-600">Enter your password to mark <b>{studentToDelete?.name}</b> as Inactive.</p>
-                            <input
-                                type="password"
-                                className="w-full border p-2 rounded mb-4"
-                                placeholder="Password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-                            <div className="flex justify-end gap-2">
-                                <button
-                                    onClick={() => setPasswordModalOpen(false)}
-                                    className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={confirmDelete}
-                                    className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-                                >
-                                    Deactivate
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                <Modal
+                    open={passwordModalOpen}
+                    onClose={() => setPasswordModalOpen(false)}
+                    title="Confirm Deactivation"
+                    footer={
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => setPasswordModalOpen(false)}
+                                className="btn btn-secondary"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={confirmDelete}
+                                className="btn btn-danger"
+                            >
+                                Deactivate
+                            </button>
+                        </>
+                    }
+                >
+                    <p className="mb-4 text-sm text-neutral-600">Enter your password to mark <b>{studentToDelete?.name}</b> as Inactive.</p>
+                    <label htmlFor="student-deactivate-password" className="label">Password</label>
+                    <input
+                        id="student-deactivate-password"
+                        type="password"
+                        className="input"
+                        placeholder="Password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                </Modal>
 
             </div>
         );
@@ -844,7 +908,7 @@ const StudentAdministration: React.FC<StudentAdministrationProps> = () => {
     };
 
     return (
-        <div className="h-full bg-gray-100 overflow-y-auto">
+        <div className="page print:max-w-none print:p-0">
             <StudentAdminHeader activeView={activeView} setActiveView={setActiveView} />
             {render()}
         </div>

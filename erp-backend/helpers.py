@@ -674,18 +674,85 @@ def normalize_fee_title(title):
 class StudentRecordLockedError(Exception):
     pass
 
-def ensure_student_editable(student_id, academic_year):
+def ensure_student_editable(student_id, academic_year, lock_for_update=False):
     from models import StudentAcademicRecord
-    record = StudentAcademicRecord.query.filter_by(
+    query = StudentAcademicRecord.query.filter_by(
         student_id=student_id,
         academic_year=academic_year
-    ).first()
+    )
+    if lock_for_update:
+        query = query.populate_existing().with_for_update()
+    record = query.first()
 
     if not record:
         raise ValueError("Student academic record not found")
 
     if record.is_locked:
         raise StudentRecordLockedError("Student record is locked")
+    return record
+
+
+def ensure_student_editable_locked(student_id, academic_year):
+    """Same check, holding a row lock until the surrounding transaction ends."""
+    return ensure_student_editable(student_id, academic_year, lock_for_update=True)
+
+
+# ----------------------------------------------------------
+# Branch access used by the fee ledger services
+# ----------------------------------------------------------
+def has_global_branch_access(user):
+    """True only for users with no branch restriction at all (SuperAdmin).
+
+    Everyone else, school Admins included, is checked branch by branch through
+    user_can_access_branch(), so one school can never reach another school's
+    money.
+    """
+    if not user:
+        return False
+    return get_effective_role_name(user) == 'SuperAdmin'
+
+
+def resolve_branch_for_access(branch_identifier, school_id=None):
+    """Find a Branch from its id, name or code. Names are looked up inside
+    `school_id` (or the school selected in the header) because two schools may
+    use the same branch name."""
+    from flask import has_request_context
+    from sqlalchemy import or_
+    from models import Branch
+    if branch_identifier is None or str(branch_identifier).strip() == "":
+        return None
+    if hasattr(branch_identifier, 'branch_code') and hasattr(branch_identifier, 'id'):
+        return branch_identifier
+    ident = str(branch_identifier).strip()
+    with skip_scoping():
+        if ident.isdigit():
+            found = db.session.get(Branch, int(ident))
+            if found:
+                return found
+        if school_id is None and has_request_context():
+            school_id = getattr(g, 'school_id', None)
+        query = Branch.query.filter(or_(Branch.branch_name == ident, Branch.branch_code == ident))
+        if school_id is not None:
+            scoped = query.filter(Branch.school_id == school_id).first()
+            if scoped:
+                return scoped
+        return query.first()
+
+
+def user_can_access_branch(user, branch_identifier, school_id=None):
+    """Whether `user` may work with data of this branch (id, name, code or Branch)."""
+    if not user:
+        return False
+    if has_global_branch_access(user):
+        return True
+    branch = resolve_branch_for_access(branch_identifier, school_id=school_id)
+    if not branch:
+        return False
+    with skip_scoping():
+        allowed = get_user_allowed_branches(user)
+    if allowed.get('is_unlimited'):
+        return True
+    return branch.id in (allowed.get('ids') or set())
 
 def require_editable_student(func):
     @wraps(func)

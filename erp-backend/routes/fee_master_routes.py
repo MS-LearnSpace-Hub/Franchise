@@ -1564,3 +1564,150 @@ def copy_concessions(current_user):
         return jsonify({"error": str(e)}), 500
 
 
+
+# ----------------------------------------------------------
+# REBATE (DUE) DATE OF AN INSTALLMENT
+# ----------------------------------------------------------
+
+def _rebate_branches(current_user, branch_val):
+    """Branches a rebate-date request covers: (branches, error).
+
+    `branches` is None when a SuperAdmin with no school selected asks for all
+    branches. A named branch is looked up inside the selected school and must be
+    one the user may work in; "All" means the user's branches of the selected school.
+    """
+    from flask import g
+    from helpers import resolve_branch_for_access, user_can_access_branch, has_global_branch_access
+
+    if branch_val and str(branch_val).strip() not in ("All", "AllBranches", "All Branches"):
+        branch_obj = resolve_branch_for_access(branch_val)
+        if not branch_obj:
+            return None, (jsonify({"error": "Branch not found"}), 404)
+        if not user_can_access_branch(current_user, branch_obj):
+            return None, (jsonify({"error": "Permission denied for this branch"}), 403)
+        return [branch_obj], None
+
+    school_id = getattr(g, "school_id", None)
+    with skip_scoping():
+        if has_global_branch_access(current_user):
+            if school_id is None:
+                return None, None
+            return Branch.query.filter(Branch.school_id == school_id).all(), None
+        ids = set(get_user_allowed_branches(current_user).get("ids") or set())
+        if not ids:
+            return [], None
+        q = Branch.query.filter(Branch.id.in_(ids))
+        if school_id is not None:
+            q = q.filter(Branch.school_id == school_id)
+        return q.all(), None
+
+
+def _rebate_student_condition(branches):
+    from sqlalchemy import false
+    from services.fee_transaction_service import branches_scope_filter
+    if branches is None:
+        return None
+    if not branches:
+        return false()
+    return branches_scope_filter(Student, branches)
+
+
+@bp.route("/api/update-rebate-date", methods=["PUT"])
+@token_required
+def update_rebate_date(current_user):
+    """Set the due (rebate) date of one installment on the student fee rows of a branch."""
+    if not has_permission(current_user, "fees.fee.update-rebate-date", "write"):
+        return jsonify({"error": "Forbidden: missing permission"}), 403
+
+    data = request.get_json(silent=True) or {}
+    installment_title = data.get("installment_title")
+    academic_year = data.get("academic_year") or request.headers.get("X-Academic-Year")
+    branch = data.get("branch") or request.headers.get("X-Branch")
+    new_due_date_str = data.get("new_due_date")
+
+    if not all([installment_title, academic_year, branch, new_due_date_str]):
+        return jsonify({"error": "Missing required fields (installment_title, academic_year, branch, new_due_date)"}), 400
+    try:
+        new_due_date = datetime.strptime(str(new_due_date_str), "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify({"error": "Invalid new_due_date format. Use YYYY-MM-DD"}), 400
+
+    branches, error = _rebate_branches(current_user, branch)
+    if error:
+        return error
+
+    try:
+        with skip_scoping():
+            query = db.session.query(StudentFee).join(Student, StudentFee.student_id == Student.student_id).filter(
+                StudentFee.month == installment_title,
+                StudentFee.academic_year == academic_year,
+                StudentFee.is_active == True,
+            )
+            cond = _rebate_student_condition(branches)
+            if cond is not None:
+                query = query.filter(cond)
+
+            updated_count = 0
+            for sf in query.all():
+                sf.due_date = new_due_date
+                sf.updated_by = current_user.user_id
+                updated_count += 1
+            db.session.commit()
+
+        return jsonify({
+            "message": f"Successfully updated rebate date for {updated_count} student fee records.",
+            "updated_count": updated_count,
+            "installment_title": installment_title,
+            "academic_year": academic_year,
+            "new_due_date": new_due_date.isoformat(),
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        logger.exception("update rebate date failed")
+        return jsonify({"error": str(e)}), 500
+
+
+@bp.route("/api/current-rebate-dates", methods=["GET"])
+@token_required
+def get_current_rebate_dates(current_user):
+    """Current due (rebate) date of each installment, read from the student fee rows."""
+    if not has_permission(current_user, "fees.fee.update-rebate-date", "read"):
+        return jsonify({"error": "Forbidden: missing permission"}), 403
+
+    h_year, err, code = require_academic_year()
+    if err:
+        return err, code
+
+    branches, error = _rebate_branches(current_user, request.args.get('branch') or request.headers.get("X-Branch"))
+    if error:
+        return error
+
+    try:
+        from sqlalchemy import func
+        with skip_scoping():
+            query = db.session.query(
+                StudentFee.month,
+                func.max(StudentFee.due_date).label('current_due_date'),
+                func.min(StudentFee.due_date).label('earliest_due_date'),
+                func.count(StudentFee.id).label('student_count'),
+            ).join(Student, StudentFee.student_id == Student.student_id).filter(
+                StudentFee.academic_year == h_year,
+                StudentFee.is_active == True,
+                StudentFee.due_date.isnot(None),
+            )
+            cond = _rebate_student_condition(branches)
+            if cond is not None:
+                query = query.filter(cond)
+            results = query.group_by(StudentFee.month).all()
+
+        return jsonify({
+            "rebate_dates": [{
+                "installment_title": r.month,
+                "current_due_date": r.current_due_date.isoformat() if r.current_due_date else None,
+                "has_mixed_dates": bool(r.earliest_due_date and r.current_due_date and r.earliest_due_date != r.current_due_date),
+                "student_count": r.student_count,
+            } for r in results]
+        }), 200
+    except Exception as e:
+        logger.exception("current rebate dates failed")
+        return jsonify({"error": str(e)}), 500

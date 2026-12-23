@@ -1,41 +1,45 @@
 import React, { useState, useEffect } from 'react';
-import { ChevronDownIcon, UserIcon, LogoutIcon, MenuIcon, ArrowBackIcon, ArrowForwardIcon, HomeIcon } from './icons';
-import { canWrite, canRead } from '../utils/permissions';
+import { Building2, Download, Search } from 'lucide-react';
+import { ChevronDownIcon, UserIcon, LogoutIcon, MenuIcon } from './icons';
+import { canWrite } from '../utils/permissions';
 import { Page } from '../App';
 import api from '../api';
 import Learnspacelogo1 from '../images/Learnspacelogo1.png';
 import { useAuth } from '../contexts/AuthContext';
+import { findTrail } from '../navigation';
+import { Breadcrumbs, Crumb, Dropdown, Modal } from '../ui';
+import { useInstallAction } from '../pwa/PwaUi';
 
 interface HeaderProps {
-  toggleSidebar: () => void;
+  onOpenMenu: () => void;
+  onOpenSearch: () => void;
   navigateTo: (page: Page) => void;
   onLogout: () => void;
-  goBack: () => void;
-  goForward: () => void;
-  canGoBack: boolean;
-  canGoForward: boolean;
+  currentPage: Page;
 }
 
 
 
-const Header: React.FC<HeaderProps> = ({ toggleSidebar, navigateTo, onLogout, goBack, goForward, canGoBack, canGoForward }) => {
+const Header: React.FC<HeaderProps> = ({ onOpenMenu, onOpenSearch, navigateTo, onLogout, currentPage }) => {
   const { user: authUser, switchContext } = useAuth();
   const user = authUser || JSON.parse(localStorage.getItem('user') || '{}');
 
-  const [yearDropdownOpen, setYearDropdownOpen] = useState(false);
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const [branchDropdownOpen, setBranchDropdownOpen] = useState(false);
-  const [schoolDropdownOpen, setSchoolDropdownOpen] = useState(false);
+  const [, setYearDropdownOpen] = useState(false);
+  const [, setProfileDropdownOpen] = useState(false);
+  const [, setBranchDropdownOpen] = useState(false);
+  const [, setSchoolDropdownOpen] = useState(false);
+  const [workspaceSheetOpen, setWorkspaceSheetOpen] = useState(false);
+  const { installAvailable, install, dialog: installDialog } = useInstallAction();
 
   // State for Location → School → Branch cascade
-  const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
+  const [, setLocationDropdownOpen] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(localStorage.getItem('currentLocation') || 'All');
   const [selectedSchool, setSelectedSchool] = useState(localStorage.getItem('currentSchool') || 'All');
   const [selectedSchoolId, setSelectedSchoolId] = useState(localStorage.getItem('currentSchoolId') || 'All');
   const [allBranchesData, setAllBranchesData] = useState<any[]>([]);
 
   // Dynamic Locations State
-  const [locationData, setLocationData] = useState<any[]>([]);
+  const [, setLocationData] = useState<any[]>([]);
 
   // 1. Set your default academic year here.
   // Next year, simply change this to '2027-2028' and it will automatically update for everyone.
@@ -65,9 +69,55 @@ const Header: React.FC<HeaderProps> = ({ toggleSidebar, navigateTo, onLogout, go
     }
   }
 
-  const schoolLogo = (isAllSchools || !rawLogo) ? Learnspacelogo1 : (rawLogo.startsWith('/static') ? rawLogo : (rawLogo.startsWith('/') ? `${API_BASE}${rawLogo}` : rawLogo));
-  const schoolName = isAllSchools ? 'LearnSpace' : (selectedSchool !== 'All' ? selectedSchool : (user.school_name || 'LearnSpace'));
+  // "All" with a single school behind it (for example a branch admin viewing all
+  // branches of their own school) still shows that school's identity; only a
+  // genuine multi-school view falls back to the MS LearnSpace mark.
+  const showGenericBrand = isAllSchools && !(allowedSchools.length <= 1 && !!user.school_name);
+  const schoolLogo = (showGenericBrand || !rawLogo) ? Learnspacelogo1 : (rawLogo.startsWith('/static') ? rawLogo : (rawLogo.startsWith('/') ? `${API_BASE}${rawLogo}` : rawLogo));
+  const schoolName = showGenericBrand ? 'LearnSpace' : (!isAllSchools && selectedSchool !== 'All' ? selectedSchool : (user.school_name || 'LearnSpace'));
   const themeColor = isAllSchools ? '#2b8144' : (user.school_theme || '#009746');
+
+  const [chromeMode, setChromeMode] = useState('dark');
+
+  // Top bar colour. It follows the selected school's
+  // theme colour as one flat colour; when there is no single school or no colour
+  // is set, it uses the MS LearnSpace navy. Presentation only.
+  useEffect(() => {
+    const BRAND_A = '#334ca8';
+    const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(showGenericBrand ? '' : user.school_theme || '').trim());
+    let accent = BRAND_A;
+    let chromeBg = BRAND_A;
+    let chromeFg = '#ffffff';
+    let mode = 'dark';
+    if (hex) {
+      const raw = hex[1].length === 3 ? hex[1].split('').map((c) => c + c).join('') : hex[1];
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16));
+      const lightness = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      const spread = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      // The bar is always exactly the selected colour, as one flat fill.
+      chromeBg = `#${raw}`;
+      // Bright colours (yellow, lime, white ...) need dark text to stay readable.
+      if (lightness > 0.6) {
+        chromeFg = '#101828';
+        mode = 'light';
+      }
+      // Near-white or washed-out greys would be invisible as a highlight on the
+      // white sidebar, so only there the brand navy is kept as the accent.
+      if (!(lightness > 0.85 || (lightness > 0.7 && spread < 0.12))) {
+        accent = `#${raw}`;
+      }
+    }
+    const root = document.documentElement;
+    root.style.setProperty('--tint-a', accent);
+    root.style.setProperty('--chrome-bg', chromeBg);
+    root.style.setProperty('--chrome-fg', chromeFg);
+    setChromeMode(mode);
+    return () => {
+      root.style.removeProperty('--tint-a');
+      root.style.removeProperty('--chrome-bg');
+      root.style.removeProperty('--chrome-fg');
+    };
+  }, [showGenericBrand, user.school_theme]);
 
   // Initialize selected location on mount
   const canManageGlobal = canWrite(user, 'system.franchise.franchise-management');
@@ -360,204 +410,276 @@ const Header: React.FC<HeaderProps> = ({ toggleSidebar, navigateTo, onLogout, go
     }
   }, [allBranchesData, user.role]);
 
+  /* ────────────────────────────────────────────────────────────────────────
+     Presentation
+     ──────────────────────────────────────────────────────────────────────── */
+  const username: string = user.username || 'User';
+  const roleLabel: string = user.role_name || user.role || '';
+  const initials = username
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part: string) => part[0]?.toUpperCase())
+    .join('') || 'U';
+
+  const trail = findTrail(currentPage);
+  const crumbs: Crumb[] = [];
+  if (trail.section && trail.section.page !== currentPage) {
+    const sectionPage = trail.section.page;
+    crumbs.push({ label: trail.section.title, onClick: () => navigateTo(sectionPage) });
+  }
+  if (trail.group && trail.section && (trail.section.groups?.length ?? 0) > 1) {
+    crumbs.push({ label: trail.group.title });
+  }
+  crumbs.push({ label: trail.title });
+
+  const showLocationPicker = canManageSchool && locationList.length > 1;
+  const showSchoolPicker = isSuperAdmin || schoolOptions.length > 1;
+  const branchDisplay = currentBranch === 'All' ? 'All Branches' : currentBranch;
+  const branchSelectValue = currentBranch === 'All' ? 'All Branches' : currentBranch;
+
+  const workspaceFields = (idPrefix: string) => (
+    <div className="space-y-3.5">
+      {showLocationPicker && (
+        <div>
+          <label htmlFor={`${idPrefix}-location`} className="label">Location</label>
+          <select
+            id={`${idPrefix}-location`}
+            className="select"
+            value={selectedLocation}
+            onChange={(e) => handleLocationChange(e.target.value)}
+          >
+            {!locationList.includes(selectedLocation) && (
+              <option value={selectedLocation}>{selectedLocation === 'All' ? 'All Locations' : selectedLocation}</option>
+            )}
+            {locationList.map(loc => (
+              <option key={loc} value={loc}>{loc === 'All' ? 'All Locations' : loc}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {showSchoolPicker && (
+        <div>
+          <label htmlFor={`${idPrefix}-school`} className="label">School</label>
+          <select
+            id={`${idPrefix}-school`}
+            className="select"
+            value={selectedSchoolId}
+            onChange={(e) => {
+              const id = e.target.value;
+              if (id === 'All') {
+                handleSchoolChange('All', 'All');
+              } else {
+                const match = schoolOptions.find(s => s.id === id);
+                if (match) handleSchoolChange(match.id, match.name);
+              }
+            }}
+          >
+            <option value="All">All Schools</option>
+            {selectedSchoolId !== 'All' && !schoolOptions.some(s => s.id === selectedSchoolId) && (
+              <option value={selectedSchoolId}>{selectedSchool}</option>
+            )}
+            {schoolOptions.map(s => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <div>
+        <label htmlFor={`${idPrefix}-branch`} className="label">Branch</label>
+        {showDropdown ? (
+          <select
+            id={`${idPrefix}-branch`}
+            className="select"
+            value={branchSelectValue}
+            onChange={(e) => handleBranchChange(e.target.value === 'All Branches' ? 'All' : e.target.value)}
+          >
+            {!branchOptions.includes(branchSelectValue) && (
+              <option value={branchSelectValue}>{branchSelectValue}</option>
+            )}
+            {branchOptions.map((branch: string) => (
+              <option key={branch} value={branch}>{branch}</option>
+            ))}
+          </select>
+        ) : (
+          <p id={`${idPrefix}-branch`} className="flex h-10 items-center rounded-md border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-700">
+            {branchDisplay}
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label htmlFor={`${idPrefix}-year`} className="label">Academic year</label>
+        <select
+          id={`${idPrefix}-year`}
+          className="select"
+          value={selectedYear}
+          onChange={(e) => handleYearChange(e.target.value)}
+        >
+          {!years.includes(selectedYear) && <option value={selectedYear}>{selectedYear}</option>}
+          {years.map(year => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
+      </div>
+
+      <p className="field-hint">Changing the workspace reloads the page with the new selection.</p>
+    </div>
+  );
+
   return (
     <header
-      className="text-white shadow-lg z-50 relative transition-colors duration-500"
-      style={{
-        backgroundColor: themeColor,
-        '--hover-bg': `color-mix(in srgb, ${themeColor} 80%, black)`
-      } as React.CSSProperties}
+      className="app-chrome chrome-solid relative z-header shrink-0 border-b"
+      data-chrome={chromeMode}
+      style={{ '--school-accent': themeColor, paddingTop: 'var(--safe-top)' } as React.CSSProperties}
     >
-      <nav className="container-fluid mx-auto px-4">
-        {/* ... (existing nav structure) ... */}
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center">
-            <button onClick={toggleSidebar} className="text-white hover:bg-green-600 p-2 rounded-md focus:outline-none md:hidden mr-2">
-              <MenuIcon className="w-6 h-6" />
+      <div className="flex h-[var(--header-h)] items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        {/* Menu (phone / tablet) */}
+        <button type="button" onClick={onOpenMenu} className="btn-icon on-chrome-icon lg:hidden" aria-label="Open navigation menu">
+          <MenuIcon className="h-5 w-5" />
+        </button>
+
+        {/* School identity */}
+        <a
+          href="#dashboard"
+          onClick={(e) => { e.preventDefault(); navigateTo('dashboard'); }}
+          className={`hidden min-w-0 shrink-0 items-center gap-2.5 rounded-lg sm:flex`}
+          aria-label={`${schoolName} home`}
+        >
+          <img
+            src={schoolLogo}
+            alt=""
+            className="h-9 w-auto max-w-[5.5rem] rounded-md bg-white object-contain p-0.5"
+            onError={(e) => { (e.target as HTMLImageElement).src = Learnspacelogo1; }}
+          />
+          <span className="hidden min-w-0 leading-tight xl:block">
+            <span className="on-chrome-text block max-w-[13rem] truncate text-sm font-semibold">{schoolName}</span>
+            {branchLabel && <span className="on-chrome-muted block max-w-[13rem] truncate text-xs">{branchLabel}</span>}
+          </span>
+        </a>
+
+        <span className="on-chrome-divider hidden h-6 w-px shrink-0 sm:block" aria-hidden="true" />
+
+        {/* Breadcrumbs (page title on small screens) */}
+        <Breadcrumbs items={crumbs} className="flex-1" />
+
+        {/* Quick search */}
+        <button
+          type="button"
+          onClick={onOpenSearch}
+          className="on-chrome-btn hidden h-9 w-56 shrink-0 items-center gap-2 rounded-md border px-3 text-left text-sm xl:flex"
+          aria-label="Search modules"
+          aria-keyshortcuts="Control+K Meta+K"
+        >
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1 truncate">Search modules…</span>
+          <kbd className="rounded border px-1.5 py-0.5 text-[10px] font-medium">Ctrl K</kbd>
+        </button>
+        <button type="button" onClick={onOpenSearch} className="btn-icon on-chrome-icon xl:hidden" aria-label="Search modules">
+          <Search className="h-5 w-5" aria-hidden="true" />
+        </button>
+
+        {/* Workspace switcher: location / school / branch / academic year */}
+        <Dropdown
+          className="hidden md:block"
+          role="dialog"
+          menuClassName="w-80 p-4"
+          trigger={(props) => (
+            <button
+              type="button"
+              {...props}
+              aria-label={`Workspace: ${branchDisplay}, ${selectedYear}. Change`}
+              className="on-chrome-btn flex h-9 max-w-[17rem] items-center gap-2 rounded-md border px-2.5 text-sm"
+            >
+              <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate font-medium">{branchDisplay}</span>
+              <span className="shrink-0 opacity-60" aria-hidden="true">·</span>
+              <span className="shrink-0 tabular-nums">{selectedYear}</span>
+              <ChevronDownIcon className="h-4 w-4 shrink-0 opacity-80" />
             </button>
-            <a href="#" onClick={() => navigateTo('dashboard')} className="flex items-center space-x-2">
-              <img
-                src={schoolLogo}
-                alt={schoolName}
-                className="h-14 w-auto max-w-[140px] object-contain rounded-sm"
-                onError={(e) => { (e.target as HTMLImageElement).src = Learnspacelogo1; }}
-              />
-              <div className="hidden md:block leading-tight">
-                <p className="font-bold text-sm tracking-wide">{schoolName}</p>
-                {branchLabel && (
-                  <p className="text-xs text-green-100 font-medium">{branchLabel}</p>
-                )}
-              </div>
-            </a>
-            <div className="hidden md:flex items-center ml-4">
-
+          )}
+        >
+          {() => (
+            <div>
+              <p className="section-title mb-3">Workspace</p>
+              {workspaceFields('ws-desktop')}
             </div>
-          </div>
+          )}
+        </Dropdown>
+        <button
+          type="button"
+          onClick={() => setWorkspaceSheetOpen(true)}
+          className="btn-icon on-chrome-icon md:hidden"
+          aria-label={`Workspace: ${branchDisplay}, ${selectedYear}. Change`}
+        >
+          <Building2 className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <Modal
+          open={workspaceSheetOpen}
+          onClose={() => setWorkspaceSheetOpen(false)}
+          title="Workspace"
+          description={`${branchDisplay} · ${selectedYear}`}
+        >
+          {workspaceFields('ws-mobile')}
+        </Modal>
 
-          <div className="flex items-center space-x-2 md:space-x-4">
-
-            {/* Location Dropdown (Admin / SuperAdmin Only) */}
-            {canManageSchool && locationList.length > 1 && (
-              <div className="relative mr-2">
-                <button
-                  onClick={() => setLocationDropdownOpen(!locationDropdownOpen)}
-                  onBlur={() => setTimeout(() => setLocationDropdownOpen(false), 200)}
-                  className="flex items-center space-x-1 hover:bg-green-600 p-2 rounded-md focus:outline-none"
-                >
-                  <span className="font-semibold">{selectedLocation === 'All' ? 'All Locations' : selectedLocation}</span>
-                  <ChevronDownIcon className="w-4 h-4" />
-                </button>
-                {locationDropdownOpen && (
-                  <ul className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-30 text-gray-700">
-                    {locationList.map(loc => (
-                      <li key={loc}>
-                        <a
-                          href="#"
-                          onClick={(e) => { e.preventDefault(); handleLocationChange(loc); }}
-                          className={`block px-4 py-2 text-sm hover:bg-gray-100 ${selectedLocation === loc ? 'font-bold text-green-700 bg-green-100' : ''}`}
-                        >
-                          {loc === 'All' ? 'All Locations' : loc}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-
-            {/* School Dropdown */}
-            {(isSuperAdmin || schoolOptions.length > 1) && (
-              <div className="relative mr-2">
-                <button
-                  onClick={() => setSchoolDropdownOpen(!schoolDropdownOpen)}
-                  onBlur={() => setTimeout(() => setSchoolDropdownOpen(false), 200)}
-                  className="flex items-center space-x-1 hover:bg-green-600 p-2 rounded-md focus:outline-none"
-                >
-                  <span className="font-semibold">{selectedSchool === 'All' ? 'All Schools' : selectedSchool}</span>
-                  <ChevronDownIcon className="w-4 h-4" />
-                </button>
-                {schoolDropdownOpen && (
-                  <ul className="absolute right-0 mt-2 w-52 bg-white rounded-md shadow-lg py-1 z-30 text-gray-700 max-h-60 overflow-auto">
-                    {(isSuperAdmin || schoolOptions.length > 1) && (
-                      <li>
-                        <a
-                          href="#"
-                          onClick={(e) => { e.preventDefault(); handleSchoolChange('All', 'All'); }}
-                          className={`block px-4 py-2 text-sm hover:bg-gray-100 ${selectedSchoolId === 'All' ? 'font-bold text-green-700 bg-green-100' : ''}`}
-                        >
-                          All Schools
-                        </a>
-                      </li>
-                    )}
-                    {schoolOptions.map(s => (
-                      <li key={s.id}>
-                        <a
-                          href="#"
-                          onClick={(e) => { e.preventDefault(); handleSchoolChange(s.id, s.name); }}
-                          className={`block px-4 py-2 text-sm hover:bg-gray-100 ${selectedSchoolId === s.id ? 'font-bold text-green-700 bg-green-100' : ''}`}
-                        >
-                          {s.name}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-
-            {/* Branch Dropdown */}
-            {showDropdown ? (
-              <div className="relative">
-                <button
-                  onClick={() => setBranchDropdownOpen(!branchDropdownOpen)}
-                  onBlur={() => setTimeout(() => setBranchDropdownOpen(false), 200)}
-                  className="flex items-center space-x-1 hover:bg-green-600 p-2 rounded-md focus:outline-none"
-                >
-                  <span className="font-semibold">{currentBranch === 'All' ? 'All Branches' : currentBranch}</span>
-                  <ChevronDownIcon className="w-4 h-4" />
-                </button>
-                {branchDropdownOpen && (
-                  <ul className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-30 text-gray-700 max-h-60 overflow-auto">
-                    {branchOptions.map((branch: string) => (
-                      <li key={branch}>
-                        <a
-                          href="#"
-                          onClick={(e) => { e.preventDefault(); handleBranchChange(branch === 'All Branches' ? 'All' : branch); }}
-                          className={`block px-4 py-2 text-sm hover:bg-gray-100 ${currentBranch === (branch === 'All Branches' ? 'All' : branch) ? 'font-bold text-green-700' : ''}`}
-                        >
-                          {branch}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : (
-              // Single Branch Display
-              <div className="flex items-center space-x-1 p-2 rounded-md">
-                <span className="font-semibold">{currentBranch === 'All' ? 'All Branches' : currentBranch}</span>
-              </div>
-            )}
-
-            {/* Year Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setYearDropdownOpen(!yearDropdownOpen)}
-                onBlur={() => setTimeout(() => setYearDropdownOpen(false), 150)}
-                className="flex items-center space-x-1 hover:bg-green-600 p-2 rounded-md focus:outline-none"
+        {/* Profile menu */}
+        <Dropdown
+          menuClassName="w-60"
+          trigger={(props) => (
+            <button
+              type="button"
+              {...props}
+              className="on-chrome-icon flex h-9 shrink-0 items-center gap-2 rounded-full pl-0.5 pr-0.5 lg:pr-2"
+              aria-label={`Account menu for ${username}`}
+            >
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-semibold shadow-xs"
+                style={{ color: 'var(--tint-a)' }}
+                aria-hidden="true"
               >
-                <span>{selectedYear}</span>
-                <ChevronDownIcon className="w-4 h-4" />
-              </button>
-              {yearDropdownOpen && (
-                <ul className="absolute right-0 mt-2 w-40 bg-white rounded-md shadow-lg py-1 z-30 text-gray-700">
-                  {years.map(year => (
-                    <li key={year}>
-                      <a
-                        href="#"
-                        onClick={(e) => { e.preventDefault(); handleYearChange(year); }}
-                        className="block px-4 py-2 text-sm hover:bg-gray-100"
-                      >
-                        {year}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-
-
-
-            {/* Profile Dropdown */}
-            <div className="relative">
+                {initials}
+              </span>
+              <span className="hidden max-w-[8rem] truncate text-sm font-medium lg:inline">{username}</span>
+              <ChevronDownIcon className="hidden h-4 w-4 opacity-80 lg:block" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <>
+              <div className="border-b border-neutral-100 px-3 pb-2.5 pt-2">
+                <p className="truncate text-sm font-semibold text-neutral-900">{username}</p>
+                {roleLabel && <p className="truncate text-xs text-neutral-500">{roleLabel}</p>}
+              </div>
               <button
-                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                onBlur={() => setTimeout(() => setProfileDropdownOpen(false), 150)}
-                className="flex items-center space-x-2 focus:outline-none hover:bg-green-600 p-1 rounded-md"
+                type="button"
+                role="menuitem"
+                className="menu-item"
+                onClick={() => { navigateTo('profile'); setProfileDropdownOpen(false); close(); }}
               >
-                <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQpve8QCCPBiCCxagjx5ei3qUSB_7UyDEepfg&s" alt="Profile" className="w-8 h-8 rounded-full object-cover" />
-                <span className="hidden md:inline">{JSON.parse(localStorage.getItem('user') || '{}').username || 'User'}</span>
-                <ChevronDownIcon className="w-4 h-4" />
+                <UserIcon className="h-4 w-4 text-neutral-500" /> Profile
               </button>
-              {profileDropdownOpen && (
-                <ul className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-30 text-gray-700">
-                  <li>
-                    <a href="#" onClick={(e) => { e.preventDefault(); navigateTo('profile'); setProfileDropdownOpen(false); }} className="flex items-center px-4 py-2 text-sm hover:bg-gray-100">
-                      <UserIcon className="w-4 h-4 mr-2" /> Profile
-                    </a>
-                  </li>
-                  <li>
-                    <button onClick={onLogout} className="w-full text-left flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 focus:outline-none">
-                      <LogoutIcon className="w-4 h-4 mr-2" /> Logout
-                    </button>
-                  </li>
-                </ul>
+              {installAvailable && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-item"
+                  onClick={() => { close(); install(); }}
+                >
+                  <Download className="h-4 w-4 text-neutral-500" aria-hidden="true" /> Install app
+                </button>
               )}
-            </div>
-          </div>
-        </div>
-      </nav>
+              <div className="my-1 h-px bg-neutral-100" />
+              <button type="button" role="menuitem" onClick={onLogout} className="menu-item text-danger-700 hover:bg-danger-50">
+                <LogoutIcon className="h-4 w-4" /> Logout
+              </button>
+            </>
+          )}
+        </Dropdown>
+      </div>
+      {installDialog}
     </header>
   );
 };

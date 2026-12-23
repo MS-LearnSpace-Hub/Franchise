@@ -11,6 +11,7 @@ import api from '../api';
 import { auth } from '../api';
 import { Student } from '../types';
 import axios from 'axios';
+import { EmptyState, LoadingState, notify } from '../ui';
 
 interface DocumentType {
     id: number;
@@ -230,7 +231,7 @@ const StudentDocumentManagement: React.FC = () => {
             link.click();
             link.parentNode?.removeChild(link);
         } catch {
-            alert('Failed to download document. It might have been removed.');
+            notify('Failed to download document. It might have been removed.', 'error');
         }
     };
 
@@ -242,153 +243,160 @@ const StudentDocumentManagement: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 p-6">
-            <div className="max-w-7xl mx-auto space-y-5">
+        <div className="space-y-4">
 
-                {/* Header */}
-                <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-blue-100 rounded-lg">
-                        <DocumentReportIcon className="w-7 h-7 text-blue-700" />
+            {/* Header */}
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <DocumentReportIcon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className="page-title">Student Document Management</h2>
+                        <p className="page-subtitle">Search student, upload and manage documents</p>
                     </div>
+                </div>
+            </div>
+
+            {/* ═══════════════════════════════════════
+                SECTION 1: FILTER + SEARCH PANEL
+            ═══════════════════════════════════════ */}
+            <div className="card card-body">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
                     <div>
-                        <h1 className="text-xl font-bold text-slate-900">Student Document Management</h1>
-                        <p className="text-sm text-slate-500">Search student, upload and manage documents</p>
+                        <label htmlFor="sdm-class" className="label">Class</label>
+                        <select
+                            id="sdm-class"
+                            value={selectedClass}
+                            onChange={(e) => setSelectedClass(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">▼ Select Class</option>
+                            {classOptions.map(c => (
+                                <option key={c.id} value={c.class_name}>{c.class_name}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label htmlFor="sdm-section" className="label">Section</label>
+                        <select
+                            id="sdm-section"
+                            value={selectedSection}
+                            onChange={(e) => setSelectedSection(e.target.value)}
+                            disabled={!selectedClass}
+                            className="select disabled:bg-neutral-100 disabled:text-neutral-400"
+                        >
+                            <option value="">▼ Select Section</option>
+                            {sectionOptions.map(s => (
+                                <option key={s} value={s}>{s}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label htmlFor="sdm-admission-no" className="label">Admission No /Enrollment No</label>
+                        <input
+                            id="sdm-admission-no"
+                            type="text"
+                            value={admissionNo}
+                            onChange={(e) => setAdmissionNo(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                            placeholder="e.g. 2026-003"
+                            className="input"
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="sdm-name" className="label">Name</label>
+                        <input
+                            id="sdm-name"
+                            type="text"
+                            value={studentName}
+                            onChange={(e) => setStudentName(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                            placeholder="Student name..."
+                            className="input"
+                        />
                     </div>
                 </div>
 
-                {/* ═══════════════════════════════════════
-                    SECTION 1: FILTER + SEARCH PANEL
-                ═══════════════════════════════════════ */}
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Class</label>
-                            <select
-                                value={selectedClass}
-                                onChange={(e) => setSelectedClass(e.target.value)}
-                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                            >
-                                <option value="">▼ Select Class</option>
-                                {classOptions.map(c => (
-                                    <option key={c.id} value={c.class_name}>{c.class_name}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Section</label>
-                            <select
-                                value={selectedSection}
-                                onChange={(e) => setSelectedSection(e.target.value)}
-                                disabled={!selectedClass}
-                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-slate-100 disabled:text-slate-400"
-                            >
-                                <option value="">▼ Select Section</option>
-                                {sectionOptions.map(s => (
-                                    <option key={s} value={s}>{s}</option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Admission No /Enrollment No</label>
-                            <input
-                                type="text"
-                                value={admissionNo}
-                                onChange={(e) => setAdmissionNo(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                                placeholder="e.g. 2026-003"
-                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Name</label>
-                            <input
-                                type="text"
-                                value={studentName}
-                                onChange={(e) => setStudentName(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                                placeholder="Student name..."
-                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="flex gap-3 mt-4">
-                        <button
-                            onClick={handleSearch}
-                            className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-5 py-2 rounded-md shadow-sm transition-colors flex items-center gap-2"
-                        >
-                            <SearchIcon className="w-4 h-4" />
-                            Search
-                        </button>
-                        <button
-                            onClick={handleReset}
-                            className="bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium px-5 py-2 rounded-md border border-slate-300 shadow-sm transition-colors"
-                        >
-                            Reset
-                        </button>
-                    </div>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <button
+                        onClick={handleSearch}
+                        className="btn btn-primary w-full sm:w-auto"
+                    >
+                        <SearchIcon className="h-4 w-4" />
+                        Search
+                    </button>
+                    <button
+                        onClick={handleReset}
+                        className="btn btn-secondary w-full sm:w-auto"
+                    >
+                        Reset
+                    </button>
                 </div>
+            </div>
 
-                {/* ═══════════════════════════════════════
-                    SECTION 2: STUDENT LIST TABLE
-                ═══════════════════════════════════════ */}
-                {loadingStudents && (
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-10 text-center">
-                        <RefreshIcon className="w-8 h-8 mx-auto text-blue-500 animate-spin" />
-                        <p className="mt-2 text-sm text-slate-500">Searching students...</p>
+            {/* ═══════════════════════════════════════
+                SECTION 2: STUDENT LIST TABLE
+            ═══════════════════════════════════════ */}
+            {loadingStudents && (
+                <div className="card">
+                    <LoadingState label="Searching students..." />
+                </div>
+            )}
+
+            {!loadingStudents && hasSearched && students.length === 0 && !selectedStudent && (
+                <div className="card">
+                    <EmptyState
+                        icon={<UserIcon className="h-6 w-6" />}
+                        title="No students found"
+                        description="Try adjusting your filters or search term."
+                    />
+                </div>
+            )}
+
+            {!loadingStudents && students.length > 0 && !selectedStudent && (
+                <div className="card overflow-hidden">
+                    <div className="card-header !flex-row items-center justify-between">
+                        <h3 className="section-title">Search Results</h3>
+                        <span className="badge badge-primary">{students.length} found</span>
                     </div>
-                )}
-
-                {!loadingStudents && hasSearched && students.length === 0 && !selectedStudent && (
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-10 text-center">
-                        <UserIcon className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-                        <h3 className="text-base font-medium text-slate-800">No students found</h3>
-                        <p className="text-sm text-slate-500 mt-1">Try adjusting your filters or search term.</p>
-                    </div>
-                )}
-
-                {!loadingStudents && students.length > 0 && !selectedStudent && (
-                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                        <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                            <h3 className="text-sm font-semibold text-slate-700">Search Results</h3>
-                            <span className="bg-blue-100 text-blue-700 text-xs font-medium px-2.5 py-0.5 rounded-full">{students.length} found</span>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-slate-200">
-                                <thead className="bg-white">
+                    <div className="p-3 sm:p-0">
+                        <div className="table-wrap sm:rounded-none sm:border-0">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
-                                        <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Admission No</th>
-                                        <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Student Name</th>
-                                        <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Class</th>
-                                        <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Section</th>
-                                        <th className="px-5 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
+                                        <th>Admission No</th>
+                                        <th>Student Name</th>
+                                        <th>Class</th>
+                                        <th>Section</th>
+                                        <th className="text-center">Action</th>
                                     </tr>
                                 </thead>
-                                <tbody className="bg-white divide-y divide-slate-100">
+                                <tbody>
                                     {students.map(s => (
-                                        <tr key={s.admNo} className="hover:bg-blue-50 transition-colors">
-                                            <td className="px-5 py-3 text-sm text-slate-600 font-mono">{s.admNo}</td>
-                                            <td className="px-5 py-3">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="w-8 h-8 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden flex-shrink-0">
+                                        <tr key={s.admNo}>
+                                            <td data-label="Admission No" className="font-mono text-neutral-600">{s.admNo}</td>
+                                            <td data-label="Student Name">
+                                                <div className="flex min-w-0 items-center gap-2">
+                                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-neutral-100">
                                                         {s.photo
-                                                            ? <img className="w-8 h-8 object-cover" src={s.photo} alt="" />
-                                                            : <UserIcon className="w-4 h-4 text-slate-400" />
+                                                            ? <img className="h-8 w-8 object-cover" src={s.photo} alt="" />
+                                                            : <UserIcon className="h-4 w-4 text-neutral-400" />
                                                         }
                                                     </div>
-                                                    <span className="text-sm font-medium text-slate-900">{s.name}</span>
+                                                    <span className="min-w-0 font-medium text-neutral-900">{s.name}</span>
                                                 </div>
                                             </td>
-                                            <td className="px-5 py-3 text-sm text-slate-600">{s.class}</td>
-                                            <td className="px-5 py-3 text-sm text-slate-600">{s.section}</td>
-                                            <td className="px-5 py-3 text-center">
+                                            <td data-label="Class" className="text-neutral-600">{s.class}</td>
+                                            <td data-label="Section" className="text-neutral-600">{s.section}</td>
+                                            <td className="actions sm:!text-center">
                                                 <button
                                                     onClick={() => handleSelectStudent(s)}
-                                                    className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-4 py-1.5 rounded-md transition-colors shadow-sm"
+                                                    className="btn btn-primary btn-sm w-full sm:w-auto"
                                                 >
                                                     Select
                                                 </button>
@@ -399,268 +407,273 @@ const StudentDocumentManagement: React.FC = () => {
                             </table>
                         </div>
                     </div>
-                )}
+                </div>
+            )}
 
-                {/* ═══════════════════════════════════════
-                    SECTIONS 3, 4, 5 — Only after student selected
-                ═══════════════════════════════════════ */}
-                {selectedStudent && (
-                    <>
-                        {/* SECTION 3: SELECTED STUDENT CARD */}
-                        <div className="bg-white rounded-xl shadow-sm border border-blue-200 overflow-hidden">
-                            <div className="px-5 py-3 bg-blue-600 flex items-center justify-between">
-                                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                                    <UserIcon className="w-4 h-4" />
-                                    Student Details
-                                </h3>
-                                <button
-                                    onClick={() => { setSelectedStudent(null); setStudentDocuments([]); }}
-                                    className="text-blue-100 hover:text-white text-xs font-medium bg-blue-500 hover:bg-blue-400 px-3 py-1 rounded-md transition-colors"
-                                >
-                                    ✕ Change Student
-                                </button>
-                            </div>
-                            <div className="p-5">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-14 h-14 rounded-full bg-slate-100 border-2 border-blue-200 flex items-center justify-center overflow-hidden flex-shrink-0">
-                                        {selectedStudent.photo
-                                            ? <img className="w-14 h-14 object-cover" src={selectedStudent.photo} alt={selectedStudent.name} />
-                                            : <UserIcon className="w-7 h-7 text-slate-400" />
-                                        }
+            {/* ═══════════════════════════════════════
+                SECTIONS 3, 4, 5 — Only after student selected
+            ═══════════════════════════════════════ */}
+            {selectedStudent && (
+                <>
+                    {/* SECTION 3: SELECTED STUDENT CARD */}
+                    <div className="card overflow-hidden border-primary-200">
+                        <div className="card-header !flex-row items-center justify-between bg-primary-50">
+                            <h3 className="section-title flex items-center gap-2">
+                                <UserIcon className="h-4 w-4 text-primary-700" />
+                                Student Details
+                            </h3>
+                            <button
+                                onClick={() => { setSelectedStudent(null); setStudentDocuments([]); }}
+                                className="btn btn-secondary btn-sm"
+                            >
+                                ✕ Change Student
+                            </button>
+                        </div>
+                        <div className="card-body">
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-primary-200 bg-neutral-100">
+                                    {selectedStudent.photo
+                                        ? <img className="h-14 w-14 object-cover" src={selectedStudent.photo} alt={selectedStudent.name} />
+                                        : <UserIcon className="h-7 w-7 text-neutral-400" />
+                                    }
+                                </div>
+                                <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-5">
+                                    <div className="col-span-2 min-w-0 md:col-span-1">
+                                        <p className="text-xs text-neutral-500">Name</p>
+                                        <p className="break-words text-sm font-semibold text-neutral-900">{selectedStudent.name}</p>
                                     </div>
-                                    <div className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-2 flex-1">
-                                        <div>
-                                            <p className="text-xs text-slate-500">Name</p>
-                                            <p className="text-sm font-semibold text-slate-900">{selectedStudent.name}</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-slate-500">Admission No</p>
-                                            <p className="text-sm font-semibold text-blue-600 font-mono">{selectedStudent.admNo}</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-slate-500">Class</p>
-                                            <p className="text-sm font-semibold text-slate-900">{selectedStudent.class}-{selectedStudent.section}</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-slate-500">Father</p>
-                                            <p className="text-sm font-semibold text-slate-900">{selectedStudent.father || '-'}</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-slate-500">Mobile</p>
-                                            <p className="text-sm font-semibold text-slate-900">{selectedStudent.fatherMobile || '-'}</p>
-                                        </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-neutral-500">Admission No</p>
+                                        <p className="break-words font-mono text-sm font-semibold text-primary-700">{selectedStudent.admNo}</p>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-neutral-500">Class</p>
+                                        <p className="break-words text-sm font-semibold text-neutral-900">{selectedStudent.class}-{selectedStudent.section}</p>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-neutral-500">Father</p>
+                                        <p className="break-words text-sm font-semibold text-neutral-900">{selectedStudent.father || '-'}</p>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs text-neutral-500">Mobile</p>
+                                        <p className="break-words text-sm font-semibold text-neutral-900">{selectedStudent.fatherMobile || '-'}</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
+                    </div>
 
-                        {/* SECTIONS 4 + 5: Side by Side */}
-                        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+                    {/* SECTIONS 4 + 5: Side by Side */}
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
 
-                            {/* SECTION 4: ADD DOCUMENT FORM */}
-                            <div className="lg:col-span-2">
-                                <div className="bg-white rounded-xl shadow-sm border border-slate-200">
-                                    <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 rounded-t-xl">
-                                        <h3 className="text-sm font-semibold text-slate-700">📎 Add Document</h3>
-                                    </div>
-                                    <form onSubmit={handleUploadSubmit} className="p-5 space-y-4">
-
-                                        {uploadError && (
-                                            <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-md text-sm">
-                                                {uploadError}
-                                            </div>
-                                        )}
-                                        {uploadSuccess && (
-                                            <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-md text-sm flex items-center gap-2">
-                                                <CheckCircleIcon className="w-4 h-4 flex-shrink-0" />
-                                                {uploadSuccess}
-                                            </div>
-                                        )}
-
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                                Document Type <span className="text-red-500">*</span>
-                                            </label>
-                                            <select
-                                                required
-                                                value={uploadDocTypeId}
-                                                onChange={(e) => setUploadDocTypeId(e.target.value)}
-                                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            >
-                                                <option value="">▼ Select from Master</option>
-                                                {documentTypes.map(t => (
-                                                    <option key={t.id} value={t.id}>{t.name}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">Document No.</label>
-                                            <input
-                                                type="text"
-                                                value={uploadDocNo}
-                                                onChange={(e) => setUploadDocNo(e.target.value)}
-                                                placeholder="e.g. 1234 5678 9012"
-                                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">Issued By</label>
-                                            <input
-                                                type="text"
-                                                value={uploadIssuedBy}
-                                                onChange={(e) => setUploadIssuedBy(e.target.value)}
-                                                placeholder="e.g. Govt of India"
-                                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">📅 Issue Date</label>
-                                            <input
-                                                type="date"
-                                                value={uploadIssueDate}
-                                                onChange={(e) => setUploadIssueDate(e.target.value)}
-                                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">Notes</label>
-                                            <input
-                                                type="text"
-                                                value={uploadNotes}
-                                                onChange={(e) => setUploadNotes(e.target.value)}
-                                                placeholder="Optional notes"
-                                                className="w-full border border-slate-300 rounded-md py-2 px-3 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">
-                                                Upload File <span className="text-red-500">*</span>
-                                            </label>
-                                            <div className="mt-1">
-                                                <label htmlFor="file-upload" className="flex flex-col items-center justify-center w-full px-4 py-5 border-2 border-slate-300 border-dashed rounded-md bg-slate-50 hover:bg-blue-50 hover:border-blue-400 cursor-pointer transition-colors">
-                                                    <UploadIcon className="w-8 h-8 text-slate-400 mb-2" />
-                                                    <span className="text-sm text-slate-600">
-                                                        {uploadFile
-                                                            ? <span className="text-blue-600 font-medium">{uploadFile.name}</span>
-                                                            : <><span className="text-blue-600 font-medium">Choose File</span> or drag here</>
-                                                        }
-                                                    </span>
-                                                    <span className="text-xs text-slate-400 mt-1">PDF, PNG, JPG up to 10MB</span>
-                                                    <input
-                                                        id="file-upload"
-                                                        name="file-upload"
-                                                        type="file"
-                                                        className="sr-only"
-                                                        onChange={handleFileChange}
-                                                        accept=".pdf,.jpg,.jpeg,.png"
-                                                    />
-                                                </label>
-                                            </div>
-                                        </div>
-
-                                        <button
-                                            type="submit"
-                                            disabled={uploading || !uploadDocTypeId || !uploadFile}
-                                            className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium py-2.5 px-4 rounded-md shadow-sm transition-colors flex items-center justify-center gap-2"
-                                        >
-                                            {uploading ? (
-                                                <><RefreshIcon className="w-4 h-4 animate-spin" /> Uploading...</>
-                                            ) : (
-                                                'Save Document'
-                                            )}
-                                        </button>
-                                    </form>
+                        {/* SECTION 4: ADD DOCUMENT FORM */}
+                        <div className="lg:col-span-2">
+                            <div className="card">
+                                <div className="card-header">
+                                    <h3 className="section-title">📎 Add Document</h3>
                                 </div>
-                            </div>
+                                <form onSubmit={handleUploadSubmit} className="card-body space-y-4">
 
-                            {/* SECTION 5: EXISTING DOCUMENTS TABLE */}
-                            <div className="lg:col-span-3">
-                                <div className="bg-white rounded-xl shadow-sm border border-slate-200 h-full">
-                                    <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 rounded-t-xl flex items-center justify-between">
-                                        <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-                                            <DocumentReportIcon className="w-4 h-4 text-slate-500" />
-                                            Existing Documents
-                                        </h3>
-                                        <span className="bg-blue-100 text-blue-700 text-xs font-medium px-2.5 py-0.5 rounded-full">
-                                            {studentDocuments.length} total
-                                        </span>
+                                    {uploadError && (
+                                        <div role="alert" className="alert alert-danger">
+                                            {uploadError}
+                                        </div>
+                                    )}
+                                    {uploadSuccess && (
+                                        <div role="status" className="alert alert-success">
+                                            <CheckCircleIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                                            {uploadSuccess}
+                                        </div>
+                                    )}
+
+                                    <div>
+                                        <label htmlFor="sdm-doc-type" className="label label-required">
+                                            Document Type
+                                        </label>
+                                        <select
+                                            id="sdm-doc-type"
+                                            required
+                                            value={uploadDocTypeId}
+                                            onChange={(e) => setUploadDocTypeId(e.target.value)}
+                                            className="select"
+                                        >
+                                            <option value="">▼ Select from Master</option>
+                                            {documentTypes.map(t => (
+                                                <option key={t.id} value={t.id}>{t.name}</option>
+                                            ))}
+                                        </select>
                                     </div>
 
-                                    {loadingDocs ? (
-                                        <div className="text-center py-12">
-                                            <RefreshIcon className="w-7 h-7 mx-auto text-slate-400 animate-spin" />
-                                            <p className="mt-2 text-sm text-slate-500">Loading documents...</p>
+                                    <div>
+                                        <label htmlFor="sdm-doc-no" className="label">Document No.</label>
+                                        <input
+                                            id="sdm-doc-no"
+                                            type="text"
+                                            value={uploadDocNo}
+                                            onChange={(e) => setUploadDocNo(e.target.value)}
+                                            placeholder="e.g. 1234 5678 9012"
+                                            className="input"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="sdm-issued-by" className="label">Issued By</label>
+                                        <input
+                                            id="sdm-issued-by"
+                                            type="text"
+                                            value={uploadIssuedBy}
+                                            onChange={(e) => setUploadIssuedBy(e.target.value)}
+                                            placeholder="e.g. Govt of India"
+                                            className="input"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="sdm-issue-date" className="label">📅 Issue Date</label>
+                                        <input
+                                            id="sdm-issue-date"
+                                            type="date"
+                                            value={uploadIssueDate}
+                                            onChange={(e) => setUploadIssueDate(e.target.value)}
+                                            className="input"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="sdm-notes" className="label">Notes</label>
+                                        <input
+                                            id="sdm-notes"
+                                            type="text"
+                                            value={uploadNotes}
+                                            onChange={(e) => setUploadNotes(e.target.value)}
+                                            placeholder="Optional notes"
+                                            className="input"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <span className="label label-required">
+                                            Upload File
+                                        </span>
+                                        <div>
+                                            <label htmlFor="file-upload" className="flex w-full cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-neutral-300 bg-neutral-50 px-4 py-5 text-center transition-colors focus-within:border-primary-500 hover:border-primary-400 hover:bg-primary-50">
+                                                <UploadIcon className="mb-2 h-8 w-8 text-neutral-400" aria-hidden="true" />
+                                                <span className="max-w-full break-all text-sm text-neutral-600">
+                                                    {uploadFile
+                                                        ? <span className="font-medium text-primary-700">{uploadFile.name}</span>
+                                                        : <><span className="font-medium text-primary-700">Choose File</span> or drag here</>
+                                                    }
+                                                </span>
+                                                <span className="mt-1 text-xs text-neutral-500">PDF, PNG, JPG up to 10MB</span>
+                                                <input
+                                                    id="file-upload"
+                                                    name="file-upload"
+                                                    type="file"
+                                                    className="sr-only"
+                                                    onChange={handleFileChange}
+                                                    accept=".pdf,.jpg,.jpeg,.png"
+                                                />
+                                            </label>
                                         </div>
-                                    ) : studentDocuments.length === 0 ? (
-                                        <div className="text-center py-14 px-4">
-                                            <DocumentReportIcon className="w-14 h-14 mx-auto text-slate-200 mb-3" />
-                                            <h4 className="text-sm font-medium text-slate-800">No documents found</h4>
-                                            <p className="text-xs text-slate-500 mt-1">Upload the first document using the form on the left.</p>
-                                        </div>
-                                    ) : (
-                                        <div className="overflow-x-auto">
-                                            <table className="min-w-full divide-y divide-slate-200">
-                                                <thead className="bg-white">
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        disabled={uploading || !uploadDocTypeId || !uploadFile}
+                                        className="btn btn-primary btn-block"
+                                    >
+                                        {uploading ? (
+                                            <><RefreshIcon className="h-4 w-4 animate-spin" /> Uploading...</>
+                                        ) : (
+                                            'Save Document'
+                                        )}
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        {/* SECTION 5: EXISTING DOCUMENTS TABLE */}
+                        <div className="min-w-0 lg:col-span-3">
+                            <div className="card h-full overflow-hidden">
+                                <div className="card-header !flex-row items-center justify-between">
+                                    <h3 className="section-title flex items-center gap-2">
+                                        <DocumentReportIcon className="h-4 w-4 text-neutral-500" />
+                                        Existing Documents
+                                    </h3>
+                                    <span className="badge badge-primary">
+                                        {studentDocuments.length} total
+                                    </span>
+                                </div>
+
+                                {loadingDocs ? (
+                                    <LoadingState label="Loading documents..." />
+                                ) : studentDocuments.length === 0 ? (
+                                    <EmptyState
+                                        icon={<DocumentReportIcon className="h-6 w-6" />}
+                                        title="No documents found"
+                                        description="Upload the first document using the form on the left."
+                                    />
+                                ) : (
+                                    <div className="p-3 sm:p-0">
+                                        <div className="table-wrap sm:rounded-none sm:border-0">
+                                            <table className="data-table table-stack">
+                                                <thead>
                                                     <tr>
-                                                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Type</th>
-                                                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Doc No</th>
-                                                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Issued By</th>
-                                                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Issue Date</th>
-                                                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Uploaded At</th>
-                                                        <th className="px-4 py-3 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider">Action</th>
+                                                        <th>Type</th>
+                                                        <th>Doc No</th>
+                                                        <th>Issued By</th>
+                                                        <th>Issue Date</th>
+                                                        <th>Uploaded At</th>
+                                                        <th className="text-center">Action</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="bg-white divide-y divide-slate-100">
+                                                <tbody>
                                                     {studentDocuments.map(doc => (
-                                                        <tr key={doc.id} className="hover:bg-slate-50 transition-colors">
-                                                            <td className="px-4 py-3 whitespace-nowrap">
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                                        <tr key={doc.id}>
+                                                            <td data-label="Type" className="sm:whitespace-nowrap">
+                                                                <span className="badge badge-primary rounded">
                                                                     {doc.document_type_code}
                                                                 </span>
                                                             </td>
-                                                            <td className="px-4 py-3 text-sm text-slate-600 font-mono">
-                                                                {doc.document_no || <span className="text-slate-300">—</span>}
+                                                            <td data-label="Doc No" className="font-mono text-neutral-600">
+                                                                {doc.document_no || <span className="text-neutral-300">—</span>}
                                                             </td>
-                                                            <td className="px-4 py-3 text-sm text-slate-600 max-w-[110px] truncate" title={doc.issued_by}>
-                                                                {doc.issued_by || <span className="text-slate-300">—</span>}
+                                                            <td data-label="Issued By" className="text-neutral-600 sm:max-w-[110px] sm:truncate" title={doc.issued_by}>
+                                                                {doc.issued_by || <span className="text-neutral-300">—</span>}
                                                             </td>
-                                                            <td className="px-4 py-3 text-sm text-slate-600">
-                                                                {doc.issue_date ? formatDate(doc.issue_date) : <span className="text-slate-300">—</span>}
+                                                            <td data-label="Issue Date" className="text-neutral-600">
+                                                                {doc.issue_date ? formatDate(doc.issue_date) : <span className="text-neutral-300">—</span>}
                                                             </td>
-                                                            <td className="px-4 py-3 text-sm text-slate-500">
-                                                                <div>{formatDate(doc.uploaded_at)}</div>
-                                                                <div className="text-xs text-slate-400">by {doc.upload_by_name}</div>
-                                                            </td>
-                                                            <td className="px-4 py-3 whitespace-nowrap text-center">
-                                                                <div className="flex justify-center gap-1">
-                                                                    <button
-                                                                        onClick={() => handleDownloadDocument(doc.id, doc.file_name)}
-                                                                        className="text-blue-600 hover:text-blue-900 bg-blue-50 p-1.5 rounded-md hover:bg-blue-100 transition-colors"
-                                                                        title="View / Download"
-                                                                    >
-                                                                        <DownloadIcon className="w-3.5 h-3.5" />
-                                                                    </button>
+                                                            <td data-label="Uploaded At" className="text-neutral-600">
+                                                                <div>
+                                                                    <div>{formatDate(doc.uploaded_at)}</div>
+                                                                    <div className="text-xs text-neutral-500">by {doc.upload_by_name}</div>
                                                                 </div>
+                                                            </td>
+                                                            <td className="actions sm:!text-center">
+                                                                <button
+                                                                    onClick={() => handleDownloadDocument(doc.id, doc.file_name)}
+                                                                    className="btn-icon text-primary-600"
+                                                                    title="View / Download"
+                                                                    aria-label={`View or download ${doc.document_type_name || doc.file_name}`}
+                                                                >
+                                                                    <DownloadIcon className="h-4 w-4" />
+                                                                </button>
                                                             </td>
                                                         </tr>
                                                     ))}
                                                 </tbody>
                                             </table>
                                         </div>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
                             </div>
-
                         </div>
-                    </>
-                )}
 
-            </div>
+                    </div>
+                </>
+            )}
+
         </div>
     );
 };

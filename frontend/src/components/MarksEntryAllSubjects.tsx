@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import api from "../api";
-import { Save, Edit, FileDown, Upload } from "lucide-react";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
+import { Save, Edit, FileDown, Upload, ChevronDown } from "lucide-react";
 import * as XLSX from 'xlsx';
+import { Alert, notify } from "../ui";
 
 // --- Types ---
 interface Student {
@@ -28,6 +30,8 @@ interface MarksData {
 }
 
 const MarksEntryAllSubjects: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // --- State ---
     const [academicYear, setAcademicYear] = useState<string>("");
     const [branches, setBranches] = useState<any[]>([]);
@@ -60,6 +64,7 @@ const MarksEntryAllSubjects: React.FC = () => {
     const [editingRows, setEditingRows] = useState<Set<number>>(new Set()); // Per-row editing
     const [rowSaving, setRowSaving] = useState<Set<number>>(new Set()); // Per-row saving
     const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+    const [subjectMenuOpen, setSubjectMenuOpen] = useState(false); // UI only: subject multi-select popover (tap/click)
 
     // --- Init ---
     useEffect(() => {
@@ -353,7 +358,7 @@ const MarksEntryAllSubjects: React.FC = () => {
             // Use toast or small checkmark? For now, nothing blocking, maybe just remove edit mode.
         } catch (err) {
             console.error("Save failed for student " + studentId, err);
-            alert("Failed to save marks for this student. Please check inputs.");
+            notify("Failed to save marks for this student. Please check inputs.", 'error');
         } finally {
             const newSaving = new Set(rowSaving);
             newSaving.delete(studentId);
@@ -386,145 +391,170 @@ const MarksEntryAllSubjects: React.FC = () => {
     };
 
     return (
-        <div className="p-4">
-            <h2 className="text-xl font-bold text-gray-700 mb-4 border-b pb-2">Enter All Subject Marks</h2>
-
-            {/* --- FILTERS --- */}
-            <div className="bg-white p-4 rounded shadow-sm mb-6 grid grid-cols-1 md:grid-cols-5 gap-4">
-                {/* Class */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Class</label>
-                    <select
-                        value={selectedClass}
-                        onChange={e => setSelectedClass(e.target.value)}
-                        className="mt-1 block w-full rounded-md border p-2 border-gray-300 shadow-sm"
-                    >
-                        <option value="">Select Class</option>
-                        {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
-                    </select>
+        <div className="space-y-4">
+            <div className="page-header !mb-0">
+                <div className="min-w-0">
+                    <h2 className="page-title">Enter All Subject Marks</h2>
+                    <p className="page-subtitle">Load a class and exam, then edit and save marks row by row.</p>
                 </div>
-
-                {/* Section */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Section</label>
-                    <select
-                        value={selectedSection}
-                        onChange={e => setSelectedSection(e.target.value)}
-                        className="mt-1 block w-full rounded-md border p-2 border-gray-300 shadow-sm"
-                    >
-                        <option value="">Select Section</option>
-                        {sections.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                </div>
-
-                {/* Subject Type */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Subject Type</label>
-                    <select
-                        value={selectedSubjectType}
-                        onChange={e => setSelectedSubjectType(e.target.value)}
-                        className="mt-1 block w-full rounded-md border p-2 border-gray-300 shadow-sm"
-                    >
-                        <option value="All">All Types</option>
-                        <option value="Academic">Academic</option>
-                        <option value="Deeniyath">Deeniyath</option>
-                        <option value="Non-Scholastic">Non-Scholastic</option>
-                        {/* Dynamic types? Maybe in future */}
-                    </select>
-                </div>
-
-                {/* Exam Type / Test */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Exam Type</label>
-                    <select
-                        value={selectedTestId}
-                        onChange={e => setSelectedTestId(e.target.value)}
-                        className="mt-1 block w-full rounded-md border p-2 border-gray-300 shadow-sm"
-                    >
-                        <option value="">Select Exam</option>
-                        {tests.map(t => <option key={t.test_id} value={t.test_id}>{t.test_name}</option>)}
-                    </select>
-                </div>
-
-                {/* Select Subjects (Multiple) */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700">Select Subjects</label>
-                    <div className="relative group">
-                        <button className="mt-1 block w-full text-left rounded-md border p-2 border-gray-300 shadow-sm bg-white overflow-hidden text-ellipsis whitespace-nowrap">
-                            {selectedSubjectIds.length === filteredSubjects.length && filteredSubjects.length > 0 ? `All ${selectedSubjectType === 'All' ? '' : selectedSubjectType} Subjects` : `${selectedSubjectIds.length} Selected`}
-                        </button>
-                        {/* Simple Dropdown for Multi-select */}
-                        <div className="absolute hidden group-hover:block z-10 w-full bg-white border shadow-lg max-h-60 overflow-y-auto p-2">
-                            {filteredSubjects.map(s => (
-                                <label key={s.id} className="flex items-center space-x-2 p-1 hover:bg-gray-50 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={selectedSubjectIds.includes(s.id)}
-                                        onChange={(e) => {
-                                            if (e.target.checked) {
-                                                setSelectedSubjectIds(prev => [...prev, s.id]);
-                                            } else {
-                                                setSelectedSubjectIds(prev => prev.filter(id => id !== s.id));
-                                            }
-                                        }}
-                                        className="rounded text-blue-600"
-                                    />
-                                    <span className="text-sm text-gray-700">{s.subject_name}</span>
-                                </label>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
             </div>
 
-            <div className="mb-6 flex justify-end">
-                <button
-                    onClick={handleGetData}
-                    disabled={loading || !selectedTestId}
-                    className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400"
-                >
-                    {loading ? "Loading..." : "GET Button"}
-                </button>
+            {/* --- FILTERS --- */}
+            <div className="card card-body space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                    {/* Class */}
+                    <div>
+                        <label htmlFor="marks-all-class" className="label">Class</label>
+                        <select
+                            id="marks-all-class"
+                            value={selectedClass}
+                            onChange={e => setSelectedClass(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">Select Class</option>
+                            {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
+                        </select>
+                    </div>
+
+                    {/* Section */}
+                    <div>
+                        <label htmlFor="marks-all-section" className="label">Section</label>
+                        <select
+                            id="marks-all-section"
+                            value={selectedSection}
+                            onChange={e => setSelectedSection(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">Select Section</option>
+                            {sections.map(s => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                    </div>
+
+                    {/* Subject Type */}
+                    <div>
+                        <label htmlFor="marks-all-subject-type" className="label">Subject Type</label>
+                        <select
+                            id="marks-all-subject-type"
+                            value={selectedSubjectType}
+                            onChange={e => setSelectedSubjectType(e.target.value)}
+                            className="select"
+                        >
+                            <option value="All">All Types</option>
+                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                            {/* Dynamic types? Maybe in future */}
+                        </select>
+                    </div>
+
+                    {/* Exam Type / Test */}
+                    <div>
+                        <label htmlFor="marks-all-test" className="label">Exam Type</label>
+                        <select
+                            id="marks-all-test"
+                            value={selectedTestId}
+                            onChange={e => setSelectedTestId(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">Select Exam</option>
+                            {tests.map(t => <option key={t.test_id} value={t.test_id}>{t.test_name}</option>)}
+                        </select>
+                    </div>
+
+                    {/* Select Subjects (Multiple) */}
+                    <div>
+                        <span id="marks-all-subjects-label" className="label">Select Subjects</span>
+                        <div
+                            className="relative group"
+                            onBlur={(e) => {
+                                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSubjectMenuOpen(false);
+                            }}
+                        >
+                            <button
+                                type="button"
+                                aria-haspopup="true"
+                                aria-expanded={subjectMenuOpen}
+                                aria-labelledby="marks-all-subjects-label"
+                                onClick={() => setSubjectMenuOpen(open => !open)}
+                                className="input flex items-center justify-between gap-2 text-left"
+                            >
+                                <span className="truncate">
+                                    {selectedSubjectIds.length === filteredSubjects.length && filteredSubjects.length > 0 ? `All ${selectedSubjectType === 'All' ? '' : selectedSubjectType} Subjects` : `${selectedSubjectIds.length} Selected`}
+                                </span>
+                                <ChevronDown size={16} className="shrink-0 text-neutral-500" aria-hidden="true" />
+                            </button>
+                            {/* Simple Dropdown for Multi-select: opens on hover (pointer devices) or tap/click */}
+                            <div className={`menu absolute left-0 right-0 top-full z-20 max-h-60 overflow-y-auto p-2 [@media(hover:hover)]:group-hover:block ${subjectMenuOpen ? 'block' : 'hidden'}`}>
+                                {filteredSubjects.map(s => (
+                                    <label key={s.id} className="flex min-h-[2.25rem] cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-neutral-50">
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedSubjectIds.includes(s.id)}
+                                            onChange={(e) => {
+                                                if (e.target.checked) {
+                                                    setSelectedSubjectIds(prev => [...prev, s.id]);
+                                                } else {
+                                                    setSelectedSubjectIds(prev => prev.filter(id => id !== s.id));
+                                                }
+                                            }}
+                                            className="rounded text-primary-600"
+                                        />
+                                        <span className="text-sm text-neutral-700">{s.subject_name}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div className="flex justify-end">
+                    <button
+                        type="button"
+                        onClick={handleGetData}
+                        disabled={loading || !selectedTestId}
+                        className="btn btn-primary w-full sm:w-auto"
+                    >
+                        {loading ? "Loading..." : "GET Button"}
+                    </button>
+                </div>
             </div>
 
             {/* --- MESSAGE --- */}
             {message && (
-                <div className={`p-3 rounded mb-4 ${message.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                <Alert tone={message.type === 'error' ? 'danger' : 'success'}>
                     {message.text}
-                </div>
+                </Alert>
             )}
 
             {/* --- TABLE --- */}
             {students.length > 0 && (
-                <div className="bg-white shadow rounded overflow-hidden">
-                    <div className="p-3 bg-gray-50 border-b flex justify-between items-center">
-                        <div className="font-bold text-gray-700">Student Marks</div>
+                <div className="card overflow-hidden">
+                    <div className="card-header">
+                        <div className="section-title">Student Marks</div>
                     </div>
 
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200">
-                            <thead className="bg-gray-50">
+                    <div className="table-wrap rounded-none border-0">
+                        <table className="data-table table-compact">
+                            <thead>
                                 <tr>
-                                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-10">S.no</th>
-                                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-12 bg-gray-50 z-10">Student Name</th>
-                                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Roll No</th>
-                                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Adm No</th>
+                                    <th className="sticky left-0 z-10 w-12 min-w-[3rem] max-w-[3rem]">S.no</th>
+                                    <th className="sticky left-12 z-10">Student Name</th>
+                                    <th>Roll No</th>
+                                    <th>Adm No</th>
 
                                     {/* Subject Columns */}
                                     {subjects.filter(s => selectedSubjectIds.includes(s.id)).map(s => {
                                         const max = subjectMaxMarks[s.id];
                                         return (
-                                            <th key={s.id} className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[100px]">
+                                            <th key={s.id} className="min-w-[100px] !text-center">
                                                 {s.subject_name} ({max !== undefined ? max : '-'})
                                             </th>
                                         );
                                     })}
 
-                                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
+                            <tbody>
                                 {students.map((student, idx) => {
                                     const sId = student.student_id || (student as any).id;
                                     const isRowEditing = editingRows.has(sId);
@@ -532,10 +562,10 @@ const MarksEntryAllSubjects: React.FC = () => {
 
                                     return (
                                         <tr key={sId}>
-                                            <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500 sticky left-0 bg-white">{idx + 1}</td>
-                                            <td className="px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900 sticky left-12 bg-white">{student.name}</td>
-                                            <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{student.roll_number}</td>
-                                            <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">{student.admission_no}</td>
+                                            <td className="sticky left-0 w-12 min-w-[3rem] max-w-[3rem] whitespace-nowrap !bg-white text-neutral-500">{idx + 1}</td>
+                                            <td className="sticky left-12 max-w-[9rem] truncate !bg-white font-medium text-neutral-900 sm:max-w-none sm:whitespace-nowrap" title={student.name}>{student.name}</td>
+                                            <td className="whitespace-nowrap text-neutral-500">{student.roll_number}</td>
+                                            <td className="whitespace-nowrap text-neutral-500">{student.admission_no}</td>
 
                                             {/* Marks Cells */}
                                             {subjects.filter(s => selectedSubjectIds.includes(s.id)).map(s => {
@@ -547,19 +577,20 @@ const MarksEntryAllSubjects: React.FC = () => {
                                                 const isAssigned = cellData !== undefined;
 
                                                 return (
-                                                    <td key={s.id} className="px-2 py-2 text-center">
+                                                    <td key={s.id} className="text-center">
                                                         <div className="flex justify-center">
                                                             <input
                                                                 type="text"
+                                                                aria-label={`${s.subject_name} marks for ${student.name}`}
                                                                 value={!isAssigned ? "" : val}
                                                                 disabled={!isRowEditing || !isAssigned}
                                                                 onChange={(e) => handleMarkChange(sId, s.id, e.target.value)}
                                                                 onBlur={() => handleMarkBlur(sId, s.id)}
                                                                 placeholder={!isAssigned ? "-" : ""}
-                                                                className={`w-16 text-center border rounded py-1 focus:ring-2 focus:outline-none 
-                                                                ${isAbsent ? 'bg-red-50 text-red-600 font-bold border-red-300' : 'border-gray-300'}
-                                                                ${!isRowEditing || !isAssigned ? 'bg-gray-100' : ''}
-                                                                ${!isAssigned ? 'cursor-not-allowed opacity-50 placeholder-gray-400' : ''}
+                                                                className={`input input-sm input-compact w-16 px-1 text-center
+                                                                ${isAbsent ? 'bg-danger-50 text-danger-600 font-bold border-danger-300' : ''}
+                                                                ${!isRowEditing || !isAssigned ? 'bg-neutral-100' : ''}
+                                                                ${!isAssigned ? 'cursor-not-allowed opacity-50 placeholder-neutral-400' : ''}
                                                             `}
                                                             />
                                                         </div>
@@ -567,21 +598,25 @@ const MarksEntryAllSubjects: React.FC = () => {
                                                 );
                                             })}
 
-                                            <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500">
+                                            <td className="whitespace-nowrap">
                                                 {!isRowEditing ? (
                                                     <button
+                                                        type="button"
                                                         onClick={() => handleEditRow(sId)}
-                                                        className="flex items-center gap-1 text-blue-600 hover:text-blue-800 font-medium text-xs px-2 py-1 border border-blue-200 rounded hover:bg-blue-50"
+                                                        aria-label={`Edit marks for ${student.name}`}
+                                                        className="btn btn-secondary btn-sm"
                                                     >
-                                                        <Edit size={14} /> Edit
+                                                        <Edit size={14} aria-hidden="true" /> Edit
                                                     </button>
                                                 ) : (
                                                     <button
+                                                        type="button"
                                                         onClick={() => handleSaveRow(sId)}
                                                         disabled={isRowSaving}
-                                                        className="flex items-center gap-1 text-white bg-green-600 hover:bg-green-700 font-medium text-xs px-2 py-1 rounded shadow-sm disabled:bg-gray-400"
+                                                        aria-label={`Save marks for ${student.name}`}
+                                                        className="btn btn-primary btn-sm"
                                                     >
-                                                        {isRowSaving ? '...' : <><Save size={14} /> Save</>}
+                                                        {isRowSaving ? '...' : <><Save size={14} aria-hidden="true" /> Save</>}
                                                     </button>
                                                 )}
                                             </td>
@@ -595,12 +630,13 @@ const MarksEntryAllSubjects: React.FC = () => {
             )}
             {/* --- DOWNLOAD BUTTON --- */}
             {students.length > 0 && (
-                <div className="mt-4 flex justify-end">
+                <div className="flex justify-end">
                     <button
+                        type="button"
                         onClick={handleDownload}
-                        className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+                        className="btn btn-secondary w-full sm:w-auto"
                     >
-                        <FileDown size={16} /> Download Excel
+                        <FileDown size={16} aria-hidden="true" /> Download Excel
                     </button>
                 </div>
             )}

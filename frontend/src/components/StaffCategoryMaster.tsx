@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
+import { Alert, Badge, EmptyState, LoadingState } from '../ui';
 
 interface Category {
     id: number;
@@ -86,20 +87,22 @@ export const StaffCategoryMaster: React.FC = () => {
     const currentSchoolId = localStorage.getItem('currentSchoolId');
     if (!currentSchoolId || currentSchoolId === 'all') {
         return (
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm text-center mt-6">
-                <h2 className="text-lg font-bold text-slate-800 mb-2">Staff Categories</h2>
-                <p className="text-slate-500 text-sm">Please select a specific school from the top navigation to view and manage staff categories.</p>
+            <div className="card">
+                <EmptyState
+                    title="Staff Categories"
+                    description="Please select a specific school from the top navigation to view and manage staff categories."
+                />
             </div>
         );
     }
 
     return (
-        <div className="space-y-6">
+        <div>
             {/* Header */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-xl font-bold text-slate-800">Staff Categories</h2>
-                    <p className="text-sm text-slate-500 mt-0.5">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Staff Categories</h2>
+                    <p className="page-subtitle">
                         HR classification types — Teaching, Non-Teaching, Menial, etc.
                     </p>
                 </div>
@@ -107,9 +110,9 @@ export const StaffCategoryMaster: React.FC = () => {
                     <button
                         id="btn-add-category"
                         onClick={() => { setShowForm(!showForm); setMsg(null); }}
-                        className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm transition-colors"
+                        className={`btn w-full sm:w-auto ${showForm ? 'btn-secondary' : 'btn-primary'}`}
                     >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={showForm ? "M6 18L18 6M6 6l12 12" : "M12 4v16m8-8H4"} />
                         </svg>
                         {showForm ? 'Cancel' : 'Add Category'}
@@ -117,133 +120,135 @@ export const StaffCategoryMaster: React.FC = () => {
                 )}
             </div>
 
-            {/* Message */}
-            {msg && (
-                <div className={`rounded-lg border p-3 text-sm font-medium ${msg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-                    {msg.text}
-                </div>
-            )}
+            <div className="space-y-4">
+                {/* Message */}
+                {msg && (
+                    <Alert tone={msg.type === 'success' ? 'success' : 'danger'}>{msg.text}</Alert>
+                )}
 
-            {/* Form */}
-            {showForm && canWrite && (
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-                    <h3 className="text-sm font-bold text-slate-700 mb-5">New Staff Category</h3>
-                    <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">
-                                Category Code <span className="text-red-500">*</span>
-                            </label>
-                            <input
-                                id="cat-code"
-                                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2.5 bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-mono uppercase"
-                                placeholder="e.g. TEACH"
-                                value={form.category_code}
-                                onChange={e => setForm({ ...form, category_code: e.target.value })}
-                                required
-                                maxLength={20}
-                                disabled={!!editingId}
-                            />
-                            <p className="text-xs text-slate-400 mt-1">Short unique code. Stored as uppercase.</p>
+                {/* Form */}
+                {showForm && canWrite && (
+                    <section className="card">
+                        <div className="card-header">
+                            <h3 className="section-title">{editingId ? 'Edit Staff Category' : 'New Staff Category'}</h3>
                         </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">
-                                Category Name <span className="text-red-500">*</span>
-                            </label>
-                            <input
-                                id="cat-name"
-                                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2.5 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                                placeholder="e.g. Teaching"
-                                value={form.category_name}
-                                onChange={e => setForm({ ...form, category_name: e.target.value })}
-                                required
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Description</label>
-                            <input
-                                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2.5 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                                placeholder="Optional description"
-                                value={form.description}
-                                onChange={e => setForm({ ...form, description: e.target.value })}
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Display Order</label>
-                            <input
-                                type="number"
-                                className="w-full text-sm border border-slate-300 rounded-lg px-3 py-2.5 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                                value={form.display_order}
-                                onChange={e => setForm({ ...form, display_order: Number(e.target.value) })}
-                                min={0}
-                            />
-                        </div>
-                        <div className="md:col-span-4 flex justify-end gap-3 pt-2 border-t border-slate-100">
-                            <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-sm text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
-                                Cancel
-                            </button>
-                            <button
-                                id="btn-save-category"
-                                type="submit"
-                                disabled={saving}
-                                className="px-6 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg disabled:opacity-60 transition"
-                            >
-                                {saving ? 'Saving…' : editingId ? 'Update Category' : 'Save Category'}
-                            </button>
-                            {editingId && (
-                                <button type="button" onClick={() => { setEditingId(null); setForm(blank); setShowForm(false); }} className="px-6 py-2 text-sm font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg transition ml-2">Cancel</button>
-                            )}
-                        </div>
-                    </form>
-                </div>
-            )}
-
-            {/* Table */}
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50 border-b border-slate-200">
-                        <tr>
-                            <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">#</th>
-                            <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Code</th>
-                            <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                            <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Description</th>
-                            <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Order</th>
-                            <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                            {canWrite && <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Actions</th>}
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                        {list.map((c) => (
-                            <tr key={c.id} className="hover:bg-slate-50 transition-colors">
-                                <td className="px-4 py-3 text-slate-400 text-xs">{c.id}</td>
-                                <td className="px-4 py-3">
-                                    <span className="font-mono text-xs bg-indigo-50 text-indigo-700 px-2 py-1 rounded font-semibold">
-                                        {c.category_code}
-                                    </span>
-                                </td>
-                                <td className="px-4 py-3 font-semibold text-slate-800">{c.category_name}</td>
-                                <td className="px-4 py-3 text-slate-500 text-xs">{c.description ?? '—'}</td>
-                                <td className="px-4 py-3 text-slate-500">{c.display_order}</td>
-                                <td className="px-4 py-3">
-                                    <span className={`inline-flex px-2 py-1 rounded-full text-xs font-semibold ${c.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                                        {c.is_active ? 'Active' : 'Inactive'}
-                                    </span>
-                                </td>
-                                {canWrite && (
-                                    <td className="px-4 py-3">
-                                        <button onClick={() => handleEdit(c)} className="text-indigo-600 hover:text-indigo-800 text-sm font-medium">Edit</button>
-                                    </td>
+                        <form onSubmit={handleSubmit} className="card-body space-y-4">
+                            <div className="form-grid">
+                                <div>
+                                    <label htmlFor="cat-code" className="label label-required">Category Code</label>
+                                    <input
+                                        id="cat-code"
+                                        className="input font-mono uppercase disabled:bg-neutral-100"
+                                        placeholder="e.g. TEACH"
+                                        value={form.category_code}
+                                        onChange={e => setForm({ ...form, category_code: e.target.value })}
+                                        required
+                                        maxLength={20}
+                                        disabled={!!editingId}
+                                    />
+                                    <p className="field-hint">Short unique code. Stored as uppercase.</p>
+                                </div>
+                                <div>
+                                    <label htmlFor="cat-name" className="label label-required">Category Name</label>
+                                    <input
+                                        id="cat-name"
+                                        className="input"
+                                        placeholder="e.g. Teaching"
+                                        value={form.category_name}
+                                        onChange={e => setForm({ ...form, category_name: e.target.value })}
+                                        required
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="cat-description" className="label">Description</label>
+                                    <input
+                                        id="cat-description"
+                                        className="input"
+                                        placeholder="Optional description"
+                                        value={form.description}
+                                        onChange={e => setForm({ ...form, description: e.target.value })}
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="cat-order" className="label">Display Order</label>
+                                    <input
+                                        id="cat-order"
+                                        type="number"
+                                        className="input"
+                                        value={form.display_order}
+                                        onChange={e => setForm({ ...form, display_order: Number(e.target.value) })}
+                                        min={0}
+                                    />
+                                </div>
+                            </div>
+                            <div className="form-actions">
+                                <button type="button" onClick={() => setShowForm(false)} className="btn btn-secondary">
+                                    Cancel
+                                </button>
+                                {editingId && (
+                                    <button type="button" onClick={() => { setEditingId(null); setForm(blank); setShowForm(false); }} className="btn btn-secondary">Cancel</button>
                                 )}
-                            </tr>
-                        ))}
-                        {list.length === 0 && (
+                                <button
+                                    id="btn-save-category"
+                                    type="submit"
+                                    disabled={saving}
+                                    className="btn btn-primary"
+                                >
+                                    {saving ? 'Saving…' : editingId ? 'Update Category' : 'Save Category'}
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+                )}
+
+                {/* Table */}
+                <div className="table-wrap">
+                    <table className="data-table table-stack">
+                        <thead>
                             <tr>
-                                <td colSpan={6} className="px-4 py-10 text-center text-slate-400 text-sm">
-                                    {loading ? 'Loading…' : 'No categories found.'}
-                                </td>
+                                <th>#</th>
+                                <th>Code</th>
+                                <th>Name</th>
+                                <th>Description</th>
+                                <th className="num">Order</th>
+                                <th>Status</th>
+                                {canWrite && <th className="actions">Actions</th>}
                             </tr>
-                        )}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {list.map((c) => (
+                                <tr key={c.id}>
+                                    <td data-label="#" className="text-neutral-500">{c.id}</td>
+                                    <td data-label="Code">
+                                        <span className="badge badge-primary font-mono">
+                                            {c.category_code}
+                                        </span>
+                                    </td>
+                                    <td data-label="Name" data-primary className="font-semibold">{c.category_name}</td>
+                                    <td data-label="Description" className="text-neutral-600">{c.description ?? '—'}</td>
+                                    <td data-label="Order" className="num">{c.display_order}</td>
+                                    <td data-label="Status">
+                                        <Badge tone={c.is_active ? 'success' : 'neutral'} dot>
+                                            {c.is_active ? 'Active' : 'Inactive'}
+                                        </Badge>
+                                    </td>
+                                    {canWrite && (
+                                        <td className="actions">
+                                            <button onClick={() => handleEdit(c)} className="btn btn-ghost btn-sm text-primary-700">Edit</button>
+                                        </td>
+                                    )}
+                                </tr>
+                            ))}
+                            {list.length === 0 && (
+                                <tr>
+                                    <td colSpan={canWrite ? 7 : 6}>
+                                        {loading ? <LoadingState className="py-6" /> : <EmptyState title="No categories found." className="py-8" />}
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     );

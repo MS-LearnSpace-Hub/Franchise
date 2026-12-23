@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../api';
   import { SearchIcon } from './icons'; 
 import CreateStudent from './CreateStudent';
+import { EmptyState, LoadingState } from '../ui';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -174,18 +175,25 @@ const ClassSummary: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     const recordCount = students.length;
 
     const renderLeftSidebar = () => {
-        if (!summary) return <div>Loading inputs...</div>;
+        if (!summary) return <div className="card"><LoadingState label="Loading inputs..." /></div>;
 
         const filters = ['All', 'Active', 'Inactive', 'TC'];
 
+        const statusRow = (active: boolean) =>
+            `flex w-full items-center justify-between px-3 py-2 text-left text-sm ${active
+                ? 'bg-primary-600 font-semibold text-white'
+                : 'bg-white text-neutral-700 hover:bg-neutral-50'}`;
+
         return (
-            <div className="bg-white rounded-lg shadow h-full flex flex-col border border-gray-200 print:hidden">
+            <div className="card flex flex-col overflow-hidden print:hidden">
                 {/* Status Dropdown / List */}
-                <div className="p-2 border-b bg-white">
+                <div className="space-y-2 border-b border-neutral-200 p-3">
                     {/* Dropdown for Status */}
-                    <div className="relative mb-2">
+                    <div>
+                        <label htmlFor="class-summary-status" className="label">Status</label>
                         <select
-                            className="w-full border border-gray-300 rounded-md px-3 py-1.5 bg-white text-gray-700 font-medium focus:ring-2 focus:ring-blue-500 outline-none"
+                            id="class-summary-status"
+                            className="select"
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value)}
                         >
@@ -194,120 +202,110 @@ const ClassSummary: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                     </div>
 
                     {/* Status Summary List */}
-                    <div className="grid grid-cols-1 border border-gray-200 rounded-md overflow-hidden text-sm">
-                        {/* Status Items mimicking list group */}
-                        {/* Header Total */}
-                        <div
-                            className="flex justify-between p-2 bg-blue-600 text-white cursor-pointer"
+                    <div className="overflow-hidden rounded-md border border-neutral-200 divide-y divide-neutral-200">
+                        <button
+                            type="button"
+                            className={statusRow(statusFilter === 'All')}
+                            aria-pressed={statusFilter === 'All'}
                             onClick={() => setStatusFilter('All')}
                         >
-                            <span className="font-semibold">All</span>
-                            <span className="font-bold">{summary.stats.total}</span>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 border border-gray-200 mt-2 rounded-md overflow-hidden text-sm divide-y">
-                        <div className="flex justify-between px-3 py-2 bg-white hover:bg-gray-50 cursor-pointer text-gray-600" onClick={() => setStatusFilter('Active')}>
+                            <span>All</span>
+                            <span className="font-semibold tabular-nums">{summary.stats.total}</span>
+                        </button>
+                        <button type="button" className={statusRow(statusFilter === 'Active')} aria-pressed={statusFilter === 'Active'} onClick={() => setStatusFilter('Active')}>
                             <span>Active</span>
-                            <span>{summary.stats.by_status['Active'] || 0}</span>
-                        </div>
-                        <div className="flex justify-between px-3 py-2 bg-white hover:bg-gray-50 cursor-pointer text-gray-600" onClick={() => setStatusFilter('Inactive')}>
+                            <span className="tabular-nums">{summary.stats.by_status['Active'] || 0}</span>
+                        </button>
+                        <button type="button" className={statusRow(statusFilter === 'Inactive')} aria-pressed={statusFilter === 'Inactive'} onClick={() => setStatusFilter('Inactive')}>
                             <span>Inactive</span>
-                            <span>{summary.stats.by_status['Inactive'] || 0}</span>
-                        </div>
-                        <div className="flex justify-between px-3 py-2 bg-white hover:bg-gray-50 cursor-pointer text-gray-600" onClick={() => setStatusFilter('TC')}>
+                            <span className="tabular-nums">{summary.stats.by_status['Inactive'] || 0}</span>
+                        </button>
+                        <button type="button" className={statusRow(statusFilter === 'TC')} aria-pressed={statusFilter === 'TC'} onClick={() => setStatusFilter('TC')}>
                             <span>TC</span>
-                            <span>{summary.stats.by_status['TC'] || 0}</span>
-                        </div>
+                            <span className="tabular-nums">{summary.stats.by_status['TC'] || 0}</span>
+                        </button>
                     </div>
                 </div>
 
-                {/* Class List Table Header (Fake) */}
-                <div className="bg-gray-50 border-b px-3 py-2 flex justify-between text-xs font-bold text-gray-500 uppercase tracking-wider">
+                {/* Class List Header */}
+                <div className="eyebrow flex justify-between border-b border-neutral-200 bg-neutral-50 px-3 py-2">
                     <span>Class</span>
                     <span>Total</span>
                 </div>
 
                 {/* Class List */}
-                <div className="flex-1 overflow-y-auto">
-                    <table className="w-full text-sm text-left">
-                        <tbody className="divide-y divide-gray-100">
-                            {summary.structure.map(c => (
-                                <tr
-                                    key={c.name}
-                                    onClick={() => { setSelectedClass(c.name); setSelectedSection(null); }}
-                                    className={`cursor-pointer transition-colors ${selectedClass === c.name ? 'bg-blue-50' : 'hover:bg-gray-50'}`}
-                                >
-                                    <td className={`px-3 py-2.5 font-medium ${selectedClass === c.name ? 'text-blue-700' : 'text-gray-700'}`}>{c.name}</td>
-                                    <td className={`px-3 py-2.5 text-right font-semibold ${selectedClass === c.name ? 'text-blue-700' : 'text-blue-500'}`}>{c.count}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <ul className="max-h-60 divide-y divide-neutral-100 overflow-y-auto lg:max-h-[calc(100dvh-30rem)] lg:min-h-[12rem]">
+                    {summary.structure.map(c => (
+                        <li key={c.name}>
+                            <button
+                                type="button"
+                                aria-pressed={selectedClass === c.name}
+                                onClick={() => { setSelectedClass(c.name); setSelectedSection(null); }}
+                                className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm ${selectedClass === c.name ? 'bg-primary-50 text-primary-700' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                            >
+                                <span className="min-w-0 break-words font-medium">{c.name}</span>
+                                <span className="font-semibold tabular-nums text-primary-700">{c.count}</span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
             </div>
         );
     };
 
     const renderMiddleSidebar = () => {
         if (!selectedClass || !selectedClassObject) return (
-            <div className="bg-white rounded-lg shadow h-full flex items-center justify-center text-gray-400 text-sm p-4 text-center border border-gray-200 print:hidden">
-                <span className="italic">Select Class</span>
+            <div className="card flex min-h-[4rem] items-center justify-center p-4 text-center text-sm text-neutral-400 print:hidden">
+                <span>Select Class</span>
             </div>
         );
 
         return (
-            <div className="bg-white rounded-lg shadow h-full flex flex-col border border-green-100 print:hidden">
-                {/* Header Style Match: Green icons and text */}
-                <div className="p-3 border-b border-green-100 flex justify-between items-center text-green-700 bg-white">
-                    <div className="flex items-center gap-2">
-                        {/* Icon placeholder */}
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                        <span className="font-bold text-lg">Section</span>
+            <div className="card flex flex-col overflow-hidden print:hidden">
+                <div className="flex items-center justify-between border-b border-neutral-200 px-3 py-2">
+                    <div className="flex items-center gap-2 text-neutral-900">
+                        <svg className="w-5 h-5 text-accent-600" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                        <span className="section-title">Section</span>
                     </div>
 
                     {/* Refresh Icon */}
-                    <button className="text-green-600 hover:text-green-800" title="Refresh">
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <button type="button" className="btn-icon" title="Refresh" aria-label="Refresh">
+                        <svg className="w-4 h-4" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     </button>
                 </div>
 
-                {/* Table Header */}
-                <div className="bg-gray-50 border-b px-3 py-2 flex justify-between text-xs font-bold text-gray-500 uppercase tracking-wider">
+                {/* Total */}
+                <div className="eyebrow flex justify-between border-b border-neutral-200 bg-neutral-50 px-3 py-2">
                     <span>Total</span>
                     <span>{selectedClassObject.count}</span>
                 </div>
 
-                <div className="flex-1 overflow-y-auto">
-                    <table className="w-full text-sm text-left">
-                        <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b hidden">
-                            <tr>
-                                <th className="px-3 py-2">Section</th>
-                                <th className="px-3 py-2 text-right">Total</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-green-50">
-                            <tr
-                                onClick={() => setSelectedSection(null)}
-                                className={`cursor-pointer transition-colors ${selectedSection === null ? 'bg-green-100' : 'hover:bg-green-50'}`}
+                <ul className="max-h-60 divide-y divide-neutral-100 overflow-y-auto lg:max-h-[calc(100dvh-18rem)]">
+                    <li>
+                        <button
+                            type="button"
+                            aria-pressed={selectedSection === null}
+                            onClick={() => setSelectedSection(null)}
+                            className={`flex w-full items-center justify-between gap-2 border-l-4 px-3 py-2.5 text-left text-sm ${selectedSection === null ? 'border-accent-500 bg-accent-50' : 'border-transparent hover:bg-neutral-50'}`}
+                        >
+                            <span className="font-medium text-neutral-700">All</span>
+                            <span className="tabular-nums text-neutral-600">{selectedClassObject.count}</span>
+                        </button>
+                    </li>
+                    {selectedClassObject.sections.map(s => (
+                        <li key={s.name}>
+                            <button
+                                type="button"
+                                aria-pressed={selectedSection === s.name}
+                                onClick={() => setSelectedSection(s.name)}
+                                className={`flex w-full items-center justify-between gap-2 border-l-4 px-3 py-2.5 text-left text-sm ${selectedSection === s.name ? 'border-accent-500 bg-accent-50' : 'border-transparent hover:bg-neutral-50'}`}
                             >
-                                <td className="px-3 py-2.5 font-medium text-gray-700">All</td>
-                                <td className="px-3 py-2.5 text-right text-gray-600">{selectedClassObject.count}</td>
-                            </tr>
-                            {selectedClassObject.sections.map(s => (
-                                <tr
-                                    key={s.name}
-                                    onClick={() => setSelectedSection(s.name)}
-                                    // Highlight style: darker green background/border
-                                    className={`cursor-pointer transition-colors ${selectedSection === s.name ? 'bg-lime-100 border-l-4 border-lime-500' : 'hover:bg-green-50 border-l-4 border-transparent'}`}
-                                >
-                                    <td className="px-3 py-2.5 font-semibold text-gray-700">{s.name}</td>
-                                    <td className="px-3 py-2.5 text-right text-blue-600 font-bold">{s.count}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                                <span className="min-w-0 break-words font-semibold text-neutral-700">{s.name}</span>
+                                <span className="font-semibold tabular-nums text-primary-700">{s.count}</span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
             </div>
         );
     };
@@ -326,44 +324,45 @@ const ClassSummary: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     const renderStudentList = () => {
         if (viewMode === 'create') {
             return (
-                <div className="bg-white rounded-lg shadow h-full p-4 overflow-y-auto">
-                    <button onClick={() => setViewMode('summary')} className="mb-4 text-sm text-blue-600 hover:underline">← Back to List</button>
+                <div className="card card-body">
+                    <button type="button" onClick={() => setViewMode('summary')} className="btn btn-link mb-4">← Back to List</button>
                     <CreateStudent mode="create" onSave={() => { setViewMode('summary'); fetchStudents(); fetchSummary(); }} onCancel={() => setViewMode('summary')} />
                 </div>
             )
         }
 
         return (
-            <div className="h-full flex flex-col gap-4 print:h-auto print:block">
-              
+            <div className="flex flex-col gap-4 print:h-auto print:block">
+
                 {/* Main Content Card */}
-                <div className="bg-white rounded-lg shadow flex-1 flex flex-col overflow-hidden print:shadow-none print:h-auto">
+                <div className="card flex flex-col overflow-hidden print:border-0 print:shadow-none print:h-auto">
                     {/* Sub Header */}
-                    <div className="p-3 bg-violet-50 border-b flex justify-between items-center flex-wrap gap-2 print:bg-white print:border-none">
+                    <div className="p-3 bg-neutral-50 border-b border-neutral-200 flex justify-between items-center flex-wrap gap-2 print:bg-white print:border-none">
                         <div className="font-bold text-gray-800 text-lg flex items-center gap-2">
                             {selectedClass || "All Classes"} {selectedSection || ""}
                             <span className="text-gray-500 font-normal text-base ml-2">Records : {recordCount}</span>
                         </div>
 
-                        <div className="flex items-center gap-4 print:hidden">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto print:hidden">
                             {/* Gender Stats instead of Pagination */}
-                            <div className="flex items-center gap-2 text-sm font-medium">
-                                <div className="px-3 py-1 bg-green-500 text-white rounded shadow-sm">
+                            <div className="flex items-center gap-2">
+                                <span className="badge badge-primary">
                                     Males: {totalMales}
-                                </div>
-                                <div className="px-3 py-1 bg-orange-400 text-white rounded shadow-sm">
+                                </span>
+                                <span className="badge badge-warning">
                                     Females: {totalFemales}
-                                </div>
+                                </span>
                             </div>
 
-                            <div className="flex items-center gap-2 ml-4">
-                                <button title="Excel" onClick={exportToExcel} className="text-green-600 hover:text-green-800"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg></button>
-                                <button title="PDF" onClick={handlePrint} className="text-red-500 hover:text-red-700"><svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg></button>
+                            <div className="ml-auto flex items-center gap-1 sm:ml-2">
+                                <button type="button" title="Excel" aria-label="Export to Excel" onClick={exportToExcel} className="btn-icon text-accent-700"><svg className="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg></button>
+                                <button type="button" title="PDF" aria-label="Print or save as PDF" onClick={handlePrint} className="btn-icon text-danger-600"><svg className="w-5 h-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg></button>
                             </div>
 
-                            <div className="relative">
+                            <div className="relative w-full sm:w-48">
                                 <input
-                                    className="border border-purple-200 rounded-full px-4 py-1 text-sm w-48 focus:ring-2 focus:ring-purple-500 outline-none"
+                                    className="input"
+                                    aria-label="Search students"
                                     placeholder="Search"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
@@ -389,11 +388,10 @@ const ClassSummary: React.FC<{ onBack: () => void }> = ({ onBack }) => {
                             </thead>
                             <tbody className="divide-y divide-gray-100 bg-white">
                                 {studentLoading ? (
-                                    <tr><td colSpan={7} className="p-8 text-center text-gray-500">Loading students data...</td></tr>
+                                    <tr><td colSpan={8}><LoadingState label="Loading students data..." /></td></tr>
                                 ) : students.length === 0 ? (
-                                    <tr><td colSpan={7} className="p-8 text-center text-gray-500 flex flex-col items-center">
-                                        <span className="text-lg">No students found</span>
-                                        <span className="text-xs">Try adjusting filters or search</span>
+                                    <tr><td colSpan={8}>
+                                        <EmptyState title="No students found" description="Try adjusting filters or search" />
                                     </td></tr>
                                 ) : (
                                     students.map((s, index) => (
@@ -430,20 +428,29 @@ const ClassSummary: React.FC<{ onBack: () => void }> = ({ onBack }) => {
     };
 
     return (
-        <div className="flex h-full gap-4 p-4 overflow-hidden bg-gray-100 print:bg-white print:p-0 print:h-auto print:overflow-visible">
-            {/* Left Sidebar - 20% */}
-            <div className="w-1/5 min-w-[200px] flex-shrink-0 print:hidden">
-                {renderLeftSidebar()}
+        <div>
+            <div className="page-header print:hidden">
+                <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-neutral-900">Class Summary</h2>
+                    <p className="page-subtitle">Student strength by class and section</p>
+                </div>
             </div>
 
-            {/* Middle Sidebar - 15% */}
-            <div className="w-[15%] min-w-[150px] flex-shrink-0 print:hidden">
-                {renderMiddleSidebar()}
-            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(200px,20%)_minmax(150px,15%)_minmax(0,1fr)] lg:items-start print:block print:bg-white print:p-0 print:h-auto print:overflow-visible">
+                {/* Left Sidebar - 20% */}
+                <div className="min-w-0 print:hidden">
+                    {renderLeftSidebar()}
+                </div>
 
-            {/* Main Content - Rest */}
-            <div className="flex-1 min-w-0 print:w-full">
-                {renderStudentList()}
+                {/* Middle Sidebar - 15% */}
+                <div className="min-w-0 print:hidden">
+                    {renderMiddleSidebar()}
+                </div>
+
+                {/* Main Content - Rest */}
+                <div className="min-w-0 sm:col-span-2 lg:col-span-1 print:w-full">
+                    {renderStudentList()}
+                </div>
             </div>
         </div>
     );

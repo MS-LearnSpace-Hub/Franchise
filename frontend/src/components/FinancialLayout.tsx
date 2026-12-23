@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Page } from '../App';
 import { ChevronDownIcon, DashboardIcon, FinancialIcon, DocumentIcon, UserIcon, ReceiptIcon, CurrencyRupeeIcon, TimeIcon, SchoolIcon, ChartBarIcon, DiscountIcon, TrashIcon, RefreshIcon, DocumentReportIcon } from './icons';
 import { useAuth } from '../contexts/AuthContext';
+import { ModuleGrid } from './ModuleLauncher';
 
 interface FinancialLayoutProps {
     children: React.ReactNode;
@@ -14,7 +15,8 @@ const FinancialLayout: React.FC<FinancialLayoutProps> = ({ children, currentPage
     const { user, hasPermission } = useAuth();
     const canAccess = (permission?: string) => {
         if (!permission) return true;
-        return hasPermission(permission, 'read');
+        // Several codes separated by commas: any one grants access (same rule as navigation.tsx).
+        return permission.split(',').some((code) => hasPermission(code.trim(), 'read'));
     };
 
     const menuItems = [
@@ -59,16 +61,18 @@ const FinancialLayout: React.FC<FinancialLayoutProps> = ({ children, currentPage
                 { name: 'Month Wise Ledger', page: 'month-wise-ledger' as Page, icon: <ChartBarIcon className="w-4 h-4" />, permission: 'fees.fee.petty-cash-monthly-expenses' },
                 { name: 'Petty Cash Approval', page: 'petty-cash-approval' as Page, icon: <DocumentReportIcon className="w-4 h-4" />, permission: 'fees.fee.petty-cash-approval' },
                 { name: 'Reconciliation Dashboard', page: 'reconciliation-dashboard' as Page, icon: <ChartBarIcon className="w-4 h-4" />, permission: 'fees.fee.reconciliation-dashboard' },
+                { name: 'Fee Reconciliation Audit', page: 'fee-reconciliation-audit' as Page, icon: <DocumentReportIcon className="w-4 h-4" />, permission: 'fees.fee.fee-reconciliation-audit' },
             ]
         },
         {
             name: 'Concessions',
             id: 'concessions',
             icon: <UserIcon className="w-5 h-5" />,
-            permission: 'fees.fee.concession-master',
+            permission: 'fees.fee.concession-master,fees.fee.concession-approval',
             subItems: [
                 { name: 'Concession Template', page: 'concession-master' as Page, icon: <DocumentIcon className="w-4 h-4" />, permission: 'fees.fee.concession-master' },
                 { name: 'Set Student Concession', page: 'student-concession' as Page, icon: <UserIcon className="w-4 h-4" />, permission: 'administration.student.student-concession' },
+                { name: 'Approve Concession', page: 'approve-concession' as Page, icon: <DocumentReportIcon className="w-4 h-4" />, permission: 'fees.fee.concession-approval' },
             ]
         }
     ];
@@ -78,101 +82,97 @@ const FinancialLayout: React.FC<FinancialLayoutProps> = ({ children, currentPage
     // When inside an actual component page, hide the Financial Header completely
     if (currentPage !== 'fee') {
         return (
-            <div className="flex flex-col h-full bg-slate-50 overflow-hidden">
-                <div className="flex-1 overflow-y-auto p-6 relative">
+            <div className="flex h-full flex-col overflow-hidden">
+                <div key={currentPage} className="relative flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6">
                     {children}
                 </div>
             </div>
         );
     }
 
+    const visibleTabs = menuItems.filter((item) => {
+        if (!canAccess(item.permission)) {
+            return false;
+        }
+        // Filter subItems to check if the main tab should still be visible
+        const visibleSubItems = item.subItems?.filter(sub => canAccess(sub.permission));
+        if (item.subItems && (!visibleSubItems || visibleSubItems.length === 0)) {
+            return false; // Hide parent if all sub-modules are restricted
+        }
+        return true;
+    });
+
     return (
-        <div className="flex flex-col h-full bg-slate-50 overflow-hidden">
-            {/* Main Content Area */}
-            <div className="flex-1 flex flex-col h-full overflow-hidden">
-                {/* Financial Header */}
-                <div className="bg-white border-b border-slate-200 shadow-sm z-20 relative flex flex-col">
-                    <div className="px-6 py-4 flex justify-between items-center">
-                        <h2 className="text-2xl font-semibold text-slate-900 flex items-center">
-                            <span className="text-blue-600 mr-2">₹</span> Financial Administration
-                        </h2>
-                        <button
-                            className="px-6 py-2.5 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all shadow-md font-medium"
-                            onClick={() => navigateTo('take-fee')}
-                        >
-                            Collect Fee
-                        </button>
-                    </div>
-
-                    {/* Main Navigation Tabs */}
-                    <div className="px-6 flex space-x-8 border-t border-slate-100 bg-white overflow-visible">
-                        {menuItems.map((item, idx) => {
-                            if (!canAccess(item.permission)) {
-                                return null;
-                            }
-
-                            // Filter subItems to check if the main tab should still be visible
-                            const visibleSubItems = item.subItems?.filter(sub => canAccess(sub.permission));
-                            if (item.subItems && (!visibleSubItems || visibleSubItems.length === 0)) {
-                                return null; // Hide parent if all sub-modules are restricted
-                            }
-
-                            const isActive = activeTab === item.name;
-
-                            return (
-                                <button
-                                    key={idx}
-                                    onClick={() => {
-                                        if (item.subItems && item.subItems.length > 0) {
-                                            setActiveTab(item.name);
-                                        } else if (item.page) {
-                                            navigateTo(item.page as Page);
-                                        }
-                                    }}
-                                    className={`flex items-center py-4 border-b-2 text-sm font-medium transition-colors whitespace-nowrap ${isActive
-                                        ? 'border-blue-600 text-blue-700'
-                                        : 'border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300'
-                                        }`}
-                                >
-                                    <div className={`mr-2 ${isActive ? 'text-blue-600' : 'text-slate-400'}`}>
-                                        {item.icon}
-                                    </div>
-                                    {item.name}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* Content */}
-                <div className="flex-1 overflow-y-auto bg-slate-50 p-6 relative">
-                    {activeTab === 'Dashboard' ? (
-                        children
-                    ) : (
-                        <div className="max-w-7xl mx-auto">
-                            <h3 className="text-xl font-semibold text-slate-800 mb-6 flex items-center">
-                                <span className="text-blue-600 mr-3">{activeMenu?.icon}</span>
-                                {activeTab} Modules
-                            </h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                                {activeMenu?.subItems?.filter(sub => canAccess(sub.permission)).map((sub, idx) => (
-                                    <button
-                                        key={idx}
-                                        onClick={() => navigateTo(sub.page)}
-                                        className="group relative bg-white rounded-xl p-6 border border-slate-200 hover:border-blue-300 hover:shadow-lg transition-all duration-200 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                                    >
-                                        <div className={`bg-blue-50 text-blue-600 w-14 h-14 rounded-xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform duration-200`}>
-                                            {sub.icon}
-                                        </div>
-                                        <h4 className="font-semibold text-slate-900 text-base mb-1 group-hover:text-blue-600 transition-colors">
-                                            {sub.name}
-                                        </h4>
-                                    </button>
-                                ))}
-                            </div>
+        <div className="flex h-full flex-col overflow-hidden">
+            {/* Financial Header */}
+            <div className="relative z-20 shrink-0 border-b border-neutral-200 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 sm:px-6">
+                    <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-lg font-semibold text-primary-700" aria-hidden="true">₹</span>
+                        <div className="min-w-0">
+                            <h1 className="page-title truncate">Financial Administration</h1>
+                            <p className="page-subtitle hidden sm:block">Fees, reports, concessions and cash management</p>
                         </div>
-                    )}
+                    </div>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => navigateTo('take-fee')}
+                    >
+                        Collect Fee
+                    </button>
                 </div>
+
+                {/* Main Navigation Tabs */}
+                <div role="tablist" aria-label="Financial sections" className="tabs border-b-0 px-2 sm:px-4">
+                    {visibleTabs.map((item, idx) => {
+                        const isActive = activeTab === item.name;
+
+                        return (
+                            <button
+                                key={idx}
+                                type="button"
+                                role="tab"
+                                aria-selected={isActive}
+                                onClick={() => {
+                                    if (item.subItems && item.subItems.length > 0) {
+                                        setActiveTab(item.name);
+                                    } else if (item.page) {
+                                        navigateTo(item.page as Page);
+                                    }
+                                }}
+                                className="tab"
+                            >
+                                <span className={`[&>svg]:h-4 [&>svg]:w-4 ${isActive ? 'text-primary-600' : 'text-neutral-400'}`} aria-hidden="true">
+                                    {item.icon}
+                                </span>
+                                {item.name}
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Content */}
+            <div className="relative flex-1 overflow-y-auto p-3 sm:p-6">
+                {activeTab === 'Dashboard' ? (
+                    children
+                ) : (
+                    <div className="mx-auto max-w-[1600px]">
+                        <h2 className="section-title mb-3 flex items-center gap-2">
+                            <span className="text-primary-600 [&>svg]:h-5 [&>svg]:w-5" aria-hidden="true">{activeMenu?.icon}</span>
+                            {activeTab} Modules
+                        </h2>
+                        <ModuleGrid
+                            items={(activeMenu?.subItems ?? []).filter(sub => canAccess(sub.permission)).map((sub) => ({
+                                id: sub.page,
+                                name: sub.name,
+                                icon: sub.icon,
+                                onClick: () => navigateTo(sub.page),
+                            }))}
+                        />
+                    </div>
+                )}
             </div>
         </div>
     );

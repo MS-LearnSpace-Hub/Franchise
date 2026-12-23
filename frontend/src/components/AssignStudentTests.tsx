@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import api from "../api";
 import { Save } from "lucide-react";
+import { EmptyState, LoadingState, notify } from "../ui";
 
 const getNormalizedBranch = (): string => {
     const b = localStorage.getItem('currentBranch') || 'All';
@@ -105,7 +106,7 @@ export default function AssignStudentTests() {
 
     const handleSave = async () => {
         if (changes.length === 0) {
-            alert("No changes to save");
+            notify("No changes to save", "info");
             return;
         }
         setSaving(true);
@@ -114,11 +115,11 @@ export default function AssignStudentTests() {
                 ...filters,
                 updates: changes
             });
-            alert("Saved successfully!");
+            notify("Saved successfully!", "success");
             fetchMatrix(); // Reload to refresh state and clear changes
         } catch (e: any) {
             console.error(e);
-            alert("Failed to save: " + (e.response?.data?.error || "Unknown error"));
+            notify("Failed to save: " + (e.response?.data?.error || "Unknown error"), "error");
         } finally {
             setSaving(false);
         }
@@ -181,71 +182,83 @@ export default function AssignStudentTests() {
 
     /* ---------------- RENDER ---------------- */
     return (
-        <div className="p-4 bg-white rounded shadow min-h-screen flex flex-col">
-            <h2 className="text-xl font-bold mb-4 text-gray-800">Assign Test to Students</h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Assign Test to Students</h2>
+                    <p className="page-subtitle">Choose a class, then tick the tests each student should take.</p>
+                </div>
+            </div>
 
             {/* FILTERS */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6 bg-gray-50 p-4 rounded border">
-                <div>
-                    <label className="block text-xs font-bold text-gray-600 uppercase">Academic Year</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.academic_year_id}
-                        disabled
-                        onChange={e => setFilters({ ...filters, academic_year_id: e.target.value })}
-                    >
-                        <option value="">Select Year</option>
-                        {dropdowns.years.map((y: any) => <option key={y.id} value={y.name}>{y.name}</option>)}
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-xs font-bold text-gray-600 uppercase">Branch</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.branch_id}
-                        disabled
-                        onChange={e => setFilters({ ...filters, branch_id: e.target.value })}
-                    >
-                        <option value="">Select Branch</option>
-                        <option value="All Locations">All Locations</option>
-                        {dropdowns.branches.map((b: any) => <option key={b.id} value={b.branch_name}>{b.branch_name}</option>)}
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-xs font-bold text-gray-600 uppercase">Class</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.class_id}
-                        onChange={e => setFilters({ ...filters, class_id: e.target.value })}
-                    >
-                        <option value="">Select Class</option>
-                        {dropdowns.classes.map((c: any) => <option key={c.id} value={c.id}>{c.class_name}</option>)}
-                    </select>
+            <div className="card card-body">
+                <div className="form-grid">
+                    <div>
+                        <label htmlFor="ast-year" className="label">Academic Year</label>
+                        <select
+                            id="ast-year"
+                            className="select"
+                            value={filters.academic_year_id}
+                            disabled
+                            onChange={e => setFilters({ ...filters, academic_year_id: e.target.value })}
+                        >
+                            <option value="">Select Year</option>
+                            {dropdowns.years.map((y: any) => <option key={y.id} value={y.name}>{y.name}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="ast-branch" className="label">Branch</label>
+                        <select
+                            id="ast-branch"
+                            className="select"
+                            value={filters.branch_id}
+                            disabled
+                            onChange={e => setFilters({ ...filters, branch_id: e.target.value })}
+                        >
+                            <option value="">Select Branch</option>
+                            <option value="All Locations">All Locations</option>
+                            {dropdowns.branches.map((b: any) => <option key={b.id} value={b.branch_name}>{b.branch_name}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="ast-class" className="label">Class</label>
+                        <select
+                            id="ast-class"
+                            className="select"
+                            value={filters.class_id}
+                            onChange={e => setFilters({ ...filters, class_id: e.target.value })}
+                        >
+                            <option value="">Select Class</option>
+                            {dropdowns.classes.map((c: any) => <option key={c.id} value={c.id}>{c.class_name}</option>)}
+                        </select>
+                    </div>
                 </div>
             </div>
 
             {/* CONTENT */}
-            {loading && <div className="text-center py-10">Loading Data...</div>}
-            {loadError && <div className="text-center py-10 text-red-600">{loadError}</div>}
+            {loading && <div className="card"><LoadingState label="Loading Data..." /></div>}
+            {loadError && <div role="alert" className="alert alert-danger">{loadError}</div>}
 
             {!loading && !loadError && students.length > 0 && (
                 <>
-                    <div className="overflow-x-auto border rounded shadow-sm flex-1">
-                        <table className="w-full text-sm text-left border-collapse">
-                            <thead className="bg-gray-100 text-gray-700 uppercase sticky top-0">
+                    <div className="table-wrap max-h-[70dvh] overflow-y-auto">
+                        <table className="data-table table-sticky">
+                            <thead>
                                 <tr>
-                                    <th className="px-3 py-2 border w-12 text-center">S.No</th>
-                                    <th className="px-3 py-2 border">Student Name</th>
-                                    <th className="px-3 py-2 border">Sec</th>
-                                    <th className="px-3 py-2 border w-24">Roll</th>
-                                    <th className="px-3 py-2 border w-24">Adm No</th>
+                                    <th className="w-12 text-center">S.No</th>
+                                    <th>Student Name</th>
+                                    <th className="text-center">Sec</th>
+                                    <th className="w-24">Roll</th>
+                                    <th className="w-24">Adm No</th>
                                     {columns.map(col => (
-                                        <th key={col.class_test_id} className="px-3 py-2 border text-center min-w-[100px]">
+                                        <th key={col.class_test_id} className="min-w-[100px] text-center">
                                             <div className="flex flex-col items-center">
                                                 <span className="mb-1">{col.test_name}</span>
                                                 <input
                                                     type="checkbox"
+                                                    className="h-4 w-4 accent-primary-600"
                                                     title="Select All"
+                                                    aria-label={`Select all students for ${col.test_name}`}
                                                     onChange={(e) => toggleColumn(col.class_test_id, e.target.checked)}
                                                 />
                                             </div>
@@ -255,17 +268,18 @@ export default function AssignStudentTests() {
                             </thead>
                             <tbody>
                                 {students.map((s, idx) => (
-                                    <tr key={s.student_id} className="hover:bg-gray-50">
-                                        <td className="px-3 py-2 border text-center">{idx + 1}</td>
-                                        <td className="px-3 py-2 border font-medium">{s.name}</td>
-                                        <td className="px-3 py-2 border text-center">{s.section}</td>
-                                        <td className="px-3 py-2 border">{s.roll_number}</td>
-                                        <td className="px-3 py-2 border">{s.admission_no}</td>
+                                    <tr key={s.student_id}>
+                                        <td className="text-center">{idx + 1}</td>
+                                        <td className="min-w-[9rem] font-medium">{s.name}</td>
+                                        <td className="text-center">{s.section}</td>
+                                        <td>{s.roll_number}</td>
+                                        <td>{s.admission_no}</td>
                                         {columns.map(col => (
-                                            <td key={col.class_test_id} className="px-3 py-2 border text-center">
+                                            <td key={col.class_test_id} className="text-center">
                                                 <input
                                                     type="checkbox"
-                                                    className="w-4 h-4 accent-blue-600"
+                                                    className="h-4 w-4 accent-primary-600"
+                                                    aria-label={`${col.test_name} for ${s.name}`}
                                                     checked={isAssigned(s.student_id, col.class_test_id)}
                                                     onChange={e => toggleAssignment(s.student_id, col.class_test_id, e.target.checked)}
                                                 />
@@ -277,24 +291,20 @@ export default function AssignStudentTests() {
                         </table>
                     </div>
 
-                    <div className="mt-4 flex justify-end space-x-2">
+                    <div className="form-actions">
                         <button
                             onClick={() => fetchMatrix()}
                             disabled={saving || changes.length === 0}
-                            className={`px-6 py-2 rounded text-gray-700 border transition hover:bg-gray-100
-                                ${saving || changes.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}
-                            `}
+                            className="btn btn-secondary w-full sm:w-auto"
                         >
                             Cancel
                         </button>
                         <button
                             onClick={handleSave}
                             disabled={saving || changes.length === 0}
-                            className={`flex items-center space-x-2 px-6 py-2 rounded text-white transition
-                                ${saving || changes.length === 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 shadow'}
-                            `}
+                            className="btn btn-primary w-full sm:w-auto"
                         >
-                            <Save size={18} />
+                            <Save size={18} aria-hidden="true" />
                             <span>{saving ? "Saving..." : "Save Assignments"}</span>
                         </button>
                     </div>
@@ -302,8 +312,8 @@ export default function AssignStudentTests() {
             )}
 
             {!loading && !loadError && students.length === 0 && filters.class_id && (
-                <div className="text-center py-10 text-gray-500">
-                    No students found or data not loaded. Check filters.
+                <div className="card">
+                    <EmptyState title="No students found" description="No students found or data not loaded. Check filters." />
                 </div>
             )}
         </div>

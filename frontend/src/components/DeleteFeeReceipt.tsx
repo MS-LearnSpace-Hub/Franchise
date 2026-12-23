@@ -3,6 +3,8 @@ import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import FeeReceipt from './FeeReceipt';
 import { TrashIcon, PrinterIcon, RefreshIcon } from './icons';
+import { EmptyState, LoadingState, Modal, notify } from '../ui';
+import { getApiErrorCode, getApiErrorMessage } from '../utils/feeCalculations';
 
 interface FeeItem {
     payment_id: number;
@@ -71,43 +73,46 @@ const Pagination: React.FC<{
     const endRecord = Math.min(currentPage * perPage, totalRecords);
 
     return (
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-sm">
-            <div className="flex items-center gap-3">
-                <span className="text-slate-500 italic text-xs sm:text-sm">
-                    Showing <span className="font-semibold text-slate-700">{startRecord}</span> to <span className="font-semibold text-slate-700">{endRecord}</span> of <span className="font-semibold text-slate-700">{totalRecords}</span> records
+        <div className="flex flex-col gap-3 border-t border-neutral-200 bg-neutral-50 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="text-sm text-neutral-600">
+                    Showing <span className="font-semibold text-neutral-900">{startRecord}</span> to <span className="font-semibold text-neutral-900">{endRecord}</span> of <span className="font-semibold text-neutral-900">{totalRecords}</span> records
                 </span>
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <label className="flex items-center gap-1.5 text-sm text-neutral-600">
                     <span>Rows:</span>
                     <select
                         value={perPage}
                         onChange={(e) => onPerPageChange(Number(e.target.value))}
-                        className="px-2 py-1 border border-slate-300 rounded-md bg-white text-xs text-slate-700 focus:ring-1 focus:ring-red-500"
+                        className="select input-sm w-auto"
                     >
                         <option value={10}>10</option>
                         <option value={25}>25</option>
                         <option value={50}>50</option>
                         <option value={100}>100</option>
                     </select>
-                </div>
+                </label>
             </div>
 
             {totalPages > 1 && (
-                <div className="flex items-center gap-1 flex-wrap">
+                <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1">
                     <button
+                        type="button"
                         disabled={currentPage === 1}
                         onClick={() => onPageChange(currentPage - 1)}
-                        className="px-3 py-1 text-xs sm:text-sm font-medium text-slate-600 hover:text-red-600 disabled:opacity-30 disabled:hover:text-slate-600 mr-1 rounded hover:bg-slate-200/60 transition-colors"
+                        className="btn btn-secondary btn-sm mr-1"
                     >
                         Previous
                     </button>
 
                     {pages.map((p) => (
                         <button
+                            type="button"
                             key={p}
                             onClick={() => onPageChange(p)}
-                            className={`min-w-[30px] h-[30px] px-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${currentPage === p
-                                ? 'bg-red-600 text-white shadow-sm'
-                                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                            aria-current={currentPage === p ? 'page' : undefined}
+                            className={`btn btn-sm min-w-[2rem] px-2 ${currentPage === p
+                                ? 'btn-primary'
+                                : 'btn-ghost'
                                 }`}
                         >
                             {p}
@@ -116,12 +121,14 @@ const Pagination: React.FC<{
 
                     {showLastPage && (
                         <>
-                            <span className="px-1 text-slate-400">...</span>
+                            <span className="px-1 text-neutral-400" aria-hidden="true">...</span>
                             <button
+                                type="button"
                                 onClick={() => onPageChange(totalPages)}
-                                className={`min-w-[30px] h-[30px] px-2 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${currentPage === totalPages
-                                    ? 'bg-red-600 text-white shadow-sm'
-                                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                                aria-current={currentPage === totalPages ? 'page' : undefined}
+                                className={`btn btn-sm min-w-[2rem] px-2 ${currentPage === totalPages
+                                    ? 'btn-primary'
+                                    : 'btn-ghost'
                                     }`}
                             >
                                 {totalPages}
@@ -130,13 +137,14 @@ const Pagination: React.FC<{
                     )}
 
                     <button
+                        type="button"
                         disabled={currentPage === totalPages}
                         onClick={() => onPageChange(currentPage + 1)}
-                        className="px-3 py-1 text-xs sm:text-sm font-medium text-slate-600 hover:text-red-600 disabled:opacity-30 disabled:hover:text-slate-600 ml-1 rounded hover:bg-slate-200/60 transition-colors"
+                        className="btn btn-secondary btn-sm ml-1"
                     >
                         Next
                     </button>
-                </div>
+                </nav>
             )}
         </div>
     );
@@ -258,7 +266,7 @@ const DeleteFeeReceipt: React.FC = () => {
             setCurrentPage(1); // Reset to page 1 on new search
         } catch (err: any) {
             console.error("Error searching receipts:", err);
-            setError(err.response?.data?.error || "Failed to fetch fee receipts");
+            setError(getApiErrorMessage(err, "Failed to fetch fee receipts"));
         } finally {
             setLoading(false);
         }
@@ -308,7 +316,7 @@ const DeleteFeeReceipt: React.FC = () => {
                 : selectedReasonOption;
 
         if (!finalReason) {
-            alert("Please provide a cancellation reason.");
+            notify("Please provide a cancellation reason.", 'warning');
             return;
         }
 
@@ -323,7 +331,16 @@ const DeleteFeeReceipt: React.FC = () => {
             fetchReceipts();
         } catch (err: any) {
             console.error("Error cancelling receipt:", err);
-            alert(err.response?.data?.error || "Failed to cancel receipt.");
+            // The fee service answers with { error, error_code }. Its message names the exact
+            // blocker (remitted cash, linked remittance, locked record), so it stays on screen
+            // until dismissed.
+            const errorCode = getApiErrorCode(err);
+            notify(getApiErrorMessage(err, "Failed to cancel receipt."), 'error', { duration: 0 });
+            if (errorCode === 'ALREADY_CANCELLED' || errorCode === 'RECEIPT_NOT_FOUND') {
+                // The list on screen is out of date: close the dialog and reload it.
+                setReceiptToCancel(null);
+                fetchReceipts();
+            }
         } finally {
             setIsCancelling(false);
         }
@@ -336,7 +353,7 @@ const DeleteFeeReceipt: React.FC = () => {
             const res = await api.get(`/reports/fees/receipt/${encodeURIComponent(receiptNo)}`);
             const payments = res.data.payments || [];
             if (payments.length === 0) {
-                alert("Receipt details not found.");
+                notify("Receipt details not found.", 'warning');
                 return;
             }
 
@@ -393,7 +410,7 @@ const DeleteFeeReceipt: React.FC = () => {
             setReceiptDataForPrint(formatted);
         } catch (err: any) {
             console.error("Error loading receipt for print:", err);
-            alert(err.response?.data?.error || "Failed to load receipt details.");
+            notify(getApiErrorMessage(err, "Failed to load receipt details."), 'error');
         } finally {
             setLoadingReceiptData(false);
         }
@@ -415,37 +432,35 @@ const DeleteFeeReceipt: React.FC = () => {
 
     if (!canReadReceipts) {
         return (
-            <div className="p-8 max-w-4xl mx-auto">
-                <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl p-6 text-center">
-                    <h3 className="text-xl font-bold mb-2">Access Restricted</h3>
-                    <p>You do not have permission to view or delete fee receipts.</p>
+            <div className="mx-auto max-w-2xl">
+                <div className="alert alert-danger" role="alert">
+                    <div className="min-w-0">
+                        <h3 className="font-semibold">Access Restricted</h3>
+                        <p className="mt-0.5">You do not have permission to view or delete fee receipts.</p>
+                    </div>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="p-6 max-w-7xl mx-auto space-y-6">
+        <div className="space-y-4">
             {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                <div>
-                    <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-                        <span className="p-2 bg-red-100 text-red-600 rounded-xl">
-                            <TrashIcon className="w-6 h-6" />
-                        </span>
-                        Delete / Cancel Fee Receipt
-                    </h2>
-                    <p className="text-slate-500 text-sm mt-1">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h1 className="page-title">Delete / Cancel Fee Receipt</h1>
+                    <p className="page-subtitle">
                         Search and cancel erroneous fee receipts. Cancelling will revert student fee ledger balances and mark receipt as cancelled.
                     </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                     <button
+                        type="button"
                         onClick={fetchReceipts}
                         disabled={loading}
-                        className="inline-flex items-center px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl text-sm transition-colors"
+                        className="btn btn-secondary w-full sm:w-auto"
                     >
-                        <RefreshIcon className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                        <RefreshIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                         Refresh
                     </button>
                 </div>
@@ -453,105 +468,103 @@ const DeleteFeeReceipt: React.FC = () => {
 
             {/* Notification Messages */}
             {successMessage && (
-                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-xl flex items-center justify-between shadow-sm">
-                    <div className="flex items-center gap-2 font-medium">
-                        <span>✓</span>
-                        <span>{successMessage}</span>
-                    </div>
-                    <button onClick={() => setSuccessMessage(null)} className="text-emerald-600 hover:text-emerald-800">✕</button>
+                <div className="alert alert-success" role="status">
+                    <span aria-hidden="true">✓</span>
+                    <span className="min-w-0 flex-1 break-words font-medium">{successMessage}</span>
+                    <button type="button" onClick={() => setSuccessMessage(null)} aria-label="Dismiss message" className="-m-1 rounded p-1 opacity-70 hover:opacity-100">✕</button>
                 </div>
             )}
 
             {error && (
-                <div className="bg-red-50 border border-red-200 text-red-800 p-4 rounded-xl flex items-center justify-between shadow-sm">
-                    <div className="flex items-center gap-2 font-medium">
-                        <span>⚠</span>
-                        <span>{error}</span>
-                    </div>
-                    <button onClick={() => setError(null)} className="text-red-600 hover:text-red-800">✕</button>
+                <div className="alert alert-danger" role="alert">
+                    <span aria-hidden="true">⚠</span>
+                    <span className="min-w-0 flex-1 break-words font-medium">{error}</span>
+                    <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="-m-1 rounded p-1 opacity-70 hover:opacity-100">✕</button>
                 </div>
             )}
 
             {/* Stats Overview */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Found</p>
-                        <p className="text-2xl font-bold text-slate-800 mt-1">{receipts.length}</p>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                <div className="kpi min-w-0 p-3 sm:p-4">
+                    <div className="kpi-icon hidden bg-primary-50 font-bold text-primary-700 sm:flex" aria-hidden="true">
                         #
                     </div>
+                    <div className="min-w-0">
+                        <p className="kpi-label">Total Found</p>
+                        <p className="kpi-value text-xl sm:text-2xl">{receipts.length}</p>
+                    </div>
                 </div>
 
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Receipts</p>
-                        <p className="text-2xl font-bold text-emerald-600 mt-1">{activeCount}</p>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                <div className="kpi min-w-0 p-3 sm:p-4">
+                    <div className="kpi-icon hidden bg-accent-50 font-bold text-accent-700 sm:flex" aria-hidden="true">
                         ✓
                     </div>
+                    <div className="min-w-0">
+                        <p className="kpi-label">Active Receipts</p>
+                        <p className="kpi-value text-xl sm:text-2xl">{activeCount}</p>
+                    </div>
                 </div>
 
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Cancelled Receipts</p>
-                        <p className="text-2xl font-bold text-red-600 mt-1">{cancelledCount}</p>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-red-50 text-red-600 flex items-center justify-center font-bold">
+                <div className="kpi min-w-0 p-3 sm:p-4">
+                    <div className="kpi-icon hidden bg-danger-50 font-bold text-danger-600 sm:flex" aria-hidden="true">
                         ✕
                     </div>
+                    <div className="min-w-0">
+                        <p className="kpi-label">Cancelled Receipts</p>
+                        <p className="kpi-value text-xl sm:text-2xl">{cancelledCount}</p>
+                    </div>
                 </div>
 
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-                    <div>
-                        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Total Paid</p>
-                        <p className="text-2xl font-bold text-blue-600 mt-1">₹{totalCollected.toLocaleString('en-IN')}</p>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                <div className="kpi min-w-0 p-3 sm:p-4">
+                    <div className="kpi-icon hidden bg-primary-50 font-bold text-primary-700 sm:flex" aria-hidden="true">
                         ₹
+                    </div>
+                    <div className="min-w-0">
+                        <p className="kpi-label">Active Total Paid</p>
+                        <p className="kpi-value break-words text-xl sm:text-2xl">₹{totalCollected.toLocaleString('en-IN')}</p>
                     </div>
                 </div>
             </div>
 
             {/* Search & Filter Card */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="card card-body">
                 <form onSubmit={handleSearchSubmit} className="space-y-4">
                     {/* Primary Search Bar */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:gap-4">
                         <div className="md:col-span-4">
-                            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                            <label htmlFor="dfr-receipt-no" className="label">
                                 Exact Receipt Number
                             </label>
                             <input
+                                id="dfr-receipt-no"
                                 type="text"
                                 value={receiptNoSearch}
                                 onChange={(e) => setReceiptNoSearch(e.target.value)}
                                 placeholder="e.g. 10, 1024, REC-2026..."
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:border-red-500 text-sm font-medium"
+                                className="input"
                             />
                         </div>
 
                         <div className="md:col-span-5">
-                            <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
+                            <label htmlFor="dfr-search" className="label">
                                 Search Student / Adm No / Name
                             </label>
                             <input
+                                id="dfr-search"
                                 type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                                 placeholder="Student name, admission no, or enrollment no..."
-                                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:border-red-500 text-sm"
+                                className="input"
                             />
                         </div>
 
-                        <div className="md:col-span-3 flex items-end gap-2">
+                        <div className="flex items-end gap-2 md:col-span-3">
                             <button
                                 type="submit"
-                                className="flex-1 px-5 py-2.5 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl text-sm shadow-sm transition-colors flex items-center justify-center gap-2"
+                                className="btn btn-primary flex-1"
                             >
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                 </svg>
                                 Search
@@ -559,7 +572,7 @@ const DeleteFeeReceipt: React.FC = () => {
                             <button
                                 type="button"
                                 onClick={handleResetFilters}
-                                className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-medium transition-colors"
+                                className="btn btn-secondary"
                             >
                                 Reset
                             </button>
@@ -567,16 +580,17 @@ const DeleteFeeReceipt: React.FC = () => {
                     </div>
 
                     {/* Secondary Filters */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 pt-2 border-t border-slate-100 text-sm">
-                        <div>
-                            <label className="block text-xs font-medium text-slate-600 mb-1">Status</label>
+                    <div className="grid grid-cols-2 gap-3 border-t border-neutral-200 pt-4 md:grid-cols-5">
+                        <div className="col-span-2 md:col-span-1">
+                            <label htmlFor="dfr-status" className="label">Status</label>
                             <select
+                                id="dfr-status"
                                 value={statusFilter}
                                 onChange={(e) => {
                                     setStatusFilter(e.target.value as any);
                                     setCurrentPage(1);
                                 }}
-                                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                                className="select"
                             >
                                 <option value="all">All Receipts (Active & Cancelled)</option>
                                 <option value="A">Active Only</option>
@@ -585,15 +599,16 @@ const DeleteFeeReceipt: React.FC = () => {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-slate-600 mb-1">Class</label>
+                            <label htmlFor="dfr-class" className="label">Class</label>
                             <select
+                                id="dfr-class"
                                 value={selectedClass}
                                 onChange={(e) => {
                                     setSelectedClass(e.target.value);
                                     setSelectedSection('');
                                     setCurrentPage(1);
                                 }}
-                                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+                                className="select"
                             >
                                 <option value="">All Classes</option>
                                 {classes.map(c => (
@@ -603,15 +618,16 @@ const DeleteFeeReceipt: React.FC = () => {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-slate-600 mb-1">Section</label>
+                            <label htmlFor="dfr-section" className="label">Section</label>
                             <select
+                                id="dfr-section"
                                 value={selectedSection}
                                 onChange={(e) => {
                                     setSelectedSection(e.target.value);
                                     setCurrentPage(1);
                                 }}
                                 disabled={!selectedClass || sections.length === 0}
-                                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                                className="select disabled:bg-neutral-100 disabled:text-neutral-400"
                             >
                                 <option value="">All Sections</option>
                                 {sections.map((s, idx) => (
@@ -621,28 +637,30 @@ const DeleteFeeReceipt: React.FC = () => {
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-slate-600 mb-1">From Date</label>
+                            <label htmlFor="dfr-from" className="label">From Date</label>
                             <input
+                                id="dfr-from"
                                 type="date"
                                 value={startDate}
                                 onChange={(e) => {
                                     setStartDate(e.target.value);
                                     setCurrentPage(1);
                                 }}
-                                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                                className="input"
                             />
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-slate-600 mb-1">To Date</label>
+                            <label htmlFor="dfr-to" className="label">To Date</label>
                             <input
+                                id="dfr-to"
                                 type="date"
                                 value={endDate}
                                 onChange={(e) => {
                                     setEndDate(e.target.value);
                                     setCurrentPage(1);
                                 }}
-                                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                                className="input"
                             />
                         </div>
                     </div>
@@ -650,49 +668,46 @@ const DeleteFeeReceipt: React.FC = () => {
             </div>
 
             {/* Receipts Table & Pagination */}
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-                <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-                    <h3 className="font-semibold text-slate-800 text-base">
+            <div className="card flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 sm:px-5">
+                    <h2 className="section-title">
                         Fee Receipts List ({receipts.length})
-                    </h3>
-                    <span className="text-xs text-slate-500">
+                    </h2>
+                    <span className="shrink-0 text-xs text-neutral-500">
                         Page {currentPage} of {totalPages}
                     </span>
                 </div>
 
-                <div className="overflow-x-auto flex-1">
-                    <table className="w-full text-left border-collapse text-sm">
+                <div className="flex-1 overflow-x-auto p-3 sm:p-0">
+                    <table className="data-table table-stack">
                         <thead>
-                            <tr className="bg-slate-100/70 text-slate-700 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
-                                <th className="px-4 py-3">Receipt No</th>
-                                <th className="px-4 py-3">Date</th>
-                                <th className="px-4 py-3">Student Info</th>
-                                <th className="px-4 py-3">Class / Sec</th>
-                                <th className="px-4 py-3">Fee Details</th>
-                                <th className="px-4 py-3 text-right">Amount</th>
-                                <th className="px-4 py-3 text-right">Concession</th>
-                                <th className="px-4 py-3">Mode</th>
-                                <th className="px-4 py-3 text-center">Status</th>
-                                <th className="px-4 py-3 text-center">Actions</th>
+                            <tr>
+                                <th>Receipt No</th>
+                                <th>Date</th>
+                                <th>Student Info</th>
+                                <th>Class / Sec</th>
+                                <th>Fee Details</th>
+                                <th className="num">Amount</th>
+                                <th className="num">Concession</th>
+                                <th>Mode</th>
+                                <th>Status</th>
+                                <th className="actions">Actions</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-200">
+                        <tbody>
                             {loading ? (
                                 <tr>
-                                    <td colSpan={10} className="text-center py-12 text-slate-500">
-                                        <div className="flex flex-col items-center justify-center">
-                                            <RefreshIcon className="w-8 h-8 animate-spin text-red-500 mb-2" />
-                                            <span>Loading fee receipts...</span>
-                                        </div>
+                                    <td colSpan={10}>
+                                        <LoadingState label="Loading fee receipts..." />
                                     </td>
                                 </tr>
                             ) : paginatedReceipts.length === 0 ? (
                                 <tr>
-                                    <td colSpan={10} className="text-center py-12 text-slate-500">
-                                        <div className="max-w-md mx-auto">
-                                            <p className="text-base font-semibold text-slate-700 mb-1">No receipts found</p>
-                                            <p className="text-xs text-slate-500">Try changing your search keywords, receipt number or date filters.</p>
-                                        </div>
+                                    <td colSpan={10}>
+                                        <EmptyState
+                                            title="No receipts found"
+                                            description="Try changing your search keywords, receipt number or date filters."
+                                        />
                                     </td>
                                 </tr>
                             ) : (
@@ -701,92 +716,98 @@ const DeleteFeeReceipt: React.FC = () => {
                                     return (
                                         <tr
                                             key={r.receipt_no}
-                                            className={`hover:bg-slate-50/80 transition-colors ${isCancelled ? 'bg-red-50/40' : ''}`}
+                                            className={isCancelled ? 'bg-danger-50/40' : ''}
                                         >
                                             {/* Receipt No */}
-                                            <td className="px-4 py-3.5 font-bold text-slate-900 whitespace-nowrap">
-                                                #{r.receipt_no}
-                                                <div className="text-[11px] font-normal text-slate-500">{r.academic_year}</div>
+                                            <td data-label="Receipt No" data-primary className="whitespace-nowrap font-semibold text-neutral-900">
+                                                <div>
+                                                    #{r.receipt_no}
+                                                    <div className="text-xs font-normal text-neutral-500">{r.academic_year}</div>
+                                                </div>
                                             </td>
 
                                             {/* Date */}
-                                            <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
+                                            <td data-label="Date" className="whitespace-nowrap">
                                                 {r.payment_date || 'N/A'}
                                             </td>
 
                                             {/* Student Details */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="font-semibold text-slate-900">{r.student_name}</div>
-                                                <div className="text-xs text-slate-500">Adm: {r.admission_no || 'N/A'} {r.branch ? `• ${r.branch}` : ''}</div>
+                                            <td data-label="Student Info">
+                                                <div className="min-w-0">
+                                                    <div className="font-semibold text-neutral-900">{r.student_name}</div>
+                                                    <div className="text-xs text-neutral-500">Adm: {r.admission_no || 'N/A'} {r.branch ? `• ${r.branch}` : ''}</div>
+                                                </div>
                                             </td>
 
                                             {/* Class / Section */}
-                                            <td className="px-4 py-3.5 whitespace-nowrap text-slate-700">
+                                            <td data-label="Class / Sec" className="whitespace-nowrap">
                                                 {r.class_name ? `${r.class_name} ${r.section ? `(${r.section})` : ''}` : 'N/A'}
                                             </td>
 
                                             {/* Fee Details */}
-                                            <td className="px-4 py-3.5">
-                                                <div className="space-y-0.5 max-w-xs">
+                                            <td data-label="Fee Details">
+                                                <div className="max-w-xs space-y-0.5">
                                                     {r.items.map((it, idx) => (
-                                                        <div key={idx} className="text-xs text-slate-700 flex items-center gap-1">
+                                                        <div key={idx} className="flex flex-wrap items-center justify-end gap-1 text-xs text-neutral-700 sm:justify-start">
                                                             <span className="font-medium">{it.fee_type}</span>
                                                             {it.installment && it.installment !== 'One-Time' && (
-                                                                <span className="text-slate-500">({it.installment})</span>
+                                                                <span className="text-neutral-500">({it.installment})</span>
                                                             )}
-                                                            <span className="text-slate-400">•</span>
-                                                            <span className="text-slate-600">₹{parseFloat(it.amount_paid).toLocaleString('en-IN')}</span>
+                                                            <span className="text-neutral-400" aria-hidden="true">•</span>
+                                                            <span className="tabular-nums text-neutral-600">₹{parseFloat(it.amount_paid).toLocaleString('en-IN')}</span>
                                                         </div>
                                                     ))}
                                                 </div>
                                             </td>
 
                                             {/* Total Amount */}
-                                            <td className="px-4 py-3.5 text-right font-bold text-slate-900 whitespace-nowrap">
+                                            <td data-label="Amount" className="num whitespace-nowrap font-semibold text-neutral-900">
                                                 ₹{parseFloat(r.total_paid).toLocaleString('en-IN')}
                                             </td>
 
                                             {/* Total Concession */}
-                                            <td className="px-4 py-3.5 text-right text-slate-600 whitespace-nowrap">
+                                            <td data-label="Concession" className="num whitespace-nowrap">
                                                 {parseFloat(r.total_concession) > 0 ? `₹${parseFloat(r.total_concession).toLocaleString('en-IN')}` : '₹0'}
                                             </td>
 
                                             {/* Mode */}
-                                            <td className="px-4 py-3.5 text-slate-700 whitespace-nowrap">
-                                                <span className="px-2 py-0.5 rounded text-xs bg-slate-100 font-medium">
+                                            <td data-label="Mode" className="whitespace-nowrap">
+                                                <span className="badge badge-neutral">
                                                     {r.payment_mode || 'Cash'}
                                                 </span>
                                             </td>
 
                                             {/* Status */}
-                                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                            <td data-label="Status">
                                                 {isCancelled ? (
-                                                    <div className="inline-flex flex-col items-center">
-                                                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">
+                                                    <div className="inline-flex flex-col items-end sm:items-start">
+                                                        <span className="badge badge-danger badge-dot">
                                                             Cancelled
                                                         </span>
                                                         {r.cancel_reason && (
-                                                            <span className="text-[11px] text-red-600 max-w-[150px] truncate mt-0.5 italic" title={r.cancel_reason}>
+                                                            <span className="mt-0.5 max-w-[150px] truncate text-xs text-danger-700" title={r.cancel_reason}>
                                                                 {r.cancel_reason}
                                                             </span>
                                                         )}
                                                     </div>
                                                 ) : (
-                                                    <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                                                    <span className="badge badge-success badge-dot">
                                                         Active
                                                     </span>
                                                 )}
                                             </td>
 
                                             {/* Actions */}
-                                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                                                <div className="flex items-center justify-center gap-2">
+                                            <td className="actions">
+                                                <div className="flex items-center justify-end gap-2">
                                                     {/* Print / View Button */}
                                                     <button
+                                                        type="button"
                                                         onClick={() => handlePrintReceipt(r.receipt_no)}
                                                         disabled={loadingReceiptData}
                                                         title="View / Print Receipt"
-                                                        className="p-2 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-lg transition-colors"
+                                                        aria-label={`View / Print Receipt #${r.receipt_no}`}
+                                                        className="btn btn-secondary btn-sm px-2"
                                                     >
                                                         <PrinterIcon className="w-4 h-4" />
                                                     </button>
@@ -794,16 +815,15 @@ const DeleteFeeReceipt: React.FC = () => {
                                                     {/* Cancel / Delete Button */}
                                                     {canDeleteReceipt && (
                                                         <button
+                                                            type="button"
                                                             onClick={() => handleOpenCancelModal(r)}
                                                             disabled={isCancelled}
                                                             title={isCancelled ? "Already cancelled" : "Delete / Cancel this Receipt"}
-                                                            className={`p-2 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium ${isCancelled
-                                                                ? 'text-slate-300 cursor-not-allowed'
-                                                                : 'text-red-600 hover:text-red-800 hover:bg-red-50'
-                                                                }`}
+                                                            aria-label={isCancelled ? `Receipt #${r.receipt_no} already cancelled` : `Delete / Cancel Receipt #${r.receipt_no}`}
+                                                            className="btn btn-danger-outline btn-sm px-2"
                                                         >
                                                             <TrashIcon className="w-4 h-4" />
-                                                            <span className="hidden xl:inline">Cancel</span>
+                                                            <span>Cancel</span>
                                                         </button>
                                                     )}
                                                 </div>
@@ -832,72 +852,25 @@ const DeleteFeeReceipt: React.FC = () => {
 
             {/* Cancel Confirmation Modal */}
             {receiptToCancel && (
-                <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
-                    <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
-                        {/* Modal Header */}
-                        <div className="bg-red-50 border-b border-red-100 p-6 flex items-start gap-4">
-                            <div className="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center flex-shrink-0">
-                                <TrashIcon className="w-6 h-6" />
-                            </div>
-                            <div>
-                                <h3 className="text-xl font-bold text-red-900">
-                                    Cancel Fee Receipt #{receiptToCancel.receipt_no}
-                                </h3>
-                                <p className="text-sm text-red-700 mt-1">
-                                    Student: <span className="font-semibold">{receiptToCancel.student_name}</span> (Adm: {receiptToCancel.admission_no})
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Modal Body */}
-                        <div className="p-6 space-y-5">
-                            <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3.5 rounded-xl text-xs space-y-1">
-                                <p className="font-bold flex items-center gap-1">
-                                    <span>⚠</span> Warning: Financial Ledger Reversal
-                                </p>
-                                <p>
-                                    Cancelling this receipt (Amount: <strong>₹{parseFloat(receiptToCancel.total_paid).toLocaleString('en-IN')}</strong>) will immediately revert all associated fee payments. The student's due balances will be restored.
-                                </p>
-                            </div>
-
-                            {/* Predefined Reason Selection */}
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 uppercase mb-2">
-                                    Select Cancellation Reason *
-                                </label>
-                                <select
-                                    value={selectedReasonOption}
-                                    onChange={(e) => setSelectedReasonOption(e.target.value)}
-                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:border-red-500 text-sm bg-white"
-                                >
-                                    {PREDEFINED_REASONS.map((reason, idx) => (
-                                        <option key={idx} value={reason}>{reason}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Custom Reason Details */}
-                            <div>
-                                <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                                    Additional Remarks / Details {selectedReasonOption === "Other (specify below)" ? "*" : "(Optional)"}
-                                </label>
-                                <textarea
-                                    value={customReason}
-                                    onChange={(e) => setCustomReason(e.target.value)}
-                                    rows={3}
-                                    placeholder="Explain why this receipt is being deleted..."
-                                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-red-500 focus:border-red-500 text-sm"
-                                />
-                            </div>
-                        </div>
-
-                        {/* Modal Footer */}
-                        <div className="p-6 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3">
+                <Modal
+                    open
+                    onClose={() => {
+                        if (!isCancelling) setReceiptToCancel(null);
+                    }}
+                    closeOnBackdrop={false}
+                    title={<>Cancel Fee Receipt #{receiptToCancel.receipt_no}</>}
+                    description={
+                        <>
+                            Student: <span className="font-semibold">{receiptToCancel.student_name}</span> (Adm: {receiptToCancel.admission_no})
+                        </>
+                    }
+                    footer={
+                        <>
                             <button
                                 type="button"
                                 onClick={() => setReceiptToCancel(null)}
                                 disabled={isCancelling}
-                                className="px-5 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition-colors"
+                                className="btn btn-secondary"
                             >
                                 Close / Keep Active
                             </button>
@@ -905,7 +878,7 @@ const DeleteFeeReceipt: React.FC = () => {
                                 type="button"
                                 onClick={handleConfirmCancel}
                                 disabled={isCancelling}
-                                className="px-6 py-2.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md transition-all flex items-center gap-2"
+                                className="btn btn-danger"
                             >
                                 {isCancelling ? (
                                     <>
@@ -919,9 +892,55 @@ const DeleteFeeReceipt: React.FC = () => {
                                     </>
                                 )}
                             </button>
+                        </>
+                    }
+                >
+                    <div className="space-y-4">
+                        <div className="alert alert-warning">
+                            <span aria-hidden="true">⚠</span>
+                            <div className="min-w-0 space-y-1">
+                                <p className="font-semibold">
+                                    Warning: Financial Ledger Reversal
+                                </p>
+                                <p>
+                                    Cancelling this receipt (Amount: <strong>₹{parseFloat(receiptToCancel.total_paid).toLocaleString('en-IN')}</strong>) will immediately revert all associated fee payments. The student's due balances will be restored.
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Predefined Reason Selection */}
+                        <div>
+                            <label htmlFor="dfr-cancel-reason" className="label label-required">
+                                Select Cancellation Reason
+                            </label>
+                            <select
+                                id="dfr-cancel-reason"
+                                value={selectedReasonOption}
+                                onChange={(e) => setSelectedReasonOption(e.target.value)}
+                                className="select"
+                            >
+                                {PREDEFINED_REASONS.map((reason, idx) => (
+                                    <option key={idx} value={reason}>{reason}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Custom Reason Details */}
+                        <div>
+                            <label htmlFor="dfr-cancel-remarks" className="label">
+                                Additional Remarks / Details {selectedReasonOption === "Other (specify below)" ? "*" : "(Optional)"}
+                            </label>
+                            <textarea
+                                id="dfr-cancel-remarks"
+                                value={customReason}
+                                onChange={(e) => setCustomReason(e.target.value)}
+                                rows={3}
+                                placeholder="Explain why this receipt is being deleted..."
+                                className="textarea"
+                            />
                         </div>
                     </div>
-                </div>
+                </Modal>
             )}
 
             {/* Printable Receipt Modal */}

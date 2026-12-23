@@ -4,6 +4,7 @@ TOTAL_LABELS = {
     'ACADEMIC_TOTAL': 'Academic Total',
     'DEENIYATH_TOTAL': 'Deeniyath Total',
     'NON_SCHOLASTIC_TOTAL': 'Non-Scholastic Total',
+    'HIFZ_TOTAL': 'Hifz Total',
 }
 
 

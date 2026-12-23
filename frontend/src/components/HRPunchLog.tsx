@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { hr } from '../api';
+import { Alert, EmptyState, LoadingState } from '../ui';
+import AttendanceMobileView from './hr/AttendanceMobileView';
 
 const generateMonthOptions = () => {
   const options = [];
@@ -167,12 +169,13 @@ const HRPunchLog: React.FC = () => {
   }
 
   return (
-    <div className="p-4 md:p-6 h-full flex flex-col bg-gray-50">
-      <div className="mb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Punch Log</h1>
+    <div>
+      <div className="page-header">
+        <div className="min-w-0">
+          <h1 className="page-title">Punch Log</h1>
+          <p className="page-subtitle">Day-by-day punch timings for each staff member.</p>
         </div>
-        <div className="flex gap-2 mt-4 sm:mt-0">
+        <div className="flex flex-col gap-2 xs:flex-row">
           <button
             onClick={async () => {
               try {
@@ -186,120 +189,121 @@ const HRPunchLog: React.FC = () => {
               }
             }}
             disabled={isSyncing || loading}
-            className="px-4 py-2 bg-indigo-600 border border-transparent rounded-md text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="btn btn-primary w-full xs:w-auto"
           >
             {isSyncing ? 'Processing...' : 'Process & Refresh'}
           </button>
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-4 flex flex-wrap gap-4 items-end">
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">-Select- Month</label>
-          <select value={selectedMonth} onChange={handleMonthChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm py-2 px-3">
-            <option value="">-Select-</option>
-            {monthOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Employee Search</label>
-          <input type="text" name="employee" placeholder="Name or ID..." value={filters.employee} onChange={handleFilterChange} className="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-gray-700 mb-1">Status</label>
-          <select name="status" value={filters.status} onChange={handleFilterChange} className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md">
-            <option value="ALL">All Statuses</option>
-            <option value="PRESENT">Present</option>
-            <option value="ABSENT">Absent</option>
-            <option value="HALF_DAY">Half Day</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Main Grid Table */}
-      <div className="flex-1 bg-white border border-gray-200 overflow-hidden flex flex-col">
-        {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading attendance data...</div>
-        ) : error ? (
-          <div className="p-8 text-center text-red-500">{error}</div>
-        ) : records.length === 0 ? (
-          <div className="p-8 text-center text-gray-500">No attendance records found for the selected period.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left whitespace-nowrap table-fixed border-collapse" style={{ minWidth: '1800px' }}>
-              <thead className="bg-[#f8f9fa] text-gray-800 font-bold border-b border-gray-300 text-xs">
-                <tr>
-                  <th className="px-1 py-1 border border-gray-300 w-12 text-center">
-                    <div className="rotate-0" style={{ writingMode: 'horizontal-tb' }}>S.No</div>
-                  </th>
-                  <th className="px-3 py-1 border border-gray-300 w-28 align-bottom">Employee ID</th>
-                  <th className="px-3 py-1 border border-gray-300 w-40 align-bottom">Staff Name</th>
-                  <th className="px-3 py-1 border border-gray-300 w-32 align-bottom">Department</th>
-                  <th className="px-3 py-1 border border-gray-300 w-32 align-bottom">Designation</th>
-                  <th className="px-3 py-1 border border-gray-300 w-28 align-bottom">Date</th>
-                  <th className="px-3 py-1 border border-gray-300 w-24 align-bottom">Day</th>
-
-                  <th className="px-1 py-1 border border-gray-300 w-24 text-center">
-                    <div className="rotate-0" style={{ writingMode: 'horizontal-tb' }}>Punching Timings</div>
-                  </th>
-                  <th className="px-1 py-1 border border-gray-300 w-20 text-center">
-                    <div className="rotate-0" style={{ writingMode: 'horizontal-tb' }}>In Time</div>
-                  </th>
-                  <th className="px-1 py-1 border border-gray-300 w-20 text-center">
-                    <div className="rotate-0" style={{ writingMode: 'horizontal-tb' }}>Out Time</div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white">
-                {records.map((r, idx) => {
-                  const dayOfWeek = getDayOfWeek(r.attendance_date);
-                  const attPoints = getAttendancePoints(r.attendance_status);
-
-                  const formatTime12h = (t: string | null) => {
-                    if (!t) return '';
-                    const [h, m] = t.split(':');
-                    const hour = parseInt(h);
-                    const ampm = hour >= 12 ? 'PM' : 'AM';
-                    const hour12 = hour % 12 || 12;
-                    return `${hour12}:${m}${ampm}`;
-                  };
-
-                  const punches = [formatTime12h(r.first_in), formatTime12h(r.last_out)].filter(Boolean).join(' ,');
-
-                  const morningState = getSessionState(r.first_in, r.last_out, r.attendance_status, true);
-                  const afternoonState = getSessionState(r.first_in, r.last_out, r.attendance_status, false);
-
-                  const dateObj = new Date(r.attendance_date);
-                  const formattedDate = dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-                  const isRowWoff = isWeekoff(r.attendance_status) === 'Yes';
-                  const isRowHoliday = isHoliday(r.attendance_status) === 'Yes';
-                  const rowClass = isRowWoff || isRowHoliday ? 'bg-orange-50' : (idx % 2 === 0 ? 'bg-white' : 'bg-[#f4f5f7]');
-
-                  return (
-                    <tr key={r.id} className={`hover:bg-indigo-50 transition-colors ${rowClass}`}>
-                      <td className="px-2 py-1 border border-gray-200 text-center">{idx + 1}</td>
-                      <td className="px-3 py-1 border border-gray-200 text-sm">{r.employee_id || '-'}</td>
-                      <td className="px-3 py-1 border border-gray-200 text-sm font-semibold truncate max-w-[150px]" title={r.staff_name || ''}>{r.staff_name || '-'}</td>
-                      <td className="px-3 py-1 border border-gray-200 text-sm truncate max-w-[120px]" title={r.department || ''}>{r.department || '-'}</td>
-                      <td className="px-3 py-1 border border-gray-200 text-sm truncate max-w-[120px]" title={r.designation || ''}>{r.designation || '-'}</td>
-                      <td className="px-3 py-1 border border-gray-200 text-blue-500 text-sm font-medium">{formattedDate}</td>
-                      <td className="px-3 py-1 border border-gray-200 text-gray-700 text-sm">{dayOfWeek}</td>
-
-
-                      <td className="px-2 py-1 border border-gray-200 text-center text-gray-700 text-[11px]">{punches}</td>
-                      <td className="px-2 py-1 border border-gray-200 text-center text-gray-700 text-[11px]">{formatTime12h(r.first_in)}</td>
-                      <td className="px-2 py-1 border border-gray-200 text-center text-gray-700 text-[11px]">{formatTime12h(r.last_out)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <div className="space-y-4">
+        {/* Filters */}
+        <div className="card grid grid-cols-2 gap-3 p-3 sm:p-4 lg:grid-cols-3">
+          <div className="col-span-2 lg:col-span-1">
+            <label htmlFor="punch-log-month" className="label">-Select- Month</label>
+            <select id="punch-log-month" value={selectedMonth} onChange={handleMonthChange} className="select">
+              <option value="">-Select-</option>
+              {monthOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
           </div>
-        )}
+          <div>
+            <label htmlFor="punch-log-employee" className="label">Employee Search</label>
+            <input id="punch-log-employee" type="text" name="employee" placeholder="Name or ID..." value={filters.employee} onChange={handleFilterChange} className="input" />
+          </div>
+          <div>
+            <label htmlFor="punch-log-status" className="label">Status</label>
+            <select id="punch-log-status" name="status" value={filters.status} onChange={handleFilterChange} className="select">
+              <option value="ALL">All Statuses</option>
+              <option value="PRESENT">Present</option>
+              <option value="ABSENT">Absent</option>
+              <option value="HALF_DAY">Half Day</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Main Grid Table */}
+        <div>
+          {loading ? (
+            <div className="card"><LoadingState label="Loading attendance data..." /></div>
+          ) : error ? (
+            <Alert tone="danger">{error}</Alert>
+          ) : records.length === 0 ? (
+            <div className="card"><EmptyState title="No attendance records found for the selected period." /></div>
+          ) : (
+            <>
+            {/* Phones: month summary and day-by-day list */}
+            <div className="md:hidden">
+              <AttendanceMobileView records={records} dateFrom={filters.date_from} dateTo={filters.date_to} />
+            </div>
+            {/* Tablet and desktop: full table */}
+            <div className="table-wrap hidden max-h-[calc(100dvh-15rem)] min-h-[16rem] overflow-y-auto md:block">
+              <table className="data-table table-compact table-sticky whitespace-nowrap" style={{ minWidth: '960px' }}>
+                <thead>
+                  <tr>
+                    <th className="num w-12">S.No</th>
+                    <th>Employee ID</th>
+                    <th>Staff Name</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    <th>Date</th>
+                    <th>Day</th>
+
+                    <th>Punching Timings</th>
+                    <th>In Time</th>
+                    <th>Out Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {records.map((r, idx) => {
+                    const dayOfWeek = getDayOfWeek(r.attendance_date);
+                    const attPoints = getAttendancePoints(r.attendance_status);
+
+                    const formatTime12h = (t: string | null) => {
+                      if (!t) return '';
+                      const [h, m] = t.split(':');
+                      const hour = parseInt(h);
+                      const ampm = hour >= 12 ? 'PM' : 'AM';
+                      const hour12 = hour % 12 || 12;
+                      return `${hour12}:${m}${ampm}`;
+                    };
+
+                    const punches = [formatTime12h(r.first_in), formatTime12h(r.last_out)].filter(Boolean).join(' ,');
+
+                    const morningState = getSessionState(r.first_in, r.last_out, r.attendance_status, true);
+                    const afternoonState = getSessionState(r.first_in, r.last_out, r.attendance_status, false);
+
+                    const dateObj = new Date(r.attendance_date);
+                    const formattedDate = dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+                    const isRowWoff = isWeekoff(r.attendance_status) === 'Yes';
+                    const isRowHoliday = isHoliday(r.attendance_status) === 'Yes';
+                    const rowClass = isRowWoff || isRowHoliday ? 'bg-warning-50' : (idx % 2 === 0 ? 'bg-white' : 'bg-neutral-50');
+
+                    return (
+                      <tr key={r.id} className={rowClass}>
+                        <td className="num">{idx + 1}</td>
+                        <td>{r.employee_id || '-'}</td>
+                        <td className="font-semibold truncate max-w-[180px]" title={r.staff_name || ''}>{r.staff_name || '-'}</td>
+                        <td className="truncate max-w-[150px]" title={r.department || ''}>{r.department || '-'}</td>
+                        <td className="truncate max-w-[150px]" title={r.designation || ''}>{r.designation || '-'}</td>
+                        <td className="font-medium tabular-nums">{formattedDate}</td>
+                        <td>{dayOfWeek}</td>
+
+
+                        <td className="text-xs tabular-nums">{punches}</td>
+                        <td className="text-xs tabular-nums">{formatTime12h(r.first_in)}</td>
+                        <td className="text-xs tabular-nums">{formatTime12h(r.last_out)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

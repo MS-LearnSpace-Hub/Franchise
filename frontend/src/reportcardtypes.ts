@@ -141,6 +141,12 @@ export interface HistoricalPerformance {
     };
 }
 
+export interface HifzTargetPoint {
+    month: number;
+    targetParas?: number;
+    actualParas?: number;
+}
+
 export interface ProgressReportData {
     reportTitle: string;
     student: StudentDetails;
@@ -148,8 +154,16 @@ export interface ProgressReportData {
     DeeniyathData: DeeniyathDataItem[];
     academicPerformance: AcademicPerformanceItem[];
     nonScholasticData?: NonScholasticDataItem[];
+    /** One section per category the school created itself */
+    customCategoryData?: { category: string; rows: NonScholasticDataItem[] }[];
     attendance: Attendance;
     DeeniyathTargetLevel: any[];
+    /** Hifz category subjects (schools with Hifz switched on). Same shape as Deeniyath rows. */
+    hifzData?: DeeniyathDataItem[];
+    /** Hifz progress graph: expected vs actual paras by month. */
+    hifzTargetLevel?: HifzTargetPoint[];
+    /** The student's target level (name, months and paras), when the school has Hifz on. */
+    hifzTarget?: { name: string; totalMonths?: number; totalParas?: number } | null;
     teacherRemark: string;
     academicHistory: AcademicHistoryRecord[];
     historicalPerformance: HistoricalPerformance[];

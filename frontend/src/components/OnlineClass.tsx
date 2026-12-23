@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { OnlineClassItem } from '../types';
+import { Alert, Badge, EmptyState, LoadingState, Modal, PageHeader, confirmDialog, notify } from '../ui';
 
 // start_datetime is stored as a plain wall-clock string (e.g. "2026-09-01T12:55:00")
 // representing the time in the class's own `timezone` field — not the viewer's.
@@ -64,7 +65,7 @@ const OnlineClass: React.FC = () => {
   };
 
   const handleGoogleDisconnect = async () => {
-    if (!window.confirm("Disconnect your Google account? You won't be able to schedule new Google Meet classes until you reconnect.")) return;
+    if (!(await confirmDialog("Disconnect your Google account? You won't be able to schedule new Google Meet classes until you reconnect."))) return;
     try {
       await api.delete('/online-classes/google/disconnect');
       setGoogleStatus({ connected: false });
@@ -155,168 +156,182 @@ const OnlineClass: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Online Classes</h1>
-          <p className="text-sm text-slate-600 mt-0.5">Schedule and manage Zoom / Google Meet classes</p>
-        </div>
-                                <div className="flex items-center gap-3">
-          {googleStatus && !googleStatus.reason && (
-            googleStatus.connected ? (
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-slate-600">Google: <span className="font-medium text-slate-800">{googleStatus.google_email || 'Connected'}</span></span>
-                <button onClick={handleGoogleDisconnect} className="text-red-600 hover:underline">Disconnect</button>
-              </div>
-            ) : (
+    <div className="page">
+      <PageHeader
+        title="Online Classes"
+        subtitle="Schedule and manage Zoom / Google Meet classes"
+        actions={
+          <>
+            {googleStatus && !googleStatus.reason && (
+              googleStatus.connected ? (
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                  <span className="min-w-0 break-all text-neutral-600">Google: <span className="font-medium text-neutral-800">{googleStatus.google_email || 'Connected'}</span></span>
+                  <button type="button" onClick={handleGoogleDisconnect} className="btn btn-link text-danger-600">Disconnect</button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleGoogleConnect}
+                  disabled={googleConnecting}
+                  className="btn btn-secondary w-full sm:w-auto"
+                >
+                  {googleConnecting ? 'Redirecting...' : 'Connect Google Account'}
+                </button>
+              )
+            )}
+            {canManageZoomSettings && (
               <button
-                onClick={handleGoogleConnect}
-                disabled={googleConnecting}
-                className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 font-medium disabled:opacity-60"
+                type="button"
+                onClick={() => setShowZoomSettings(true)}
+                className="btn btn-secondary w-full sm:w-auto"
               >
-                {googleConnecting ? 'Redirecting...' : 'Connect Google Account'}
+                Zoom Settings
               </button>
-            )
-          )}
-          {canManageZoomSettings && (
-            <button
-              onClick={() => setShowZoomSettings(true)}
-              className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 font-medium"
-            >
-              Zoom Settings
-            </button>
-          )}
-          {canWrite && (
-            <button
-              onClick={() => setShowScheduleModal(true)}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
-            >
-              + Schedule Class
-            </button>
-          )}
-        </div>
-      </div>
+            )}
+            {canWrite && (
+              <button
+                type="button"
+                onClick={() => setShowScheduleModal(true)}
+                className="btn btn-primary w-full sm:w-auto"
+              >
+                + Schedule Class
+              </button>
+            )}
+          </>
+        }
+      />
 
-      {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>}
-            {rowError && (
-        <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex justify-between items-center">
-          <span>{rowError}</span>
-          <button onClick={() => setRowError(null)} className="text-red-500 hover:text-red-700 font-bold px-2">✕</button>
-        </div>
+      {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
+      {rowError && (
+        <Alert tone="danger" className="mb-4" onDismiss={() => setRowError(null)}>{rowError}</Alert>
       )}
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 bg-white p-3 rounded-lg border border-slate-200">
-        <div className="flex-1 min-w-[180px]">
-          <label className="block text-xs font-medium text-slate-500 mb-1">Search (title or teacher)</label>
-          <input
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            className="w-full px-3 py-1.5 border rounded-lg text-sm"
-            placeholder="e.g. Ravi Kumar, Algebra"
-          />
+      <div className="card mb-4 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <label htmlFor="oc-search" className="label">Search (title or teacher)</label>
+            <input
+              id="oc-search"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="input"
+              placeholder="e.g. Ravi Kumar, Algebra"
+            />
+          </div>
+          <div>
+            <label htmlFor="oc-status" className="label">Status</label>
+            <select
+              id="oc-status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="select"
+            >
+              <option value="">All</option>
+              <option value="SCHEDULED">Scheduled</option>
+              <option value="CANCELLED">Cancelled</option>
+              <option value="COMPLETED">Completed</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="oc-from" className="label">From</label>
+            <input id="oc-from" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="input" />
+          </div>
+          <div>
+            <label htmlFor="oc-to" className="label">To</label>
+            <input id="oc-to" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="input" />
+          </div>
         </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">Status</label>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 border rounded-lg text-sm"
-          >
-                        <option value="">All</option>
-            <option value="SCHEDULED">Scheduled</option>
-            <option value="CANCELLED">Cancelled</option>
-            <option value="COMPLETED">Completed</option>
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">From</label>
-          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="px-3 py-1.5 border rounded-lg text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">To</label>
-          <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="px-3 py-1.5 border rounded-lg text-sm" />
-        </div>
-                {(statusFilter || fromDate || toDate || searchText) && (
-          <button
-            onClick={() => { setStatusFilter(''); setFromDate(''); setToDate(''); setSearchText(''); }}
-            className="px-3 py-1.5 text-sm text-slate-600 hover:text-slate-900 underline"
-          >
-            Clear filters
-          </button>
-        )}
-        <div className="ml-auto flex border border-slate-300 rounded-lg overflow-hidden">
-          <button
-            onClick={() => setViewMode('list')}
-            className={`px-3 py-1.5 text-sm font-medium ${viewMode === 'list' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-          >List</button>
-          <button
-            onClick={() => setViewMode('calendar')}
-            className={`px-3 py-1.5 text-sm font-medium ${viewMode === 'calendar' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-          >Calendar</button>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="segmented" role="group" aria-label="View mode">
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className="segmented-item"
+            >List</button>
+            <button
+              type="button"
+              onClick={() => setViewMode('calendar')}
+              aria-pressed={viewMode === 'calendar'}
+              className="segmented-item"
+            >Calendar</button>
+          </div>
+          {(statusFilter || fromDate || toDate || searchText) && (
+            <button
+              type="button"
+              onClick={() => { setStatusFilter(''); setFromDate(''); setToDate(''); setSearchText(''); }}
+              className="btn btn-ghost btn-sm"
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       </div>
 
       {viewMode === 'calendar' && (
-        <div className="mb-4 flex items-center gap-3 bg-white p-3 rounded-lg border border-slate-200">
-          <button onClick={() => setCalendarDate((d) => shiftDay(d, -1))} className="px-2 py-1 border rounded-md text-sm hover:bg-slate-50">‹ Prev</button>
-          <input type="date" value={calendarDate} onChange={(e) => setCalendarDate(e.target.value)} className="px-3 py-1.5 border rounded-lg text-sm" />
-          <button onClick={() => setCalendarDate((d) => shiftDay(d, 1))} className="px-2 py-1 border rounded-md text-sm hover:bg-slate-50">Next ›</button>
-          <button onClick={() => setCalendarDate(getLocalDateString())} className="px-2 py-1 text-sm text-blue-600 hover:underline">Today</button>
+        <div className="card mb-4 flex flex-wrap items-center gap-2 p-3">
+          <button type="button" onClick={() => setCalendarDate((d) => shiftDay(d, -1))} className="btn btn-secondary btn-sm">‹ Prev</button>
+          <input type="date" aria-label="Calendar date" value={calendarDate} onChange={(e) => setCalendarDate(e.target.value)} className="input min-w-0 flex-1 sm:w-auto sm:flex-none" />
+          <button type="button" onClick={() => setCalendarDate((d) => shiftDay(d, 1))} className="btn btn-secondary btn-sm">Next ›</button>
+          <button type="button" onClick={() => setCalendarDate(getLocalDateString())} className="btn btn-ghost btn-sm text-primary-700">Today</button>
         </div>
       )}
 
-            {viewMode === 'list' && (
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-slate-100 border-b border-slate-200">
+      {viewMode === 'list' && (
+      <div className="table-wrap">
+        <table className="data-table table-stack">
+          <thead>
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Title</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Teacher</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Platform</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Start</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Status</th>
-              <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600">Actions</th>
+              <th>Title</th>
+              <th>Teacher</th>
+              <th>Platform</th>
+              <th>Start</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-                        {loading ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Loading...</td></tr>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6}><LoadingState className="w-full py-8" /></td></tr>
             ) : displayedClasses.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">No online classes found.</td></tr>
+              <tr><td colSpan={6}><EmptyState className="w-full py-10" title="No online classes found." /></td></tr>
             ) : (
               displayedClasses.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 text-sm font-medium text-slate-900">{c.title}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600">{c.teacher_name || '-'}</td>
-                  <td className="px-4 py-3 text-sm text-slate-600 capitalize">{c.platform.replace('_', ' ')}</td>
-                                    <td className="px-4 py-3 text-sm text-slate-600">{formatClassDateTime(c.start_datetime, c.timezone)}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                      c.status === 'SCHEDULED' ? 'bg-green-100 text-green-700' :
-                      c.status === 'CANCELLED' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600'
-                    }`}>{c.status}</span>
+                <tr key={c.id}>
+                  <td data-label="Title" data-primary className="font-medium text-neutral-900">{c.title}</td>
+                  <td data-label="Teacher">{c.teacher_name || '-'}</td>
+                  <td data-label="Platform" className="capitalize">{c.platform.replace('_', ' ')}</td>
+                  <td data-label="Start">{formatClassDateTime(c.start_datetime, c.timezone)}</td>
+                  <td data-label="Status">
+                    <Badge
+                      dot
+                      tone={c.status === 'SCHEDULED' ? 'success' : c.status === 'CANCELLED' ? 'danger' : 'neutral'}
+                    >{c.status}</Badge>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Actions">
                     {c.status === 'SCHEDULED' ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2 sm:justify-start">
                         <button
+                          type="button"
                           onClick={() => handleJoin(c)}
                           disabled={joiningId === c.id}
-                          className="px-3 py-1 text-xs font-medium bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-60"
+                          className="btn btn-success btn-sm"
                         >
                           {joiningId === c.id ? 'Joining...' : 'Join'}
                         </button>
                         {canWrite && (
                           <>
                             <button
+                              type="button"
                               onClick={() => setRescheduleTarget(c)}
-                              className="px-3 py-1 text-xs font-medium border border-slate-300 text-slate-700 rounded-md hover:bg-slate-100"
+                              className="btn btn-secondary btn-sm"
                             >
                               Reschedule
                             </button>
                             <button
+                              type="button"
                               onClick={() => setCancelTarget(c)}
-                              className="px-3 py-1 text-xs font-medium border border-red-300 text-red-600 rounded-md hover:bg-red-50"
+                              className="btn btn-danger-outline btn-sm"
                             >
                               Cancel
                             </button>
@@ -324,7 +339,7 @@ const OnlineClass: React.FC = () => {
                         )}
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-neutral-500">
                         {c.status === 'CANCELLED' && c.cancel_reason ? `Cancelled: ${c.cancel_reason}` : '—'}
                       </span>
                     )}
@@ -332,17 +347,17 @@ const OnlineClass: React.FC = () => {
                 </tr>
               ))
             )}
-                    </tbody>
+          </tbody>
         </table>
       </div>
       )}
 
       {viewMode === 'list' && totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
+        <div className="mt-4 flex flex-col items-center gap-3 text-sm text-neutral-600 sm:flex-row sm:justify-between">
           <span>Page {page} of {totalPages} ({totalCount} classes)</span>
           <div className="flex gap-2">
-            <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="px-3 py-1.5 border rounded-md disabled:opacity-40 hover:bg-slate-50">Previous</button>
-            <button onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="px-3 py-1.5 border rounded-md disabled:opacity-40 hover:bg-slate-50">Next</button>
+            <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} className="btn btn-secondary btn-sm">Previous</button>
+            <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="btn btn-secondary btn-sm">Next</button>
           </div>
         </div>
       )}
@@ -414,26 +429,26 @@ const DayCalendarView: React.FC<{
   const heightPct = (c: OnlineClassItem) => Math.max(3, (c.duration_minutes / totalMinutes) * 100);
 
   const statusColor = (s: string) =>
-    s === 'SCHEDULED' ? 'bg-blue-100 border-blue-400 text-blue-800' :
-    s === 'CANCELLED' ? 'bg-red-50 border-red-300 text-red-700 line-through' :
-    'bg-slate-100 border-slate-300 text-slate-600';
+    s === 'SCHEDULED' ? 'bg-primary-100 border-primary-400 text-primary-800' :
+    s === 'CANCELLED' ? 'bg-danger-50 border-danger-300 text-danger-700 line-through' :
+    'bg-neutral-100 border-neutral-300 text-neutral-600';
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-4">
+    <div className="card p-3 sm:p-4">
       {dayClasses.length === 0 ? (
-        <div className="py-12 text-center text-slate-500 text-sm">No online classes scheduled on this day.</div>
+        <EmptyState title="No online classes scheduled on this day." />
       ) : (
         <div className="relative flex" style={{ height: `${(DAY_END_HOUR - DAY_START_HOUR) * 56}px` }}>
-          <div className="w-16 flex-shrink-0 relative text-xs text-slate-400">
+          <div className="relative w-16 flex-shrink-0 text-xs text-neutral-500">
             {hours.map((h) => (
               <div key={h} className="absolute -translate-y-2" style={{ top: `${((h - DAY_START_HOUR) / (DAY_END_HOUR - DAY_START_HOUR)) * 100}%` }}>
                 {h % 12 === 0 ? 12 : h % 12}:00 {h < 12 ? 'AM' : 'PM'}
               </div>
             ))}
           </div>
-          <div className="flex-1 relative border-l border-slate-200">
+          <div className="relative min-w-0 flex-1 border-l border-neutral-200">
             {hours.map((h) => (
-              <div key={h} className="absolute w-full border-t border-slate-100" style={{ top: `${((h - DAY_START_HOUR) / (DAY_END_HOUR - DAY_START_HOUR)) * 100}%` }} />
+              <div key={h} className="absolute w-full border-t border-neutral-100" style={{ top: `${((h - DAY_START_HOUR) / (DAY_END_HOUR - DAY_START_HOUR)) * 100}%` }} />
             ))}
             {dayClasses.map((c) => (
               <div key={c.id} className={`absolute left-1 right-1 rounded-md border px-2 py-1 text-xs overflow-hidden ${statusColor(c.status)}`}
@@ -442,10 +457,10 @@ const DayCalendarView: React.FC<{
                 <div className="truncate">{c.teacher_name} · {c.platform.replace('_', ' ')}</div>
                 {c.status === 'SCHEDULED' && (
                   <div className="mt-0.5 flex gap-2">
-                    <button onClick={() => onJoin(c)} disabled={joiningId === c.id} className="underline hover:no-underline">Join</button>
+                    <button type="button" onClick={() => onJoin(c)} disabled={joiningId === c.id} className="underline hover:no-underline">Join</button>
                     {canWrite && (<>
-                      <button onClick={() => onReschedule(c)} className="underline hover:no-underline">Reschedule</button>
-                      <button onClick={() => onCancel(c)} className="underline hover:no-underline">Cancel</button>
+                      <button type="button" onClick={() => onReschedule(c)} className="underline hover:no-underline">Reschedule</button>
+                      <button type="button" onClick={() => onCancel(c)} className="underline hover:no-underline">Cancel</button>
                     </>)}
                   </div>
                 )}
@@ -617,42 +632,62 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
-        <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-lg font-bold text-slate-800">Schedule Online Class</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">✕</button>
-        </div>
-        <div className="p-4 space-y-4">
+    <Modal
+      open
+      onClose={onClose}
+      title="Schedule Online Class"
+      size="md"
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn btn-secondary">Cancel</button>
+          {conflicts && (
+            <button type="button" onClick={() => handleSubmit(true)} disabled={saving} className="btn bg-warning-600 text-white hover:bg-warning-700">
+              Schedule Anyway
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => handleSubmit(false)}
+            disabled={saving}
+            className="btn btn-primary"
+          >
+            {saving ? 'Scheduling...' : 'Schedule'}
+          </button>
+        </>
+      }
+    >
+        <div className="space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
+            <Alert tone="danger">
               {error}
               {conflicts && (
-                <ul className="list-disc pl-5 mt-1">
+                <ul className="mt-1 list-disc pl-5">
                   {conflicts.map((c, i) => <li key={i}>{c}</li>)}
                 </ul>
               )}
-            </div>
+            </Alert>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Title *</label>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full px-3 py-2 border rounded-lg" placeholder="e.g. Algebra Basics" />
+            <label htmlFor="oc-sch-title" className="label label-required">Title</label>
+            <input id="oc-sch-title" value={title} onChange={(e) => setTitle(e.target.value)} className="input" placeholder="e.g. Algebra Basics" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Platform *</label>
-              <select value={platform} onChange={(e) => setPlatform(e.target.value as any)} className="w-full px-3 py-2 border rounded-lg">
+              <label htmlFor="oc-sch-platform" className="label label-required">Platform</label>
+              <select id="oc-sch-platform" value={platform} onChange={(e) => setPlatform(e.target.value as any)} className="select">
                 <option value="zoom">Zoom</option>
                 <option value="google_meet">Google Meet</option>
               </select>
             </div>
-                                                <div className="relative">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Teacher *</label>
+            <div className="relative">
+              <label htmlFor="oc-sch-teacher" className="label label-required">Teacher</label>
               {canBrowseTeachers ? (
                 <>
                   <input
+                    id="oc-sch-teacher"
                     value={teacherSearch}
                     onChange={(e) => {
                       setTeacherSearch(e.target.value);
@@ -661,13 +696,13 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
                     }}
                     onFocus={() => setShowTeacherDropdown(true)}
                     onBlur={() => setTimeout(() => setShowTeacherDropdown(false), 150)}
-                    className="w-full px-3 py-2 border rounded-lg"
+                    className="input"
                     placeholder={teachersLoading ? 'Loading...' : 'Type a name...'}
                     disabled={teachersLoading}
                     autoComplete="off"
                   />
                   {showTeacherDropdown && teacherSearch.trim() && (
-                    <div className="absolute z-10 w-full mt-1 bg-white border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                    <div className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg">
                       {teachers
                         .filter((t) => t.name.toLowerCase().includes(teacherSearch.trim().toLowerCase()))
                         .slice(0, 20)
@@ -680,38 +715,39 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
                               setTeacherSearch(t.name);
                               setShowTeacherDropdown(false);
                             }}
-                            className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50"
+                            className="menu-item"
                           >
                             {t.name}
                           </button>
                         ))}
                       {teachers.filter((t) => t.name.toLowerCase().includes(teacherSearch.trim().toLowerCase())).length === 0 && (
-                        <div className="px-3 py-2 text-sm text-slate-400">No match found</div>
+                        <div className="px-3 py-2 text-sm text-neutral-500">No match found</div>
                       )}
                     </div>
                   )}
                 </>
               ) : teachersLoading ? (
-                <div className="w-full px-3 py-2 border rounded-lg bg-slate-50 text-slate-400 text-sm">Loading...</div>
+                <div className="flex min-h-[2.5rem] w-full items-center rounded-md border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-500">Loading...</div>
               ) : selfTeacher?.is_teacher ? (
-                <div className="w-full px-3 py-2 border rounded-lg bg-slate-50 text-slate-700 text-sm">
-                  {selfTeacher.name} <span className="text-xs text-slate-400">(you)</span>
+                <div className="flex min-h-[2.5rem] w-full items-center gap-1 rounded-md border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-700">
+                  {selfTeacher.name} <span className="text-xs text-neutral-500">(you)</span>
                 </div>
               ) : (
-                <div className="w-full px-3 py-2 border border-red-200 rounded-lg bg-red-50 text-red-600 text-sm">
+                <div className="w-full rounded-md border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700">
                   You don't have permission to assign a teacher. Contact your admin.
                 </div>
               )}
             </div>
           </div>
 
-                                        <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Class</label>
+              <label htmlFor="oc-sch-class" className="label">Class</label>
               <select
+                id="oc-sch-class"
                 value={classId}
                 onChange={(e) => { setClassId(e.target.value); setSectionId(''); }}
-                className="w-full px-3 py-2 border rounded-lg"
+                className="select"
                 disabled={optionsLoading}
               >
                 <option value="">{optionsLoading ? 'Loading...' : canBrowseTeachers ? 'Any class' : 'Select class'}</option>
@@ -720,15 +756,16 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
                 ))}
               </select>
               {!canBrowseTeachers && !optionsLoading && effectiveClasses.length === 0 && (
-                <p className="text-xs text-red-500 mt-1">No subject/class assignments found — contact your admin.</p>
+                <p className="field-error">No subject/class assignments found — contact your admin.</p>
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Section</label>
+              <label htmlFor="oc-sch-section" className="label">Section</label>
               <select
+                id="oc-sch-section"
                 value={sectionId}
                 onChange={(e) => setSectionId(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg"
+                className="select"
                 disabled={!classId}
               >
                 <option value="">{classId ? (canBrowseTeachers ? 'Any section' : 'Select section') : 'Select class first'}</option>
@@ -738,11 +775,12 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Subject</label>
+              <label htmlFor="oc-sch-subject" className="label">Subject</label>
               <select
+                id="oc-sch-subject"
                 value={subjectId}
                 onChange={(e) => setSubjectId(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg"
+                className="select"
                 disabled={optionsLoading || (!canBrowseTeachers && (!classId || !sectionId))}
               >
                 <option value="">{canBrowseTeachers ? 'Any subject' : (!classId || !sectionId) ? 'Select class & section first' : 'Select subject'}</option>
@@ -753,24 +791,25 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Start Date & Time *</label>
+              <label htmlFor="oc-sch-start" className="label label-required">Start Date & Time</label>
               <input
+                id="oc-sch-start"
                 type="datetime-local"
                 value={startDatetime}
                 onChange={(e) => setStartDatetime(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg"
+                className="input"
               />
             </div>
-                        <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Duration (minutes)</label>
-              <input type="number" value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} className="w-full px-3 py-2 border rounded-lg" min={5} />
+            <div>
+              <label htmlFor="oc-sch-duration" className="label">Duration (minutes)</label>
+              <input id="oc-sch-duration" type="number" inputMode="numeric" value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} className="input" min={5} />
             </div>
           </div>
 
-          <div className="border-t pt-3">
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+          <div className="border-t border-neutral-200 pt-3">
+            <label className="flex min-h-[2.25rem] items-center gap-2 text-sm font-medium text-neutral-700">
               <input
                 type="checkbox"
                 checked={isRecurring}
@@ -782,8 +821,8 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
             {isRecurring && (
               <div className="mt-3 space-y-3 pl-1">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Repeat on *</label>
-                  <div className="flex flex-wrap gap-2">
+                  <span id="oc-sch-days-label" className="label label-required">Repeat on</span>
+                  <div className="flex flex-wrap gap-2" role="group" aria-labelledby="oc-sch-days-label">
                     {['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'].map((day) => (
                       <button
                         type="button"
@@ -793,10 +832,11 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
                             prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
                           )
                         }
-                        className={`px-3 py-1 text-xs font-medium rounded-full border ${
+                        aria-pressed={recurrenceDays.includes(day)}
+                        className={`btn btn-sm rounded-full ${
                           recurrenceDays.includes(day)
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+                            ? 'btn-primary'
+                            : 'btn-secondary'
                         }`}
                       >
                         {day}
@@ -805,35 +845,20 @@ const ScheduleClassModal: React.FC<ScheduleClassModalProps> = ({ onClose, onSche
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Repeat until *</label>
+                  <label htmlFor="oc-sch-until" className="label label-required">Repeat until</label>
                   <input
+                    id="oc-sch-until"
                     type="date"
                     value={recurrenceEndDate}
                     onChange={(e) => setRecurrenceEndDate(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-lg"
+                    className="input"
                   />
                 </div>
               </div>
             )}
           </div>
         </div>
-        <div className="p-4 border-t flex justify-end gap-3 bg-slate-50">
-          <button onClick={onClose} className="px-4 py-2 border text-slate-700 rounded-lg hover:bg-slate-100">Cancel</button>
-          {conflicts && (
-            <button onClick={() => handleSubmit(true)} disabled={saving} className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700">
-              Schedule Anyway
-            </button>
-          )}
-          <button
-            onClick={() => handleSubmit(false)}
-            disabled={saving}
-            className={`px-4 py-2 text-white rounded-lg ${saving ? 'bg-blue-400' : 'bg-blue-600 hover:bg-blue-700'}`}
-          >
-            {saving ? 'Scheduling...' : 'Schedule'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -858,7 +883,7 @@ const CancelClassModal: React.FC<CancelClassModalProps> = ({ classItem, onClose,
     try {
       const res = await api.post(`/online-classes/${classItem.id}/cancel`, { reason: reason.trim() || undefined });
       if (res.data?.warning) {
-        window.alert(res.data.warning);
+        notify(res.data.warning, 'warning');
       }
       onCancelled();
     } catch (e: any) {
@@ -869,45 +894,48 @@ const CancelClassModal: React.FC<CancelClassModalProps> = ({ classItem, onClose,
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
-        <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-lg font-bold text-slate-800">Cancel Online Class</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">✕</button>
-        </div>
-        <div className="p-4 space-y-4">
+    <Modal
+      open
+      onClose={onClose}
+      title="Cancel Online Class"
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Keep Class
+          </button>
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={saving}
+            className="btn btn-danger"
+          >
+            {saving ? 'Cancelling...' : 'Cancel Class'}
+          </button>
+        </>
+      }
+    >
+        <div className="space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>
+            <Alert tone="danger">{error}</Alert>
           )}
-          <p className="text-sm text-slate-600">
-                        You're about to cancel <span className="font-medium text-slate-900">"{classItem.title}"</span> scheduled for{' '}
+          <p className="text-sm text-neutral-600">
+            You're about to cancel <span className="font-medium text-neutral-900">"{classItem.title}"</span> scheduled for{' '}
             {formatClassDateTime(classItem.start_datetime, classItem.timezone)}. Students and the teacher will no longer be able to join.
           </p>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Reason (optional)</label>
+            <label htmlFor="oc-cancel-reason" className="label">Reason (optional)</label>
             <textarea
+              id="oc-cancel-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg"
+              className="textarea"
               rows={3}
               placeholder="e.g. Teacher unavailable, rescheduling later"
             />
           </div>
         </div>
-        <div className="p-4 border-t flex justify-end gap-3 bg-slate-50">
-          <button onClick={onClose} className="px-4 py-2 border text-slate-700 rounded-lg hover:bg-slate-100">
-            Keep Class
-          </button>
-          <button
-            onClick={handleCancel}
-            disabled={saving}
-            className={`px-4 py-2 text-white rounded-lg ${saving ? 'bg-red-400' : 'bg-red-600 hover:bg-red-700'}`}
-          >
-            {saving ? 'Cancelling...' : 'Cancel Class'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -959,71 +987,77 @@ const RescheduleClassModal: React.FC<RescheduleClassModalProps> = ({ classItem, 
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
-        <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-lg font-bold text-slate-800">Reschedule Class</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">✕</button>
-        </div>
-        <div className="p-4 space-y-4">
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">
-              {error}
-              {conflicts && (
-                <ul className="list-disc pl-5 mt-1">
-                  {conflicts.map((c, i) => <li key={i}>{c}</li>)}
-                </ul>
-              )}
-            </div>
-          )}
-          <p className="text-sm text-slate-600">
-            Rescheduling <span className="font-medium text-slate-900">"{classItem.title}"</span>
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">New Date & Time *</label>
-              <input
-                type="datetime-local"
-                value={startDatetime}
-                onChange={(e) => setStartDatetime(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Duration (minutes)</label>
-              <input
-                type="number"
-                value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className="w-full px-3 py-2 border rounded-lg"
-                min={5}
-              />
-            </div>
-          </div>
-        </div>
-        <div className="p-4 border-t flex justify-end gap-3 bg-slate-50">
-          <button onClick={onClose} className="px-4 py-2 border text-slate-700 rounded-lg hover:bg-slate-100">
+    <Modal
+      open
+      onClose={onClose}
+      title="Reschedule Class"
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn btn-secondary">
             Cancel
           </button>
           {conflicts && (
             <button
+              type="button"
               onClick={() => handleSubmit(true)}
               disabled={saving}
-              className="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700"
+              className="btn bg-warning-600 text-white hover:bg-warning-700"
             >
               Reschedule Anyway
             </button>
           )}
           <button
+            type="button"
             onClick={() => handleSubmit(false)}
             disabled={saving}
-            className={`px-4 py-2 text-white rounded-lg ${saving ? 'bg-blue-400' : 'bg-blue-600 hover:bg-blue-700'}`}
+            className="btn btn-primary"
           >
             {saving ? 'Saving...' : 'Save Changes'}
           </button>
+        </>
+      }
+    >
+        <div className="space-y-4">
+          {error && (
+            <Alert tone="danger">
+              {error}
+              {conflicts && (
+                <ul className="mt-1 list-disc pl-5">
+                  {conflicts.map((c, i) => <li key={i}>{c}</li>)}
+                </ul>
+              )}
+            </Alert>
+          )}
+          <p className="text-sm text-neutral-600">
+            Rescheduling <span className="font-medium text-neutral-900">"{classItem.title}"</span>
+          </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="oc-res-start" className="label label-required">New Date & Time</label>
+              <input
+                id="oc-res-start"
+                type="datetime-local"
+                value={startDatetime}
+                onChange={(e) => setStartDatetime(e.target.value)}
+                className="input"
+              />
+            </div>
+            <div>
+              <label htmlFor="oc-res-duration" className="label">Duration (minutes)</label>
+              <input
+                id="oc-res-duration"
+                type="number"
+                inputMode="numeric"
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                className="input"
+                min={5}
+              />
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -1174,45 +1208,64 @@ const ZoomSettingsModal: React.FC<ZoomSettingsModalProps> = ({ onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-lg">
-        <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-lg font-bold text-slate-800">Zoom Settings</h2>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-700">✕</button>
-        </div>
-        <div className="p-4 space-y-4 max-h-[70vh] overflow-y-auto">
+    <Modal
+      open
+      onClose={onClose}
+      title="Zoom Settings"
+      size="md"
+      closeOnBackdrop={false}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn btn-secondary">Close</button>
+          {editingId !== null && (
+            <button type="button" onClick={resetForm} className="btn btn-secondary">Cancel Edit</button>
+          )}
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={saving}
+            className="btn btn-primary"
+          >
+            {saving ? 'Saving...' : editingId !== null ? 'Save Changes' : 'Save Zoom Account'}
+          </button>
+        </>
+      }
+    >
+        <div className="space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm">{error}</div>
+            <Alert tone="danger">{error}</Alert>
           )}
           {success && (
-            <div className="p-3 bg-green-50 border border-green-200 text-green-700 rounded-lg text-sm">{success}</div>
+            <Alert tone="success">{success}</Alert>
           )}
 
           <div>
-            <h3 className="text-sm font-semibold text-slate-700 mb-2">Configured Accounts</h3>
+            <h3 className="section-title mb-2 text-sm">Configured Accounts</h3>
             {loadingList ? (
-              <p className="text-sm text-slate-500">Loading...</p>
+              <LoadingState className="py-4" />
             ) : existing.length === 0 ? (
-              <p className="text-sm text-slate-500">No Zoom account configured yet.</p>
+              <p className="text-sm text-neutral-500">No Zoom account configured yet.</p>
             ) : (
-              <div className="border rounded-lg divide-y">
+              <div className="divide-y divide-neutral-200 rounded-lg border border-neutral-200">
                 {existing.map((r) => (
-                  <div key={r.id} className="px-3 py-2 text-sm flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-slate-700">{r.default_host_email}</div>
-                      <div className="text-xs text-slate-500">{r.scope}</div>
+                  <div key={r.id} className="flex flex-col gap-2 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="break-all text-neutral-800">{r.default_host_email}</div>
+                      <div className="text-xs text-neutral-500">{r.scope}</div>
                     </div>
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex shrink-0 gap-2">
                       <button
+                        type="button"
                         onClick={() => handleEditClick(r)}
-                        className="px-2 py-1 text-xs border rounded hover:bg-slate-100 text-slate-700"
+                        className="btn btn-secondary btn-sm"
                       >
                         Edit
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleDeactivate(r)}
                         disabled={deletingId === r.id}
-                        className="px-2 py-1 text-xs border border-red-200 rounded hover:bg-red-50 text-red-600 disabled:opacity-50"
+                        className="btn btn-danger-outline btn-sm"
                       >
                         {deletingId === r.id ? 'Deactivating...' : 'Deactivate'}
                       </button>
@@ -1223,19 +1276,20 @@ const ZoomSettingsModal: React.FC<ZoomSettingsModalProps> = ({ onClose }) => {
             )}
           </div>
 
-          <hr />
+          <div className="divider" />
 
-          <h3 className="text-sm font-semibold text-slate-700">
+          <h3 className="section-title text-sm">
             {editingId !== null ? 'Edit Zoom Account' : 'Add Zoom Account'}
           </h3>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Scope</label>
+            <label htmlFor="oc-zoom-scope" className="label">Scope</label>
             <select
+              id="oc-zoom-scope"
               value={scopeType}
               onChange={(e) => setScopeType(e.target.value as 'branch' | 'shared')}
               disabled={editingId !== null}
-              className="w-full px-3 py-2 border rounded-lg disabled:bg-slate-100 disabled:text-slate-500"
+              className="select"
             >
               <option value="branch" disabled={!hasSpecificBranch}>
                 This branch only {!hasSpecificBranch ? '(select a branch first)' : `(${currentBranchName})`}
@@ -1245,58 +1299,46 @@ const ZoomSettingsModal: React.FC<ZoomSettingsModalProps> = ({ onClose }) => {
               </option>
             </select>
             {editingId !== null && (
-              <p className="text-xs text-slate-500 mt-1">Scope can't be changed on an existing configuration — deactivate this one and create a new one instead if it's under the wrong branch/shared scope.</p>
+              <p className="field-hint">Scope can't be changed on an existing configuration — deactivate this one and create a new one instead if it's under the wrong branch/shared scope.</p>
             )}
             {editingId === null && !hasSpecificBranch && (
-              <p className="text-xs text-slate-500 mt-1">You're viewing "All Branches" — pick a specific branch from the top bar to configure branch-only Zoom credentials.</p>
+              <p className="field-hint">You're viewing "All Branches" — pick a specific branch from the top bar to configure branch-only Zoom credentials.</p>
             )}
             {editingId === null && !canSetShared && (
-              <p className="text-xs text-slate-500 mt-1">Your account only has access to one branch, so you can only configure branch-specific Zoom settings.</p>
+              <p className="field-hint">Your account only has access to one branch, so you can only configure branch-specific Zoom settings.</p>
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Zoom Account ID *</label>
-            <input value={accountId} onChange={(e) => setAccountId(e.target.value)} className="w-full px-3 py-2 border rounded-lg" />
+            <label htmlFor="oc-zoom-account" className="label label-required">Zoom Account ID</label>
+            <input id="oc-zoom-account" value={accountId} onChange={(e) => setAccountId(e.target.value)} className="input" autoComplete="off" />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Client ID *</label>
-              <input value={clientId} onChange={(e) => setClientId(e.target.value)} className="w-full px-3 py-2 border rounded-lg" />
+              <label htmlFor="oc-zoom-client-id" className="label label-required">Client ID</label>
+              <input id="oc-zoom-client-id" value={clientId} onChange={(e) => setClientId(e.target.value)} className="input" autoComplete="off" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Client Secret {editingId !== null ? '' : '*'}
+              <label htmlFor="oc-zoom-client-secret" className={`label ${editingId !== null ? '' : 'label-required'}`}>
+                Client Secret
               </label>
               <input
+                id="oc-zoom-client-secret"
                 type="password"
+                autoComplete="new-password"
                 value={clientSecret}
                 onChange={(e) => setClientSecret(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg"
+                className="input"
                 placeholder={editingId !== null ? '•••••• (leave blank to keep existing)' : ''}
               />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Default Host Email *</label>
-            <input value={defaultHostEmail} onChange={(e) => setDefaultHostEmail(e.target.value)} className="w-full px-3 py-2 border rounded-lg" placeholder="e.g. admin@school.com" />
+            <label htmlFor="oc-zoom-host-email" className="label label-required">Default Host Email</label>
+            <input id="oc-zoom-host-email" inputMode="email" autoComplete="off" value={defaultHostEmail} onChange={(e) => setDefaultHostEmail(e.target.value)} className="input" placeholder="e.g. admin@school.com" />
           </div>
         </div>
-        <div className="p-4 border-t flex justify-end gap-3 bg-slate-50">
-          <button onClick={onClose} className="px-4 py-2 border text-slate-700 rounded-lg hover:bg-slate-100">Close</button>
-          {editingId !== null && (
-            <button onClick={resetForm} className="px-4 py-2 border text-slate-700 rounded-lg hover:bg-slate-100">Cancel Edit</button>
-          )}
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className={`px-4 py-2 text-white rounded-lg ${saving ? 'bg-blue-400' : 'bg-blue-600 hover:bg-blue-700'}`}
-          >
-            {saving ? 'Saving...' : editingId !== null ? 'Save Changes' : 'Save Zoom Account'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 

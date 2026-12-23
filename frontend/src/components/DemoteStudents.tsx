@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
 import { Student } from '../types';
+import { EmptyState, LoadingState, confirmDialog, notify } from '../ui';
 
 interface DemoteStudentsProps {
     onBack?: () => void;
@@ -77,7 +78,7 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
             })
             .catch(err => {
                 console.error(err);
-                alert('Failed to load students: ' + (err.response?.data?.error || err.message));
+                notify('Failed to load students: ' + (err.response?.data?.error || err.message), 'error');
             })
             .finally(() => setLoading(false));
     }, [sourceYear]);
@@ -119,21 +120,23 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
     };
 
     const handleDemote = async () => {
-        if (!sourceYear) return alert('Select the year to demote FROM.');
-        if (!restoreYear) return alert('Select the year to demote BACK TO.');
-        if (sourceYear === restoreYear) return alert('Both years cannot be the same.');
-        if (selectedIds.length === 0) return alert('Select at least one student to demote.');
+        if (!sourceYear) { notify('Select the year to demote FROM.', 'warning'); return; }
+        if (!restoreYear) { notify('Select the year to demote BACK TO.', 'warning'); return; }
+        if (sourceYear === restoreYear) { notify('Both years cannot be the same.', 'warning'); return; }
+        if (selectedIds.length === 0) { notify('Select at least one student to demote.', 'warning'); return; }
 
         // Validate direction: sourceYear must be AFTER restoreYear
         if (getStartYear(sourceYear) <= getStartYear(restoreYear)) {
-            return alert(
+            notify(
                 `Invalid direction!\n\n` +
                 `"Demote FROM" (${sourceYear}) must be a LATER year than "Demote TO" (${restoreYear}).\n\n` +
-                `Example: Demote FROM 2027-2028 → TO 2026-2027`
+                `Example: Demote FROM 2027-2028 → TO 2026-2027`,
+                'warning'
             );
+            return;
         }
 
-        const confirmed = window.confirm(
+        const confirmed = await confirmDialog(
             `⚠️ DEMOTION CONFIRMATION\n\n` +
             `You are about to demote ${selectedIds.length} student(s):\n` +
             `  From: ${sourceYear}  →  Back to: ${restoreYear}\n\n` +
@@ -160,12 +163,12 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
             if (errors?.length) {
                 msg += `\n\n⚠️ Warnings / Errors:\n${errors.slice(0, 5).join('\n')}`;
             }
-            alert(msg);
+            notify(msg, errors?.length ? 'warning' : 'success');
             setSelectedIds([]);
             setPromotedStudents(prev => prev.filter(s => !selectedIds.includes(s.student_id!)));
         } catch (err: any) {
             const msg = err.response?.data?.error || err.message;
-            alert('❌ Demotion failed: ' + msg);
+            notify('❌ Demotion failed: ' + msg, 'error');
         } finally {
             setProcessing(false);
         }
@@ -174,26 +177,26 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
     const previousYears = getPreviousYears();
 
     return (
-        <div className="p-4 min-h-screen bg-gray-50">
+        <div className="space-y-4">
             {/* ── Header ── */}
-            <div className="flex items-center justify-between mb-4">
-                <div>
-                    <h2 className="text-xl font-bold text-gray-800">De-promote Students</h2>
-                    <p className="text-sm text-gray-500 mt-0.5">
+            <div className="page-header mb-0 sm:mb-0">
+                <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-neutral-900">De-promote Students</h2>
+                    <p className="page-subtitle">
                         Correction tool — reverses a mistaken promotion. Financial records are preserved.
                     </p>
                 </div>
                 {onBack && (
-                    <button onClick={onBack} className="text-sm bg-white border border-gray-300 px-3 py-1.5 rounded hover:bg-gray-100">
+                    <button type="button" onClick={onBack} className="btn btn-secondary w-full sm:w-auto">
                         ← Back
                     </button>
                 )}
             </div>
 
             {/* ── ERP Info Banner ── */}
-            <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 mb-4 text-sm text-amber-800 flex gap-2">
-                <span className="text-lg">ℹ️</span>
-                <div>
+            <div className="alert alert-warning">
+                <span aria-hidden="true">ℹ️</span>
+                <div className="min-w-0">
                     <strong>ERP Rule — No Financial Data is Deleted:</strong> De-promotion deactivates fee
                     structures in the promoted year and moves the student back to the previous year.
                     All collected payments, attendance, and marks remain for audit.
@@ -201,35 +204,37 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
             </div>
 
             {/* ── Year Selectors ── */}
-            <div className="bg-white rounded-lg shadow p-4 mb-4">
+            <div className="card card-body">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* STEP 1: The LATER year (where students were wrongly promoted TO) */}
                     <div>
-                        <label className="block text-sm font-semibold text-red-700 mb-1">
+                        <label htmlFor="demote-source-year" className="label">
                             ① Demote FROM (Current Year — Students Are Here Now)
                         </label>
                         <select
+                            id="demote-source-year"
                             value={sourceYear}
                             onChange={e => { setSourceYear(e.target.value); setRestoreYear(''); }}
-                            className="w-full border border-red-300 p-2 rounded bg-red-50 text-sm"
+                            className="select"
                         >
                             <option value="">— Select Year —</option>
                             {sortedYears.map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
-                        <p className="text-xs text-red-500 mt-1">
+                        <p className="field-hint">
                             e.g., <strong>2027-2028</strong> — the year students were mistakenly promoted to
                         </p>
                     </div>
 
                     {/* STEP 2: The EARLIER year (where students should go back) */}
                     <div>
-                        <label className="block text-sm font-semibold text-green-700 mb-1">
+                        <label htmlFor="demote-restore-year" className="label">
                             ② Demote BACK TO (Previous Year — Send Them Back Here)
                         </label>
                         <select
+                            id="demote-restore-year"
                             value={restoreYear}
                             onChange={e => setRestoreYear(e.target.value)}
-                            className="w-full border border-green-300 p-2 rounded bg-green-50 text-sm"
+                            className="select"
                             disabled={!sourceYear}
                         >
                             <option value="">— Select Year —</option>
@@ -237,14 +242,14 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
                                 <option key={y} value={y}>{y}</option>
                             ))}
                         </select>
-                        <p className="text-xs text-green-600 mt-1">
+                        <p className="field-hint">
                             {sourceYear
                                 ? <>Only shows years <strong>before</strong> {sourceYear}</>
                                 : 'Select "Demote FROM" year first'
                             }
                         </p>
                         {sourceYear && previousYears.length === 0 && (
-                            <p className="text-xs text-orange-600 mt-1 font-medium">
+                            <p className="mt-1 text-xs font-medium text-warning-700">
                                 ⚠️ No previous years found before {sourceYear}
                             </p>
                         )}
@@ -252,15 +257,15 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
                 </div>
 
                 {sourceYear && restoreYear && (
-                    <div className="mt-3 p-3 bg-gray-100 rounded text-center">
-                        <div className="text-sm font-medium text-gray-700 flex items-center justify-center gap-3 flex-wrap">
-                            <span className="bg-red-100 text-red-700 px-3 py-1 rounded font-bold">{sourceYear}</span>
-                            <span className="text-red-500 font-bold text-lg">→</span>
-                            <span className="text-gray-500 font-semibold">DEMOTE BACK TO</span>
-                            <span className="text-green-500 font-bold text-lg">→</span>
-                            <span className="bg-green-100 text-green-700 px-3 py-1 rounded font-bold">{restoreYear}</span>
+                    <div className="mt-4 rounded-lg bg-neutral-50 p-3 text-center">
+                        <div className="text-sm font-medium text-neutral-700 flex items-center justify-center gap-2 flex-wrap">
+                            <span className="badge badge-danger text-sm">{sourceYear}</span>
+                            <span className="text-neutral-400" aria-hidden="true">→</span>
+                            <span className="text-xs font-semibold text-neutral-500">DEMOTE BACK TO</span>
+                            <span className="text-neutral-400" aria-hidden="true">→</span>
+                            <span className="badge badge-success text-sm">{restoreYear}</span>
                         </div>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-neutral-500 mt-1">
                             Students currently in {sourceYear} will be moved back to {restoreYear}
                         </p>
                     </div>
@@ -269,78 +274,81 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
 
             {/* ── Student Table ── */}
             {sourceYear && (
-                <div className="bg-white rounded-lg shadow">
-                    <div className="p-3 border-b flex items-center justify-between gap-3 bg-red-50 rounded-t-lg">
-                        <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-red-700">
-                                🔍 Students currently in <strong>{sourceYear}</strong>
+                <div className="card overflow-hidden">
+                    <div className="flex flex-col gap-2 border-b border-neutral-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-neutral-900">
+                                Students currently in <strong>{sourceYear}</strong>
                             </span>
-                            <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full">
+                            <span className="badge badge-neutral">
                                 {promotedStudents.length} found
                             </span>
                         </div>
                         <input
+                            aria-label="Search students"
                             placeholder="Search by name or adm no..."
                             value={search}
                             onChange={e => setSearch(e.target.value)}
-                            className="border p-1.5 rounded text-sm w-56"
+                            className="input w-full sm:w-56"
                         />
                     </div>
 
-                    <div className="overflow-auto max-h-[50vh]">
+                    <div className="overflow-auto max-h-[50vh] bg-neutral-50 p-2 sm:bg-white sm:p-0">
                         {loading ? (
-                            <div className="p-8 text-center text-gray-500">Loading students...</div>
+                            <LoadingState label="Loading students..." />
                         ) : filtered.length === 0 ? (
-                            <div className="p-8 text-center text-gray-400">
-                                {promotedStudents.length === 0
+                            <EmptyState
+                                title={promotedStudents.length === 0
                                     ? `No students found currently in ${sourceYear}.`
                                     : 'No students match your search.'
                                 }
-                            </div>
+                            />
                         ) : (
-                            <table className="w-full text-sm border-collapse">
-                                <thead className="bg-gray-100 sticky top-0">
+                            <table className="data-table table-stack table-sticky">
+                                <thead>
                                     <tr>
-                                        <th className="p-2 border text-center w-10">
+                                        <th className="w-10 text-center">
                                             <input
                                                 type="checkbox"
+                                                aria-label="Select all students"
                                                 //checked={filtered.length > 0 && selectedIds.length === filtered.length}
                                                 checked={filtered.length > 0 && filtered.every(s => selectedIds.includes(s.student_id!))}
                                                 onChange={handleSelectAll}
                                             />
                                         </th>
-                                        <th className="p-2 border text-left">Adm No</th>
-                                        <th className="p-2 border text-left">Student Name</th>
-                                        <th className="p-2 border text-left">Class</th>
-                                        <th className="p-2 border text-left">Section</th>
-                                        <th className="p-2 border text-left">Branch</th>
-                                        <th className="p-2 border text-center">Current Year</th>
+                                        <th>Adm No</th>
+                                        <th>Student Name</th>
+                                        <th>Class</th>
+                                        <th>Section</th>
+                                        <th>Branch</th>
+                                        <th className="text-center">Current Year</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {filtered.map(s => (
                                         <tr
                                             key={s.student_id}
-                                            className={`hover:bg-red-50 cursor-pointer ${selectedIds.includes(s.student_id!) ? 'bg-red-50' : ''}`}
+                                            className={`cursor-pointer ${selectedIds.includes(s.student_id!) ? 'bg-primary-50' : ''}`}
                                             onClick={() => toggleOne(s.student_id!)}
                                         >
-                                            <td className="p-2 border text-center">
+                                            <td data-label="Select" className="sm:text-center">
                                                 <input
                                                     type="checkbox"
+                                                    aria-label={`Select ${s.first_name || s.name} ${s.last_name || ''}`}
                                                     checked={selectedIds.includes(s.student_id!)}
                                                     onChange={() => toggleOne(s.student_id!)}
                                                     onClick={e => e.stopPropagation()}
                                                 />
                                             </td>
-                                            <td className="p-2 border font-mono text-xs">{s.admNo}</td>
-                                            <td className="p-2 border font-medium">
+                                            <td data-label="Adm No">{s.admNo}</td>
+                                            <td data-label="Student Name" className="font-medium">
                                                 {s.first_name || s.name} {s.last_name || ''}
                                             </td>
-                                            <td className="p-2 border">{s.class}</td>
-                                            <td className="p-2 border">{s.section}</td>
-                                            <td className="p-2 border text-gray-500">{s.branch}</td>
-                                            <td className="p-2 border text-center">
-                                                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                                            <td data-label="Class">{s.class}</td>
+                                            <td data-label="Section">{s.section}</td>
+                                            <td data-label="Branch" className="text-neutral-500">{s.branch}</td>
+                                            <td data-label="Current Year" className="sm:text-center">
+                                                <span className="badge badge-primary">
                                                     {sourceYear}
                                                 </span>
                                             </td>
@@ -351,19 +359,28 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
                         )}
                     </div>
 
+                    {/* Select-all for the phone card layout, where the table header is hidden */}
+                    {!loading && filtered.length > 0 && (
+                        <label className="flex items-center gap-2 border-t border-neutral-200 px-4 py-2.5 text-sm text-neutral-700 sm:hidden">
+                            <input
+                                type="checkbox"
+                                checked={filtered.length > 0 && filtered.every(s => selectedIds.includes(s.student_id!))}
+                                onChange={handleSelectAll}
+                            />
+                            Select all
+                        </label>
+                    )}
+
                     {/* Footer action */}
-                    <div className="p-3 border-t bg-gray-50 rounded-b-lg flex items-center justify-between">
-                        <span className="text-sm text-gray-600">
+                    <div className="flex flex-col gap-2 border-t border-neutral-200 bg-neutral-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <span className="text-sm text-neutral-600">
                             {selectedIds.length} student(s) selected
                         </span>
                         <button
+                            type="button"
                             onClick={handleDemote}
                             disabled={selectedIds.length === 0 || !restoreYear || processing}
-                            className={`px-6 py-2 rounded font-semibold text-sm transition-all
-                                ${selectedIds.length > 0 && restoreYear && !processing
-                                    ? 'bg-red-600 text-white hover:bg-red-700 shadow'
-                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                }`}
+                            className="btn btn-danger h-auto w-full whitespace-normal py-2 sm:w-auto"
                         >
                             {processing
                                 ? '⏳ Processing...'
@@ -375,15 +392,14 @@ const DemoteStudents: React.FC<DemoteStudentsProps> = ({ onBack }) => {
             )}
 
             {!sourceYear && (
-                <div className="text-center p-12 text-gray-400">
-                    <div className="text-5xl mb-3">📋</div>
-                    <p className="text-base">
-                        Select the <strong>Demote FROM</strong> year to see students currently there.
-                    </p>
-                    <p className="text-sm mt-2">
-                        Example: Students were promoted from <strong>2026-2027</strong> → <strong>2027-2028</strong><br />
-                        To reverse: Select <strong>2027-2028</strong> as "Demote FROM" → <strong>2026-2027</strong> as "Demote BACK TO"
-                    </p>
+                <div className="card">
+                    <EmptyState
+                        title={<>Select the <strong>Demote FROM</strong> year to see students currently there.</>}
+                        description={<>
+                            Example: Students were promoted from <strong>2026-2027</strong> → <strong>2027-2028</strong><br />
+                            To reverse: Select <strong>2027-2028</strong> as "Demote FROM" → <strong>2026-2027</strong> as "Demote BACK TO"
+                        </>}
+                    />
                 </div>
             )}
         </div>

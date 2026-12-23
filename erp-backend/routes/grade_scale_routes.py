@@ -6,7 +6,7 @@ from helpers import token_required
 
 grade_scale_bp = Blueprint("grade_scale", __name__)
 
-VALID_SCALE_FOR = {'SUBJECT', 'ACADEMIC_TOTAL', 'DEENIYATH_TOTAL', 'NON_SCHOLASTIC_TOTAL'}
+VALID_SCALE_FOR = {'SUBJECT', 'ACADEMIC_TOTAL', 'DEENIYATH_TOTAL', 'NON_SCHOLASTIC_TOTAL', 'HIFZ_TOTAL'}
 
 
 # ---------------------------------------------------------------- helpers

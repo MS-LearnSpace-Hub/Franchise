@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import api from "../api";
 import { Upload, FileDown, AlertCircle } from "lucide-react";
 import * as XLSX from 'xlsx';
+import { Alert, notify } from "../ui";
 
 interface MarksUploadProps { }
 
@@ -225,7 +226,7 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
                 }
 
                 if (errors.length > 0) {
-                    alert("Issues found in Excel:\n" + errors.slice(0, 10).join("\n"));
+                    notify("Issues found in Excel:\n" + errors.slice(0, 10).join("\n"), 'error');
                     setSaving(false);
                     return;
                 }
@@ -267,34 +268,45 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
     };
 
     return (
-        <div className="p-4">
-            {/* Instructions Box */}
-            <div className="mb-6 bg-rose-50 border border-rose-200 p-4 rounded text-sm text-gray-700">
-                <h3 className="text-red-600 font-bold mb-2">Important!!</h3>
-                <p className="mb-1 text-gray-800 font-medium">Note :Please read the following instructions:</p>
-                <ul className="list-decimal pl-5 space-y-1">
-                    <li>Please don't make any changes in given template.</li>
-                    <li>Only 80 records are accepted in the list at a time.</li>
-                    <li>The data should be in valid format to upload successfully.</li>
-                    <li>For Ispresent column enter score for Absent  use 'AB' in Marks column</li>
-                    <li>In mark column you can enter mark, grade and absent remark.</li>
-                </ul>
+        <div className="space-y-4">
+            <div className="page-header !mb-0">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <Upload size={20} />
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className="page-title">Import Subject Marks</h2>
+                        <p className="page-subtitle">Download the template for a test and subject, fill in the marks and upload it.</p>
+                    </div>
+                </div>
             </div>
 
-            <h2 className="text-xl font-bold text-gray-700 mb-4 flex items-center gap-2">
-                <Upload size={24} className="text-blue-600" />
-                Import Subject Marks
-            </h2>
+            {/* Instructions Box */}
+            <div className="alert alert-warning">
+                <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                    <h3 className="font-semibold">Important!!</h3>
+                    <p className="mb-1 mt-0.5 font-medium">Note :Please read the following instructions:</p>
+                    <ul className="list-decimal space-y-1 pl-5">
+                        <li>Please don't make any changes in given template.</li>
+                        <li>Only 80 records are accepted in the list at a time.</li>
+                        <li>The data should be in valid format to upload successfully.</li>
+                        <li>For Ispresent column enter score for Absent  use 'AB' in Marks column</li>
+                        <li>In mark column you can enter mark, grade and absent remark.</li>
+                    </ul>
+                </div>
+            </div>
 
-            <div className="bg-white p-4 rounded shadow-sm border mb-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div className="card card-body space-y-4">
+                <div className="form-grid">
                     {/* Class */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Select Class <span className="text-red-500">*</span></label>
+                        <label htmlFor="marks-upload-class" className="label label-required">Select Class</label>
                         <select
+                            id="marks-upload-class"
                             value={selectedClass}
                             onChange={e => setSelectedClass(e.target.value)}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white"
+                            className="select"
                         >
                             <option value="">Select Class</option>
                             {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
@@ -303,11 +315,12 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
 
                     {/* Test */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Select Schedule Test <span className="text-red-500">*</span></label>
+                        <label htmlFor="marks-upload-test" className="label label-required">Select Schedule Test</label>
                         <select
+                            id="marks-upload-test"
                             value={selectedTestId}
                             onChange={e => setSelectedTestId(e.target.value)}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white"
+                            className="select"
                         >
                             <option value="">Select Test</option>
                             {tests.map(t => <option key={t.test_id} value={t.test_id}>{t.test_name}</option>)}
@@ -316,11 +329,12 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
 
                     {/* Subject */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Select Subject <span className="text-red-500">*</span></label>
+                        <label htmlFor="marks-upload-subject" className="label label-required">Select Subject</label>
                         <select
+                            id="marks-upload-subject"
                             value={selectedSubjectId}
                             onChange={e => setSelectedSubjectId(e.target.value)}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2 bg-white"
+                            className="select"
                         >
                             <option value="">Select Subject</option>
                             {subjects.map(s => <option key={s.id} value={s.id}>{s.subject_name}</option>)}
@@ -331,15 +345,16 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
                 </div>
 
                 {/* Upload Section */}
-                <div className="flex flex-col md:flex-row items-end gap-4 border-t pt-4">
-                    <div className="flex-1 w-full">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Browse for the excel sheet:</label>
+                <div className="flex flex-col gap-3 border-t border-neutral-200 pt-4 md:flex-row md:items-end">
+                    <div className="w-full min-w-0 flex-1">
+                        <label htmlFor="marks-upload-file-display" className="label">Browse for the excel sheet:</label>
                         <div className="flex gap-2">
                             <input
+                                id="marks-upload-file-display"
                                 type="text"
                                 readOnly
                                 placeholder="No file chosen"
-                                className="block w-full rounded-md border-gray-300 shadow-sm sm:text-sm border p-2 bg-gray-50 text-gray-500"
+                                className="input min-w-0 bg-neutral-50 text-neutral-500"
                             />
                             <input
                                 type="file"
@@ -351,7 +366,7 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
                             <button
                                 type="button"
                                 onClick={handleTriggerUpload}
-                                className="bg-gray-200 border border-gray-300 text-gray-700 px-3 py-2 rounded hover:bg-gray-300 text-xs whitespace-nowrap"
+                                className="btn btn-secondary shrink-0"
                             >
                                 Choose File
                             </button>
@@ -362,8 +377,9 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
                         type="button"
                         onClick={handleTriggerUpload}
                         disabled={saving || !selectedTestId || !selectedSubjectId}
-                        className={`bg-blue-500 text-white px-6 py-2.5 rounded hover:bg-blue-600 flex items-center gap-2 font-medium ${saving || !selectedTestId ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        className="btn btn-primary w-full md:w-auto"
                     >
+                        <Upload size={18} aria-hidden="true" />
                         {saving ? "Uploading..." : "Upload Excel"}
                     </button>
 
@@ -371,9 +387,9 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
                         type="button"
                         onClick={handleDownloadTemplate}
                         disabled={loading || !selectedTestId || students.length === 0}
-                        className={`bg-emerald-500 text-white px-6 py-2.5 rounded hover:bg-emerald-600 flex items-center gap-2 font-medium ${students.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        className="btn btn-secondary w-full md:w-auto"
                     >
-                        <FileDown size={18} />
+                        <FileDown size={18} aria-hidden="true" />
                         Download Template
                     </button>
                 </div>
@@ -381,10 +397,9 @@ const MarksUpload: React.FC<MarksUploadProps> = () => {
 
             {/* Message */}
             {message && (
-                <div className={`p-3 rounded mb-4 flex items-center gap-2 ${message.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-                    {message.type === 'error' ? <AlertCircle size={18} /> : <Upload size={18} />}
+                <Alert tone={message.type === 'error' ? 'danger' : 'success'}>
                     {message.text}
-                </div>
+                </Alert>
             )}
         </div>
     );

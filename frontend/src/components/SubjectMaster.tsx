@@ -1,7 +1,12 @@
 import React, { useEffect, useState, useRef } from "react";
 import api from "../api";
+import { useSchoolSettings, refreshSchoolSettings } from "../hooks/useSchoolSettings";
+import { useAuth } from "../contexts/AuthContext";
+import { confirmDialog, notify } from "../ui";
 
-type SubjectType = "Academic" | "Deeniyath" | "Non-Scholastic";
+// A built-in category or one the school created itself
+type SubjectType = string;
+const BUILT_IN_CATEGORIES = ["Academic", "Deeniyath", "Non-Scholastic", "Hifz"];
 
 interface Subject {
     id: number;
@@ -18,6 +23,50 @@ interface BranchOption {
 }
 
 const SubjectMaster: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
+    const { hasPermission } = useAuth();
+    const canManageCategories = hasPermission('academics.academic.subject-categories', 'write');
+    const [newCategory, setNewCategory] = useState("");
+    const [savingCategories, setSavingCategories] = useState(false);
+
+    // Saves the school's whole category list. Hifz is left out: it follows the school's Hifz switch.
+    const saveCategories = async (next: string[], done: string) => {
+        setSavingCategories(true);
+        try {
+            await api.put('/school-settings/subject-categories', {
+                subject_categories: next.filter((c) => c !== 'Hifz'),
+            });
+            refreshSchoolSettings();
+            notify(done, 'success');
+            return true;
+        } catch (err: any) {
+            notify(err.response
+                ? (err.response.data?.error || 'Could not save subject categories')
+                : 'Could not reach the server. Check your connection and try again.', 'error');
+            return false;
+        } finally {
+            setSavingCategories(false);
+        }
+    };
+
+    const addCategory = async () => {
+        const name = newCategory.trim().replace(/\s+/g, ' ');
+        if (!name) return;
+        if (subjectCategories.some((c) => c.toLowerCase() === name.toLowerCase())) {
+            notify(`'${name}' is already a category of this school.`, 'error');
+            return;
+        }
+        if (await saveCategories([...subjectCategories, name], `Category '${name}' created.`)) setNewCategory("");
+    };
+
+    const removeCategory = async (name: string) => {
+        const ok = await confirmDialog(
+            `Remove category '${name}'? It will no longer be offered for this school. A category that still has subjects cannot be removed.`
+        );
+        if (!ok) return;
+        await saveCategories(subjectCategories.filter((c) => c !== name), `Category '${name}' removed.`);
+    };
     // Context from Storage (Shared Header State)
     const academicYear = localStorage.getItem("academicYear") || "2024-2025";
     const currentBranch = localStorage.getItem('currentBranch');
@@ -86,7 +135,7 @@ const SubjectMaster: React.FC = () => {
         } catch (error: any) {
             console.error("Failed to add subject:", error);
             const errorMsg = error.response?.data?.error || error.message || "Failed to add subject. Please try again.";
-            alert(errorMsg);
+            notify(errorMsg, "error");
         }
     };
 
@@ -102,7 +151,7 @@ const SubjectMaster: React.FC = () => {
             loadSubjects();
         } catch (error) {
             console.error("Failed to update subject:", error);
-            alert("Failed to update subject. Please try again.");
+            notify("Failed to update subject. Please try again.", "error");
         }
     };
 
@@ -114,12 +163,12 @@ const SubjectMaster: React.FC = () => {
             loadSubjects();
         } catch (error) {
             console.error("Failed to update status:", error);
-            alert("Failed to update status.");
+            notify("Failed to update status.", "error");
         }
     };
 
     const deleteSubject = async (id: number) => {
-        if (!window.confirm("Are you sure you want to delete this subject?")) return;
+        if (!(await confirmDialog("Are you sure you want to delete this subject?"))) return;
 
         try {
             await api.delete(`/academic/subjects/${id}`);
@@ -127,7 +176,7 @@ const SubjectMaster: React.FC = () => {
         } catch (error: any) {
             console.error("Failed to delete subject:", error);
             const errorMsg = error.response?.data?.error || error.message || "Failed to delete subject. Please try again.";
-            alert(errorMsg);
+            notify(errorMsg, "error");
         }
     };
 
@@ -166,7 +215,7 @@ const SubjectMaster: React.FC = () => {
 
     const handleCopySubjects = async () => {
         if (copyTargets.size === 0) {
-            alert("Please select at least one branch to copy to.");
+            notify("Please select at least one branch to copy to.", "warning");
             return;
         }
 
@@ -179,12 +228,12 @@ const SubjectMaster: React.FC = () => {
                 target_branch_ids: Array.from(copyTargets),
                 academic_year: academicYear
             });
-            alert("Subjects copied successfully!");
+            notify("Subjects copied successfully!", "success");
             setCopyTargets(new Set());
             setIsCopyDropdownOpen(false);
         } catch (error: any) {
             console.error('Copy failed', error);
-            alert(error.response?.data?.error || "Failed to copy subjects.");
+            notify(error.response?.data?.error || "Failed to copy subjects.", "error");
         } finally {
             setCopying(false);
         }
@@ -201,62 +250,69 @@ const SubjectMaster: React.FC = () => {
     });
 
     return (
-        <div className="bg-white border rounded-md p-6">
-            <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold text-[#337ab7] flex items-center gap-3">
-                    <span>Subject Master</span>
-                    <span className="text-sm font-normal text-gray-500 bg-gray-100 px-2 py-1 rounded">
-                        Scope: {academicYear}
-                    </span>
-                </h2>
-                
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title flex flex-wrap items-center gap-2">
+                        <span>Subject Master</span>
+                        <span className="badge badge-neutral">
+                            Scope: {academicYear}
+                        </span>
+                    </h2>
+                    <p className="page-subtitle">Subjects available for the selected academic year.</p>
+                </div>
+
                 {isSpecificBranch && (
-                    <div className="relative" ref={copyDropdownRef}>
+                    <div className="relative w-full sm:w-auto" ref={copyDropdownRef}>
                         <button
-                            className="px-3 py-1.5 bg-green-50 text-green-700 font-medium rounded border border-green-200 hover:bg-green-100 transition-colors flex items-center gap-2"
+                            className="btn btn-secondary w-full sm:w-auto"
                             onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
+                            aria-haspopup="dialog"
+                            aria-expanded={isCopyDropdownOpen}
                         >
                             <span>Copy to Branches</span>
-                            <span className="text-xs">▼</span>
+                            <span className="text-xs" aria-hidden="true">▼</span>
                         </button>
                         {isCopyDropdownOpen && (
-                            <div className="absolute top-10 right-0 w-80 bg-white border shadow-xl rounded z-50 p-2 max-h-96 overflow-y-auto">
-                                <div className="mb-2 text-sm font-semibold text-gray-700 pb-2 border-b">
+                            <div className="absolute right-0 top-full z-50 mt-1.5 flex max-h-96 w-full flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg sm:w-80">
+                                <div className="border-b border-neutral-200 px-3 py-2.5 text-sm font-semibold text-neutral-800">
                                     Select Target Branches
                                 </div>
-                                {Object.keys(branchesByLocation).length === 0 ? (
-                                    <div className="text-gray-500 text-sm p-4 text-center">No other branches available</div>
-                                ) : (
-                                    Object.keys(branchesByLocation).map(loc => (
-                                        <div key={loc} className="mb-1">
-                                            <div className="text-sm font-bold text-gray-900 px-3 py-2 bg-gray-50 border-b border-gray-100">
-                                                {loc}
+                                <div className="min-h-0 flex-1 overflow-y-auto">
+                                    {Object.keys(branchesByLocation).length === 0 ? (
+                                        <div className="p-4 text-center text-sm text-neutral-500">No other branches available</div>
+                                    ) : (
+                                        Object.keys(branchesByLocation).map(loc => (
+                                            <div key={loc}>
+                                                <div className="border-b border-neutral-100 bg-neutral-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                                                    {loc}
+                                                </div>
+                                                <div className="py-1">
+                                                    {branchesByLocation[loc].map(b => (
+                                                        <label key={b.id} className="flex min-h-[2.5rem] cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-primary-50">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={copyTargets.has(String(b.id))}
+                                                                onChange={() => toggleCopyTarget(String(b.id))}
+                                                                className="h-4 w-4 shrink-0 accent-primary-600"
+                                                            />
+                                                            <span className="min-w-0 select-none break-words text-sm font-medium text-neutral-800">{b.name}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
                                             </div>
-                                            <div className="py-1">
-                                                {branchesByLocation[loc].map(b => (
-                                                    <label key={b.id} className="flex items-center gap-3 px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors pl-6">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={copyTargets.has(String(b.id))}
-                                                            onChange={() => toggleCopyTarget(String(b.id))}
-                                                            className="w-4 h-4 accent-blue-600 rounded border-gray-300"
-                                                        />
-                                                        <span className="text-sm text-gray-800 select-none font-medium">{b.name}</span>
-                                                    </label>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    ))
-                                )}
-                                <div className="mt-3 border-t pt-3 flex justify-end gap-2 sticky bottom-0 bg-white pb-1">
+                                        ))
+                                    )}
+                                </div>
+                                <div className="flex justify-end gap-2 border-t border-neutral-200 bg-white px-3 py-2.5">
                                     <button
-                                        className="px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 rounded"
+                                        className="btn btn-ghost btn-sm"
                                         onClick={() => setIsCopyDropdownOpen(false)}
                                     >
                                         Cancel
                                     </button>
                                     <button
-                                        className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 font-medium"
+                                        className="btn btn-primary btn-sm"
                                         onClick={handleCopySubjects}
                                         disabled={copyTargets.size === 0 || copying}
                                     >
@@ -269,143 +325,204 @@ const SubjectMaster: React.FC = () => {
                 )}
             </div>
 
+            {/* Subject categories of this school */}
+            {canManageCategories && (
+                <div className="card card-body">
+                    <h3 className="text-base font-semibold text-neutral-900">Subject categories</h3>
+                    <p className="field-hint !mt-0.5">
+                        Categories this school uses. Create your own, then choose it as the group when adding a subject.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        {subjectCategories.map((c) => (
+                            <span key={c} className="inline-flex min-h-[2rem] items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-800">
+                                {c}
+                                {!BUILT_IN_CATEGORIES.includes(c) && <span className="badge badge-info">Own</span>}
+                                {c !== 'Hifz' && subjectCategories.filter((x) => x !== 'Hifz').length > 1 && (
+                                    <button
+                                        type="button"
+                                        className="-mr-1 inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-200 hover:text-neutral-900"
+                                        onClick={() => removeCategory(c)}
+                                        disabled={savingCategories}
+                                        aria-label={`Remove category ${c}`}
+                                    >
+                                        ×
+                                    </button>
+                                )}
+                            </span>
+                        ))}
+                    </div>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <div className="w-full sm:w-64">
+                            <label htmlFor="subject-master-new-category" className="label">New category</label>
+                            <input
+                                id="subject-master-new-category"
+                                value={newCategory}
+                                onChange={(e) => setNewCategory(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') addCategory(); }}
+                                className="input"
+                                maxLength={30}
+                                placeholder="For example Languages"
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            className="btn btn-secondary w-full sm:w-auto"
+                            onClick={addCategory}
+                            disabled={savingCategories || !newCategory.trim()}
+                        >
+                            {savingCategories ? 'Saving...' : 'Create category'}
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Add Subject */}
             {!isSpecificBranch ? (
-                <div className="mb-6 p-4 bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-md">
-                    <p className="text-sm font-medium">Please select a specific branch from the top menu to add subjects.</p>
+                <div className="alert alert-warning">
+                    <p className="font-medium">Please select a specific branch from the top menu to add subjects.</p>
                 </div>
             ) : (
-                <div className="flex gap-3 mb-6 items-end">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Subject Name</label>
-                        <input
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            className="border px-3 py-2 rounded w-64"
-                            placeholder="Enter subject name"
-                        />
-                    </div>
+                <div className="card card-body">
+                    <div className="toolbar">
+                        <div className="w-full sm:w-64">
+                            <label htmlFor="subject-master-name" className="label">Subject Name</label>
+                            <input
+                                id="subject-master-name"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                className="input"
+                                placeholder="Enter subject name"
+                            />
+                        </div>
 
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Group</label>
-                        <select
-                            value={group}
-                            onChange={(e) => setGroup(e.target.value as SubjectType)}
-                            className="border px-3 py-2 rounded w-40"
+                        <div className="w-full sm:w-44">
+                            <label htmlFor="subject-master-group" className="label">Group</label>
+                            <select
+                                id="subject-master-group"
+                                value={group}
+                                onChange={(e) => setGroup(e.target.value as SubjectType)}
+                                className="select"
+                            >
+                                {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                        </div>
+
+                        <button
+                            onClick={addSubject}
+                            className="btn btn-primary w-full sm:w-auto"
                         >
-                            <option value="Academic">Academic</option>
-                            <option value="Deeniyath">Deeniyath</option>
-                            <option value="Non-Scholastic">Non-Scholastic</option>
-                        </select>
+                            Add Subject
+                        </button>
                     </div>
-
-                    <button
-                        onClick={addSubject}
-                        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
-                    >
-                        Add Subject
-                    </button>
                 </div>
             )}
 
             {/* Subject Table */}
-            <table className="w-full text-sm border">
-                <thead className="bg-gray-100">
-                    <tr>
-                        <th className="border px-3 py-2 text-left">Subject Name</th>
-                        <th className="border px-3 py-2 text-left">Group</th>
-                        <th className="border px-3 py-2 text-center w-24">Status</th>
-                        <th className="border px-3 py-2 text-left">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {subjects.map((s) => (
-                        <tr key={s.id} className={`border-t ${!s.is_active ? 'bg-gray-50' : ''}`}>
-                            <td className="border px-3 py-2">
-                                {editingId === s.id ? (
-                                    <input
-                                        value={editName}
-                                        onChange={(e) => setEditName(e.target.value)}
-                                        className="border px-2 py-1 rounded w-full"
-                                    />
-                                ) : (
-                                    <span className={!s.is_active ? 'text-gray-400' : ''}>{s.subject_name}</span>
-                                )}
-                            </td>
-
-                            <td className="border px-3 py-2">
-                                {editingId === s.id ? (
-                                    <select
-                                        value={editGroup}
-                                        onChange={(e) => setEditGroup(e.target.value as SubjectType)}
-                                        className="border px-2 py-1 rounded w-full"
-                                    >
-                                        <option value="Academic">Academic</option>
-                                        <option value="Deeniyath">Deeniyath</option>
-                                        <option value="Non-Scholastic">Non-Scholastic</option>
-                                    </select>
-                                ) : (
-                                    <span className={`px-2 py-1 rounded text-xs font-medium ${s.subject_type === 'Deeniyath' ? 'bg-green-100 text-green-800' : s.subject_type === 'Non-Scholastic' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
-                                        }`}>
-                                        {s.subject_type || 'Academic'}
-                                    </span>
-                                )}
-                            </td>
-
-                            {/* Status Toggle */}
-                            <td className="border px-3 py-2 text-center">
-                                <button
-                                    onClick={() => toggleStatus(s.id, s.is_active)}
-                                    className={`w-10 h-5 flex items-center rounded-full p-1 transition-colors ${s.is_active ? 'bg-green-500' : 'bg-gray-300'
-                                        }`}
-                                    title={s.is_active ? "Click to Deactivate" : "Click to Activate"}
-                                >
-                                    <div className={`bg-white w-3 h-3 rounded-full shadow-md transform transition-transform ${s.is_active ? 'translate-x-5' : 'translate-x-0'
-                                        }`} />
-                                </button>
-                            </td>
-
-                            <td className="border px-3 py-2 flex gap-3">
-                                {editingId === s.id ? (
-                                    <>
-                                        <button
-                                            className="text-green-600 hover:text-green-800"
-                                            onClick={() => updateSubject(s.id)}
-                                        >
-                                            Save
-                                        </button>
-                                        <button
-                                            className="text-gray-500 hover:text-gray-700"
-                                            onClick={() => setEditingId(null)}
-                                        >
-                                            Cancel
-                                        </button>
-                                    </>
-                                ) : (
-                                    <>
-                                        <button
-                                            className="text-blue-600 hover:text-blue-800"
-                                            onClick={() => {
-                                                setEditingId(s.id);
-                                                setEditName(s.subject_name);
-                                                setEditGroup(s.subject_type || "Academic");
-                                            }}
-                                        >
-                                            Edit
-                                        </button>
-                                        <button
-                                            className="text-red-600 hover:text-red-800"
-                                            onClick={() => deleteSubject(s.id)}
-                                        >
-                                            Delete
-                                        </button>
-                                    </>
-                                )}
-                            </td>
+            <div className="table-wrap">
+                <table className="data-table table-stack">
+                    <thead>
+                        <tr>
+                            <th>Subject Name</th>
+                            <th>Group</th>
+                            <th className="w-24 text-center">Status</th>
+                            <th>Actions</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {subjects.map((s) => (
+                            <tr key={s.id} className={!s.is_active ? 'bg-neutral-50' : ''}>
+                                <td data-label="Subject Name" data-primary>
+                                    {editingId === s.id ? (
+                                        <input
+                                            value={editName}
+                                            onChange={(e) => setEditName(e.target.value)}
+                                            className="input h-9"
+                                            aria-label="Subject name"
+                                        />
+                                    ) : (
+                                        <span className={!s.is_active ? 'text-neutral-400' : ''}>{s.subject_name}</span>
+                                    )}
+                                </td>
+
+                                <td data-label="Group">
+                                    {editingId === s.id ? (
+                                        <select
+                                            value={editGroup}
+                                            onChange={(e) => setEditGroup(e.target.value as SubjectType)}
+                                            className="select h-9"
+                                            aria-label="Group"
+                                        >
+                                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                                            {!subjectCategories.includes(editGroup) && <option value={editGroup}>{editGroup}</option>}
+                                        </select>
+                                    ) : (
+                                        <span className={`badge ${s.subject_type === 'Deeniyath' ? 'badge-success' : s.subject_type === 'Non-Scholastic' ? 'badge-warning' : s.subject_type === 'Hifz' ? 'badge-neutral' : 'badge-primary'
+                                            }`}>
+                                            {s.subject_type || 'Academic'}
+                                        </span>
+                                    )}
+                                </td>
+
+                                {/* Status Toggle */}
+                                <td data-label="Status" className="sm:text-center">
+                                    <button
+                                        onClick={() => toggleStatus(s.id, s.is_active)}
+                                        className={`inline-flex h-6 w-11 items-center rounded-full p-1 transition-colors ${s.is_active ? 'bg-accent-500' : 'bg-neutral-300'
+                                            }`}
+                                        title={s.is_active ? "Click to Deactivate" : "Click to Activate"}
+                                        role="switch"
+                                        aria-checked={s.is_active}
+                                        aria-label={`${s.subject_name} active`}
+                                    >
+                                        <span className={`block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${s.is_active ? 'translate-x-5' : 'translate-x-0'
+                                            }`} />
+                                    </button>
+                                </td>
+
+                                <td className="actions">
+                                    <div className="flex flex-wrap gap-2 sm:justify-start">
+                                        {editingId === s.id ? (
+                                            <>
+                                                <button
+                                                    className="btn btn-primary btn-sm"
+                                                    onClick={() => updateSubject(s.id)}
+                                                >
+                                                    Save
+                                                </button>
+                                                <button
+                                                    className="btn btn-ghost btn-sm"
+                                                    onClick={() => setEditingId(null)}
+                                                >
+                                                    Cancel
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button
+                                                    className="btn btn-secondary btn-sm"
+                                                    onClick={() => {
+                                                        setEditingId(s.id);
+                                                        setEditName(s.subject_name);
+                                                        setEditGroup(s.subject_type || "Academic");
+                                                    }}
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    className="btn btn-danger-outline btn-sm"
+                                                    onClick={() => deleteSubject(s.id)}
+                                                >
+                                                    Delete
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 };

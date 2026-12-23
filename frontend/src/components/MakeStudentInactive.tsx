@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
+import { EmptyState, LoadingState, confirmDialog } from '../ui';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -162,7 +163,7 @@ const MakeStudentInactive: React.FC = () => {
             setMessage({ type: 'error', text: 'Please enter an inactivation date.' });
             return;
         }
-        if (!window.confirm(`Are you sure you want to make ${student.name} inactive?`)) return;
+        if (!(await confirmDialog(`Are you sure you want to make ${student.name} inactive?`))) return;
 
         setSubmitting(true);
         setMessage(null);
@@ -193,7 +194,7 @@ const MakeStudentInactive: React.FC = () => {
     // ── Nullify Fee Structure ──────────────────────────────────────────────────
     const handleNullify = async () => {
         if (!student) return;
-        if (!window.confirm('This will zero out all unpaid fee installments. Continue?')) return;
+        if (!(await confirmDialog('This will zero out all unpaid fee installments. Continue?'))) return;
 
         setNullifying(true);
         setMessage(null);
@@ -223,157 +224,236 @@ const MakeStudentInactive: React.FC = () => {
     // Render
     // ─────────────────────────────────────────────────────────────────────────
     return (
-        <div className="p-6 bg-gray-50 min-h-full">
-            <div className="flex gap-6">
-                {/* ── LEFT PANEL ──────────────────────────────────────────── */}
-                <div className="w-1/2">
-                    {/* Search Panel */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm mb-4">
-                        <h3 className="text-base font-semibold text-gray-700 mb-3">
-                            Make Student Inactive
-                            <span className="ml-2 text-xs text-blue-500 cursor-pointer hover:underline">Get Help</span>
-                        </h3>
+        <div>
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-neutral-900">
+                        Make Student Inactive
+                        <span className="ml-2 text-xs font-normal text-primary-700">Get Help</span>
+                    </h2>
+                    <p className="page-subtitle">Find a student, review pending fees, then mark the student inactive.</p>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+                {/* ── SEARCH PANEL ────────────────────────────────────────── */}
+                <div className="min-w-0 space-y-3 lg:col-start-1">
+                    <div className="card card-body space-y-3">
+                        <h3 className="section-title">Find student</h3>
 
                         {/* Row 1: adm search + name search */}
-                        <div className="grid grid-cols-2 gap-2 mb-2">
-                            <input
-                                type="text"
-                                placeholder="search adm. number"
-                                value={admSearch}
-                                onChange={e => setAdmSearch(e.target.value)}
-                                className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-violet-400"
-                            />
-                            <input
-                                type="text"
-                                placeholder="search student name"
-                                value={nameSearch}
-                                onChange={e => setNameSearch(e.target.value)}
-                                className="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-violet-400"
-                            />
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label htmlFor="inactive-adm-search" className="label">Admission number</label>
+                                <input
+                                    id="inactive-adm-search"
+                                    type="text"
+                                    placeholder="search adm. number"
+                                    value={admSearch}
+                                    onChange={e => setAdmSearch(e.target.value)}
+                                    className="input"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="inactive-name-search" className="label">Student name</label>
+                                <input
+                                    id="inactive-name-search"
+                                    type="text"
+                                    placeholder="search student name"
+                                    value={nameSearch}
+                                    onChange={e => setNameSearch(e.target.value)}
+                                    className="input"
+                                />
+                            </div>
                         </div>
 
                         {/* Row 2: class dropdown + student dropdown + Go button */}
-                        <div className="flex gap-2 mb-2 items-center">
-                            <select
-                                value={selectedClass}
-                                onChange={e => setSelectedClass(e.target.value)}
-                                className="border border-gray-300 rounded px-3 py-2 text-sm flex-1 focus:outline-none focus:ring-1 focus:ring-violet-400"
-                            >
-                                <option value="">Select Class</option>
-                                {classOptions.map(c => (
-                                    <option key={c.id} value={c.class_name}>{c.class_name}</option>
-                                ))}
-                            </select>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                            <div>
+                                <label htmlFor="inactive-class" className="label">Class</label>
+                                <select
+                                    id="inactive-class"
+                                    value={selectedClass}
+                                    onChange={e => setSelectedClass(e.target.value)}
+                                    className="select"
+                                >
+                                    <option value="">Select Class</option>
+                                    {classOptions.map(c => (
+                                        <option key={c.id} value={c.class_name}>{c.class_name}</option>
+                                    ))}
+                                </select>
+                            </div>
 
-                            <select
-                                value={selectedStudentId ?? ''}
-                                onChange={e => setSelectedStudentId(Number(e.target.value) || null)}
-                                disabled={!selectedClass}
-                                className="border border-gray-300 rounded px-3 py-2 text-sm flex-1 focus:outline-none focus:ring-1 focus:ring-violet-400 disabled:bg-gray-100"
-                            >
-                                <option value="">Select Student</option>
-                                {studentOptions.map(s => (
-                                    <option key={s.student_id} value={s.student_id}>
-                                        {s.rollNo ? `${s.rollNo} ${s.name}` : s.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <div>
+                                <label htmlFor="inactive-student" className="label">Student</label>
+                                <select
+                                    id="inactive-student"
+                                    value={selectedStudentId ?? ''}
+                                    onChange={e => setSelectedStudentId(Number(e.target.value) || null)}
+                                    disabled={!selectedClass}
+                                    className="select"
+                                >
+                                    <option value="">Select Student</option>
+                                    {studentOptions.map(s => (
+                                        <option key={s.student_id} value={s.student_id}>
+                                            {s.rollNo ? `${s.rollNo} ${s.name}` : s.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
 
                             <button
+                                type="button"
                                 onClick={handleGo}
-                                className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded text-sm font-medium flex items-center gap-1 transition-colors"
+                                className="btn btn-primary w-full sm:w-auto"
                             >
                                 Go ▶
                             </button>
                         </div>
 
                         {/* Row 3: date + reason + Make Inactive button */}
-                        <div className="flex gap-2 items-center">
-                            {student && (
-                                <>
+                        {student && (
+                            <div className="grid grid-cols-1 gap-3 border-t border-neutral-200 pt-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-end">
+                                <div>
+                                    <label htmlFor="inactive-date" className="label label-required">Inactivation date</label>
                                     <input
+                                        id="inactive-date"
                                         type="date"
                                         value={inactivationDate}
                                         onChange={e => setInactivationDate(e.target.value)}
-                                        className="border border-gray-300 rounded px-3 py-2 text-sm w-40 focus:outline-none focus:ring-1 focus:ring-violet-400"
+                                        className="input"
                                         placeholder="date"
                                     />
+                                </div>
+                                <div>
+                                    <label htmlFor="inactive-reason" className="label">Reason</label>
                                     <input
+                                        id="inactive-reason"
                                         type="text"
                                         placeholder="reason"
                                         value={reason}
                                         onChange={e => setReason(e.target.value)}
-                                        className="border border-gray-300 rounded px-3 py-2 text-sm flex-1 focus:outline-none focus:ring-1 focus:ring-violet-400"
+                                        className="input"
                                     />
-                                    <button
-                                        onClick={handleMakeInactive}
-                                        disabled={submitting}
-                                        className="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded text-sm font-medium transition-colors disabled:opacity-60"
-                                    >
-                                        {submitting ? 'Saving...' : 'Make Inactive'}
-                                    </button>
-                                </>
-                            )}
-                        </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleMakeInactive}
+                                    disabled={submitting}
+                                    className="btn btn-danger w-full sm:w-auto"
+                                >
+                                    {submitting ? 'Saving...' : 'Make Inactive'}
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     {/* Message Banner */}
                     {message && (
-                        <div className={`mb-3 px-4 py-2 rounded text-sm font-medium ${message.type === 'success'
-                            ? 'bg-green-50 border border-green-200 text-green-700'
-                            : 'bg-red-50 border border-red-200 text-red-700'
-                            }`}>
+                        <div
+                            role={message.type === 'success' ? 'status' : 'alert'}
+                            className={`alert font-medium ${message.type === 'success'
+                                ? 'alert-success'
+                                : 'alert-danger'
+                                }`}>
                             {message.text}
                         </div>
                     )}
+                </div>
 
-                    {/* Fee Table */}
-                    {student && (
-                        <div className="bg-white border border-gray-200 rounded-lg shadow-sm">
-                            {/* Fee Header */}
-                            <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200">
-                                <span className="font-semibold text-gray-700 flex items-center gap-1">
-                                    <span className="text-green-600">₹</span> Fee
-                                </span>
-                                <button
-                                    onClick={handleNullify}
-                                    disabled={nullifying}
-                                    className="bg-violet-500 hover:bg-violet-600 text-white px-3 py-1.5 rounded text-xs font-medium flex items-center gap-1 transition-colors disabled:opacity-60"
-                                >
-                                    <span>⊘</span> {nullifying ? 'Nullifying...' : 'Nullify fee Structure'}
-                                </button>
+                {/* ── STUDENT DETAIL ──────────────────────────────────────── */}
+                <div className="min-w-0 lg:col-start-2 lg:row-span-2">
+                    <div className="card card-body">
+                        <h3 className="section-title mb-3">Student Detail</h3>
+
+                        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Student Name:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">{student?.name || ''}</dd>
                             </div>
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Admission no.:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">{student?.admNo || ''}</dd>
+                            </div>
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Roll No:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">{student?.rollNo || ''}</dd>
+                            </div>
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Class:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">
+                                    {student ? `${student.class} ${student.section}` : ''}
+                                </dd>
+                            </div>
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Father name:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">{student?.father || ''}</dd>
+                            </div>
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Mother Name:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">{student?.Motherfirstname || ''}</dd>
+                            </div>
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Father Mobile:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">{student?.fatherMobile || ''}</dd>
+                            </div>
+                            <div className="min-w-0">
+                                <dt className="text-xs font-medium text-neutral-500">Mother Mobile:</dt>
+                                <dd className="mt-0.5 min-h-[1.25rem] break-words font-medium text-neutral-900">{student?.SecondaryPhone || ''}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
 
-                            {loadingFees ? (
-                                <div className="p-6 text-center text-gray-500 text-sm">Loading fee structure...</div>
-                            ) : fees.length === 0 ? (
-                                <div className="p-6 text-center text-gray-500 text-sm">No fee records found.</div>
-                            ) : (
-                                <table className="w-full text-sm">
+                {/* ── FEE TABLE ───────────────────────────────────────────── */}
+                {student && (
+                    <div className="card min-w-0 overflow-hidden lg:col-start-1">
+                        {/* Fee Header */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
+                            <span className="section-title flex items-center gap-1">
+                                <span className="text-accent-600" aria-hidden="true">₹</span> Fee
+                            </span>
+                            <button
+                                type="button"
+                                onClick={handleNullify}
+                                disabled={nullifying}
+                                className="btn btn-danger-outline btn-sm"
+                            >
+                                <span aria-hidden="true">⊘</span> {nullifying ? 'Nullifying...' : 'Nullify fee Structure'}
+                            </button>
+                        </div>
+
+                        {loadingFees ? (
+                            <LoadingState label="Loading fee structure..." className="py-8" />
+                        ) : fees.length === 0 ? (
+                            <EmptyState className="py-8" title="No fee records found." />
+                        ) : (
+                            <div className="table-wrap rounded-none border-0">
+                                <table className="data-table">
                                     <thead>
-                                        <tr className="bg-gray-50 text-gray-600 text-xs">
-                                            <th className="w-8 px-2 py-2">
-                                                <input type="checkbox" className="rounded" />
+                                        <tr>
+                                            <th className="w-8">
+                                                <input type="checkbox" aria-label="Select all installments" />
                                             </th>
-                                            <th className="px-3 py-2 text-left">Sr.</th>
-                                            <th className="px-3 py-2 text-left">Title</th>
-                                            <th className="px-3 py-2 text-left">Details</th>
+                                            <th>Sr.</th>
+                                            <th>Title</th>
+                                            <th>Details</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {fees.map((fee, idx) => {
                                             const isPaid = fee.paidAmount > 0;
-                                            const rowBg = isPaid ? 'bg-green-100' : 'bg-white';
+                                            const rowBg = isPaid ? 'bg-accent-50' : 'bg-white';
                                             return (
-                                                <tr key={fee.id} className={`${rowBg} border-t border-gray-100`}>
-                                                    <td className="px-2 py-2 text-center">
+                                                <tr key={fee.id} className={rowBg}>
+                                                    <td className="text-center">
                                                         {!isPaid && (
-                                                            <input type="checkbox" className="rounded" />
+                                                            <input type="checkbox" aria-label={`Select ${fee.title}`} />
                                                         )}
                                                     </td>
-                                                    <td className="px-3 py-2 text-gray-500">{idx + 1}</td>
-                                                    <td className="px-3 py-2 font-medium text-gray-800">{fee.title}</td>
-                                                    <td className="px-3 py-2 text-gray-600 text-xs">
+                                                    <td className="text-neutral-500">{idx + 1}</td>
+                                                    <td className="font-medium text-neutral-900">{fee.title}</td>
+                                                    <td className="text-neutral-600">
                                                         {isPaid
                                                             ? `Payable = ${fee.totalFee.toFixed(0)}, Paid = ${fee.paidAmount.toFixed(0)}, Due = ${fee.dueAmount.toFixed(0)}`
                                                             : `Payable = ${fee.totalFee.toFixed(0)}`
@@ -384,50 +464,10 @@ const MakeStudentInactive: React.FC = () => {
                                         })}
                                     </tbody>
                                 </table>
-                            )}
-                        </div>
-                    )}
-                </div>
-
-                {/* ── RIGHT PANEL ─────────────────────────────────────────── */}
-                <div className="w-1/2">
-                    <div className="bg-white border border-gray-200 rounded-lg shadow-sm p-5">
-                        <h3 className="text-base font-semibold text-gray-700 mb-4 flex items-center gap-1">
-                            <span className="text-blue-500">ℹ</span> Student Detail
-                        </h3>
-
-                        <table className="w-full text-sm">
-                            <tbody>
-                                <tr className="border-b border-gray-100">
-                                    <td className="py-3 pr-4 font-semibold text-gray-600 w-1/3">Student Name:</td>
-                                    <td className="py-3 pr-4 text-gray-800">{student?.name || ''}</td>
-                                    <td className="py-3 pr-4 font-semibold text-gray-600 w-1/4">Admission no.:</td>
-                                    <td className="py-3 text-gray-800">{student?.admNo || ''}</td>
-                                </tr>
-                                <tr className="border-b border-gray-100">
-                                    <td className="py-3 pr-4 font-semibold text-gray-600">Roll No:</td>
-                                    <td className="py-3 pr-4 text-gray-800">{student?.rollNo || ''}</td>
-                                    <td className="py-3 pr-4 font-semibold text-gray-600">Class:</td>
-                                    <td className="py-3 text-gray-800">
-                                        {student ? `${student.class} ${student.section}` : ''}
-                                    </td>
-                                </tr>
-                                <tr className="border-b border-gray-100">
-                                    <td className="py-3 pr-4 font-semibold text-gray-600">Father name:</td>
-                                    <td className="py-3 pr-4 text-gray-800">{student?.father || ''}</td>
-                                    <td className="py-3 pr-4 font-semibold text-gray-600">Mother Name:</td>
-                                    <td className="py-3 text-gray-800">{student?.Motherfirstname || ''}</td>
-                                </tr>
-                                <tr>
-                                    <td className="py-3 pr-4 font-semibold text-gray-600">Father Mobile:</td>
-                                    <td className="py-3 pr-4 text-gray-800">{student?.fatherMobile || ''}</td>
-                                    <td className="py-3 pr-4 font-semibold text-gray-600">Mother Mobile:</td>
-                                    <td className="py-3 text-gray-800">{student?.SecondaryPhone || ''}</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                            </div>
+                        )}
                     </div>
-                </div>
+                )}
             </div>
         </div>
     );

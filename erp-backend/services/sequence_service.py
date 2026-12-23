@@ -1,3 +1,4 @@
+import re
 from extensions import db
 from models import BranchYearSequence, Branch, OrgMaster
 from datetime import datetime
@@ -114,23 +115,82 @@ class SequenceService:
         return f"{seq.admission_prefix}{seq.last_admission_no:04d}"
 
     @staticmethod
-    def generate_receipt_number(branch_id, academic_year_id, include_prefix=False):
+    def _format_receipt_academic_year(year_code):
+        """Format '2026-2027' or '2026-27' as '26' for receipt numbers."""
+        parts = [p.strip() for p in str(year_code or "").split("-") if p.strip()]
+        if parts and parts[0].isdigit():
+            return parts[0][-2:].zfill(2)
+        match = re.search(r"(\d{2,4})", str(year_code or ""))
+        if match:
+            return match.group(1)[-2:].zfill(2)
+        return str(year_code or "").strip()
+
+    @staticmethod
+    def generate_receipt_number(branch_id, academic_year_id, include_prefix=True):
         """
-        Generates next Fee Receipt Number.
-        If include_prefix=True: {Prefix}{00} (e.g. TC01)
-        If include_prefix=False: {00} (e.g. 01, 02, 03...)
+        Generates the next Fee Receipt Number as
+        YY + BranchCode + Sequence (e.g. 26HAVCB20, 26HAVCB101, 27HAVCB1).
+
+        Branch codes are unique across schools, so the number is unique across
+        the whole application. Receipts issued before this format ("01", "02")
+        keep their numbers; the counter simply continues after the highest
+        number already used by this branch in this academic year.
         """
+        from helpers import skip_scoping
+        from models import FeePayment, FeeReceiptTransaction
+
         seq = SequenceService._get_locked_sequence(branch_id, academic_year_id)
-        
         if not seq:
-            seq = SequenceService.get_or_create_sequence(branch_id, academic_year_id)
-        
-        seq.last_receipt_no += 1
-        
-        if include_prefix:
-            return f"{seq.receipt_prefix}{seq.last_receipt_no:02d}"
-        else:
-            return f"{seq.last_receipt_no:02d}"  # Just the number
+            SequenceService.get_or_create_sequence(branch_id, academic_year_id)
+            seq = SequenceService._get_locked_sequence(branch_id, academic_year_id)
+            if not seq:
+                seq = SequenceService.get_or_create_sequence(branch_id, academic_year_id)
+
+        branch = db.session.get(Branch, branch_id)
+        ay = db.session.get(OrgMaster, academic_year_id)
+        branch_code = branch.branch_code.strip() if branch and branch.branch_code else f"B{branch_id}"
+        ay_code = ay.code.strip() if ay and ay.code else ""
+        ay_short = SequenceService._format_receipt_academic_year(ay_code) if ay_code else "AY"
+
+        max_existing = 0
+        if ay_code:
+            with skip_scoping():
+                existing_rows = (
+                    db.session.query(FeeReceiptTransaction.receipt_no)
+                    .filter(
+                        FeeReceiptTransaction.branch_id == branch_id,
+                        FeeReceiptTransaction.academic_year == ay_code,
+                        FeeReceiptTransaction.receipt_no.isnot(None),
+                    )
+                    .all()
+                )
+                # Older rows may carry only the branch name snapshot, so match on
+                # the branch id first and fall back to the name for this school.
+                legacy_filter = FeePayment.branch_id == branch_id
+                if branch is not None and branch.branch_name:
+                    name_match = (FeePayment.branch_id.is_(None)) & (FeePayment.branch == branch.branch_name)
+                    if branch.school_id is not None:
+                        name_match = name_match & (
+                            (FeePayment.school_id == branch.school_id) | (FeePayment.school_id.is_(None))
+                        )
+                    legacy_filter = legacy_filter | name_match
+                existing_rows.extend(
+                    db.session.query(FeePayment.receipt_no)
+                    .filter(
+                        FeePayment.academic_year == ay_code,
+                        legacy_filter,
+                        FeePayment.receipt_no.isnot(None),
+                    )
+                    .distinct()
+                    .all()
+                )
+            for (r_no,) in existing_rows:
+                match = re.search(r"(\d+)$", str(r_no).strip())
+                if match:
+                    max_existing = max(max_existing, int(match.group(1)))
+
+        seq.last_receipt_no = max(seq.last_receipt_no or 0, max_existing) + 1
+        return f"{ay_short}{branch_code}{seq.last_receipt_no}"
 
     @staticmethod
     def generate_remittance_number(branch_id, academic_year_id, academic_year_code=None):

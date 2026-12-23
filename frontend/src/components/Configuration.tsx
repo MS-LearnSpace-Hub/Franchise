@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Page } from '../App';
 import { ChevronDown, Trash2, Edit2, Plus, RotateCcw, Calendar, Clock } from 'lucide-react';
 import api from '../api';
+import { EmptyState, LoadingState, confirmDialog } from '../ui';
 
 interface ConfigurationProps {
     navigateTo?: (page: Page) => void;
@@ -94,19 +95,34 @@ const NavDropdown: React.FC<DropdownProps> = ({ title, items, isActive }) => {
 
     return (
         <div
-            className="relative"
+            className="relative shrink-0"
             onMouseEnter={() => setIsOpen(true)}
             onMouseLeave={() => setIsOpen(false)}
+            onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsOpen(false);
+            }}
+            onKeyDown={(e) => {
+                if (e.key === 'Escape') setIsOpen(false);
+            }}
         >
-            <button className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded transition-colors ${isActive ? 'bg-violet-700 text-white' : 'text-white bg-violet-600 hover:bg-violet-700'}`}>
-                {title} <ChevronDown size={14} />
+            <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                aria-pressed={Boolean(isActive)}
+                onClick={() => setIsOpen(true)}
+                className={`tab mb-0 ${isActive ? 'tab-active' : ''}`}
+            >
+                {title} <ChevronDown size={14} aria-hidden="true" />
             </button>
 
             {isOpen && (
-                <div className="absolute left-0 z-50 w-48 bg-white border shadow-lg rounded-md py-1 mt-1">
+                <div className="menu absolute left-0 top-full w-52" role="menu">
                     {items.map((item, idx) => (
                         <button
                             key={idx}
+                            type="button"
+                            role="menuitem"
                             onClick={() => {
                                 if (!item.disabled && item.onClick) {
                                     item.onClick();
@@ -114,10 +130,10 @@ const NavDropdown: React.FC<DropdownProps> = ({ title, items, isActive }) => {
                                 }
                             }}
                             disabled={item.disabled}
-                            className={`block w-full text-left px-4 py-2 text-sm
+                            className={`menu-item min-h-[2.5rem]
                 ${item.disabled
-                                    ? "text-gray-400 cursor-not-allowed"
-                                    : "text-gray-700 hover:bg-violet-50 hover:text-violet-700"
+                                    ? "cursor-not-allowed text-neutral-400 hover:bg-transparent"
+                                    : ""
                                 }
               `}
                         >
@@ -209,7 +225,7 @@ const WeekoffPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this weekoff rule?')) return;
+        if (!(await confirmDialog('Are you sure you want to delete this weekoff rule?'))) return;
         try {
             await api.delete(`/config/weekoff/${id}`);
             setMessage({ type: 'success', text: 'Rule deleted' });
@@ -230,33 +246,37 @@ const WeekoffPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
 
     return (
         <div>
-            <div className="flex items-center gap-3 mb-6">
-                <Clock className="text-violet-600" size={24} />
-                <h2 className="text-xl font-bold text-gray-800">Week-off Policy</h2>
-                <span className="bg-violet-100 text-violet-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Clock className="text-primary-600" size={20} aria-hidden="true" />
+                <h2 className="section-title">Week-off Policy</h2>
+                <span className="badge badge-primary">
                     {rules.length} Rules
                 </span>
             </div>
 
             {message && (
-                <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+                <div
+                    role={message.type === 'success' ? 'status' : 'alert'}
+                    className={`alert mb-4 ${message.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+                >
                     {message.text}
                 </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {/* Left: Form */}
-                <div className="bg-gray-50 border rounded-lg p-5">
-                    <h3 className="font-semibold text-gray-700 mb-4">Add New Weekoff Rule</h3>
+                <div className="min-w-0 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+                    <h3 className="mb-3 text-sm font-semibold text-neutral-900">Add New Weekoff Rule</h3>
 
                     <div className="space-y-4">
                         {/* Branch */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Branch</label>
+                            <label htmlFor="weekoff-branch" className="label label-required">Branch</label>
                             <select
+                                id="weekoff-branch"
                                 value={selectedBranch}
                                 onChange={(e) => setSelectedBranch(Number(e.target.value))}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="select"
                             >
                                 <option value={0}>--Select Branch--</option>
                                 {branches.map(b => (
@@ -267,11 +287,12 @@ const WeekoffPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
 
                         {/* Class */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Class</label>
+                            <label htmlFor="weekoff-class" className="label">Class</label>
                             <select
+                                id="weekoff-class"
                                 value={selectedClass}
                                 onChange={(e) => setSelectedClass(e.target.value ? Number(e.target.value) : '')}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="select"
                             >
                                 <option value="">All Classes</option>
                                 {classOptions.map(c => (
@@ -282,11 +303,12 @@ const WeekoffPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
 
                         {/* Day */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Day</label>
+                            <label htmlFor="weekoff-day" className="label">Day</label>
                             <select
+                                id="weekoff-day"
                                 value={selectedDay}
                                 onChange={(e) => setSelectedDay(Number(e.target.value))}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="select"
                             >
                                 {WEEKDAYS.map(d => (
                                     <option key={d.value} value={d.value}>{d.label}</option>
@@ -295,48 +317,48 @@ const WeekoffPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
                         </div>
 
                         {/* Week Rule */}
-                        <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-2">Rule</label>
-                            <div className="space-y-2">
+                        <div role="radiogroup" aria-labelledby="weekoff-rule-label">
+                            <span id="weekoff-rule-label" className="label">Rule</span>
+                            <div className="grid grid-cols-1 gap-x-4 xs:grid-cols-2">
                                 {WEEK_OPTIONS.map(opt => (
-                                    <label key={String(opt.value)} className="flex items-center gap-2 cursor-pointer">
+                                    <label key={String(opt.value)} className="flex min-h-[2.25rem] cursor-pointer items-center gap-2">
                                         <input
                                             type="radio"
                                             name="week_rule"
                                             checked={selectedWeek === opt.value}
                                             onChange={() => setSelectedWeek(opt.value)}
-                                            className="text-violet-600 focus:ring-violet-500"
+                                            className="h-4 w-4 shrink-0 text-primary-600 focus:ring-primary-500"
                                         />
-                                        <span className="text-sm text-gray-700">{opt.label}</span>
+                                        <span className="text-sm text-neutral-700">{opt.label}</span>
                                     </label>
                                 ))}
                             </div>
                         </div>
 
                         {/* Preview */}
-                        <div className="bg-violet-50 border border-violet-200 rounded-lg p-3">
-                            <span className="text-xs text-violet-500 font-medium">Preview:</span>
-                            <p className="text-sm font-semibold text-violet-700 mt-1">
+                        <div className="rounded-md border border-primary-200 bg-primary-50 px-3 py-2.5">
+                            <span className="text-xs font-medium text-primary-700">Preview:</span>
+                            <p className="mt-0.5 break-words text-sm font-semibold text-primary-900">
                                 {selectedWeek === null ? 'Every' : WEEK_OPTIONS.find(o => o.value === selectedWeek)?.label?.replace(' Week', '')} – {WEEKDAYS.find(d => d.value === selectedDay)?.label}
                                 {selectedClass ? ` (${classOptions.find(c => c.id === selectedClass)?.class_name})` : ' (All Classes)'}
                             </p>
                         </div>
 
                         {/* Buttons */}
-                        <div className="flex gap-3 pt-2">
+                        <div className="flex flex-col gap-2 pt-1 sm:flex-row">
                             <button
                                 onClick={handleSave}
                                 disabled={saving}
-                                className="flex-1 flex items-center justify-center gap-2 bg-violet-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-violet-700 disabled:opacity-50 transition-colors"
+                                className="btn btn-primary w-full sm:w-auto sm:flex-1"
                             >
-                                <Plus size={16} />
+                                <Plus size={16} aria-hidden="true" />
                                 {saving ? 'Saving...' : 'Save Rule'}
                             </button>
                             <button
                                 onClick={handleReset}
-                                className="flex items-center gap-2 bg-white border border-gray-300 text-gray-600 py-2 px-4 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+                                className="btn btn-secondary w-full sm:w-auto"
                             >
-                                <RotateCcw size={16} />
+                                <RotateCcw size={16} aria-hidden="true" />
                                 Reset
                             </button>
                         </div>
@@ -344,39 +366,41 @@ const WeekoffPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
                 </div>
 
                 {/* Right: Table */}
-                <div>
-                    <h3 className="font-semibold text-gray-700 mb-4">Existing Rules</h3>
+                <div className="min-w-0">
+                    <h3 className="mb-3 text-sm font-semibold text-neutral-900">Existing Rules</h3>
                     {loading ? (
-                        <div className="text-center py-10 text-gray-400">Loading...</div>
+                        <LoadingState label="Loading..." />
                     ) : rules.length === 0 ? (
-                        <div className="text-center py-10 text-gray-400 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                            <Clock className="mx-auto mb-2 text-gray-300" size={32} />
-                            <p className="text-sm">No weekoff rules configured yet</p>
-                        </div>
+                        <EmptyState
+                            className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50"
+                            icon={<Clock size={24} />}
+                            title="No weekoff rules configured yet"
+                        />
                     ) : (
-                        <div className="border rounded-lg overflow-hidden">
-                            <table className="w-full text-sm">
-                                <thead className="bg-gray-50 border-b">
+                        <div className="table-wrap">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
-                                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">S.No</th>
-                                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Rule Title</th>
-                                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Branch</th>
-                                        <th className="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Action</th>
+                                        <th>S.No</th>
+                                        <th>Rule Title</th>
+                                        <th>Branch</th>
+                                        <th className="actions">Action</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y">
+                                <tbody>
                                     {rules.map((rule, idx) => (
-                                        <tr key={rule.id} className="hover:bg-gray-50">
-                                            <td className="px-4 py-3 text-gray-600">{idx + 1}</td>
-                                            <td className="px-4 py-3 font-medium text-gray-800">{rule.title}</td>
-                                            <td className="px-4 py-3 text-gray-600">{rule.branch_name}</td>
-                                            <td className="px-4 py-3 text-center">
+                                        <tr key={rule.id}>
+                                            <td data-label="S.No" className="text-neutral-500">{idx + 1}</td>
+                                            <td data-label="Rule Title" data-primary className="font-medium text-neutral-900">{rule.title}</td>
+                                            <td data-label="Branch">{rule.branch_name}</td>
+                                            <td className="actions">
                                                 <button
                                                     onClick={() => handleDelete(rule.id)}
-                                                    className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors"
+                                                    className="btn-icon text-danger-600 hover:bg-danger-50 hover:text-danger-700"
                                                     title="Delete"
+                                                    aria-label={`Delete rule ${rule.title}`}
                                                 >
-                                                    <Trash2 size={16} />
+                                                    <Trash2 size={16} aria-hidden="true" />
                                                 </button>
                                             </td>
                                         </tr>
@@ -500,7 +524,7 @@ const HolidayPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
     };
 
     const handleDelete = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this holiday?')) return;
+        if (!(await confirmDialog('Are you sure you want to delete this holiday?'))) return;
         try {
             await api.delete(`/config/holiday/${id}`);
             setMessage({ type: 'success', text: 'Holiday deleted' });
@@ -537,35 +561,39 @@ const HolidayPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
 
     return (
         <div>
-            <div className="flex items-center gap-3 mb-6">
-                <Calendar className="text-violet-600" size={24} />
-                <h2 className="text-xl font-bold text-gray-800">Holiday Policy</h2>
-                <span className="bg-violet-100 text-violet-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Calendar className="text-primary-600" size={20} aria-hidden="true" />
+                <h2 className="section-title">Holiday Policy</h2>
+                <span className="badge badge-primary">
                     {holidays.length} Holidays
                 </span>
             </div>
 
             {message && (
-                <div className={`mb-4 p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+                <div
+                    role={message.type === 'success' ? 'status' : 'alert'}
+                    className={`alert mb-4 ${message.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+                >
                     {message.text}
                 </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {/* Left: Form */}
-                <div className="bg-gray-50 border rounded-lg p-5">
-                    <h3 className="font-semibold text-gray-700 mb-4">
+                <div className="min-w-0 rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+                    <h3 className="mb-3 text-sm font-semibold text-neutral-900">
                         {editingId ? 'Edit Holiday' : 'Add New Holiday'}
                     </h3>
 
                     <div className="space-y-4">
                         {/* Branch */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Branch</label>
+                            <label htmlFor="holiday-branch" className="label label-required">Branch</label>
                             <select
+                                id="holiday-branch"
                                 value={selectedBranch}
                                 onChange={(e) => setSelectedBranch(Number(e.target.value))}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="select"
                             >
                                 <option value={0}>--Select Branch--</option>
                                 {branches.map(b => (
@@ -576,11 +604,12 @@ const HolidayPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
 
                         {/* Class */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Class</label>
+                            <label htmlFor="holiday-class" className="label">Class</label>
                             <select
+                                id="holiday-class"
                                 value={selectedClass}
                                 onChange={(e) => setSelectedClass(e.target.value ? Number(e.target.value) : '')}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="select"
                             >
                                 <option value="">All Classes</option>
                                 {classOptions.map(c => (
@@ -591,23 +620,25 @@ const HolidayPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
 
                         {/* Title */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Holiday Title *</label>
+                            <label htmlFor="holiday-title" className="label label-required">Holiday Title</label>
                             <input
+                                id="holiday-title"
                                 type="text"
                                 value={title}
                                 onChange={(e) => setTitle(e.target.value)}
                                 placeholder="e.g. Republic Day, Eid-ul-Fitr"
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="input"
                             />
                         </div>
 
                         {/* Holiday For */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Holiday For</label>
+                            <label htmlFor="holiday-for" className="label">Holiday For</label>
                             <select
+                                id="holiday-for"
                                 value={holidayFor}
                                 onChange={(e) => setHolidayFor(e.target.value)}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="select"
                             >
                                 <option value="All">All (Students & Staff)</option>
                                 <option value="StudentOnly">Students Only</option>
@@ -616,70 +647,74 @@ const HolidayPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
                         </div>
 
                         {/* Dates */}
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div>
-                                <label className="block text-sm font-medium text-gray-600 mb-1">Start Date *</label>
+                                <label htmlFor="holiday-start-date" className="label label-required">Start Date</label>
                                 <input
+                                    id="holiday-start-date"
                                     type="date"
                                     value={startDate}
                                     onChange={(e) => {
                                         setStartDate(e.target.value);
                                         if (!endDate) setEndDate(e.target.value);
                                     }}
-                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                    className="input"
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-600 mb-1">End Date *</label>
+                                <label htmlFor="holiday-end-date" className="label label-required">End Date</label>
                                 <input
+                                    id="holiday-end-date"
                                     type="date"
                                     value={endDate}
                                     onChange={(e) => setEndDate(e.target.value)}
                                     min={startDate}
-                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                    className="input"
                                 />
                             </div>
                         </div>
 
                         {/* Display Order */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Display Order</label>
+                            <label htmlFor="holiday-display-order" className="label">Display Order</label>
                             <input
+                                id="holiday-display-order"
                                 type="number"
                                 value={displayOrder}
                                 onChange={(e) => setDisplayOrder(e.target.value ? Number(e.target.value) : '')}
                                 placeholder="Optional ordering"
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500"
+                                className="input"
                             />
                         </div>
 
                         {/* Description */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-600 mb-1">Description</label>
+                            <label htmlFor="holiday-description" className="label">Description</label>
                             <textarea
+                                id="holiday-description"
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
                                 placeholder="Optional description..."
                                 rows={2}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 focus:border-violet-500 resize-none"
+                                className="textarea min-h-0 resize-none"
                             />
                         </div>
 
                         {/* Buttons */}
-                        <div className="flex gap-3 pt-2">
+                        <div className="flex flex-col gap-2 pt-1 sm:flex-row">
                             <button
                                 onClick={handleSave}
                                 disabled={saving}
-                                className="flex-1 flex items-center justify-center gap-2 bg-violet-600 text-white py-2 px-4 rounded-lg text-sm font-medium hover:bg-violet-700 disabled:opacity-50 transition-colors"
+                                className="btn btn-primary w-full sm:w-auto sm:flex-1"
                             >
-                                <Plus size={16} />
+                                <Plus size={16} aria-hidden="true" />
                                 {saving ? 'Saving...' : (editingId ? 'Update Holiday' : 'Save Holiday')}
                             </button>
                             <button
                                 onClick={handleReset}
-                                className="flex items-center gap-2 bg-white border border-gray-300 text-gray-600 py-2 px-4 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors"
+                                className="btn btn-secondary w-full sm:w-auto"
                             >
-                                <RotateCcw size={16} />
+                                <RotateCcw size={16} aria-hidden="true" />
                                 Reset
                             </button>
                         </div>
@@ -687,64 +722,71 @@ const HolidayPolicy: React.FC<{ branches: BranchOption[] }> = ({ branches }) => 
                 </div>
 
                 {/* Right: Table */}
-                <div>
-                    <h3 className="font-semibold text-gray-700 mb-4">Holiday Calendar</h3>
+                <div className="min-w-0">
+                    <h3 className="mb-3 text-sm font-semibold text-neutral-900">Holiday Calendar</h3>
                     {loading ? (
-                        <div className="text-center py-10 text-gray-400">Loading...</div>
+                        <LoadingState label="Loading..." />
                     ) : holidays.length === 0 ? (
-                        <div className="text-center py-10 text-gray-400 bg-gray-50 rounded-lg border border-dashed border-gray-300">
-                            <Calendar className="mx-auto mb-2 text-gray-300" size={32} />
-                            <p className="text-sm">No holidays configured yet</p>
-                        </div>
+                        <EmptyState
+                            className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50"
+                            icon={<Calendar size={24} />}
+                            title="No holidays configured yet"
+                        />
                     ) : (
-                        <div className="border rounded-lg overflow-hidden">
-                            <table className="w-full text-sm">
-                                <thead className="bg-gray-50 border-b">
+                        <div className="table-wrap">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
-                                        <th className="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase">S.No</th>
-                                        <th className="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Name</th>
-                                        <th className="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
-                                        <th className="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase">For</th>
-                                        <th className="px-3 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Actions</th>
+                                        <th>S.No</th>
+                                        <th>Name</th>
+                                        <th>Date</th>
+                                        <th>For</th>
+                                        <th className="actions">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y">
+                                <tbody>
                                     {holidays.map((h, idx) => (
-                                        <tr key={h.id} className="hover:bg-gray-50">
-                                            <td className="px-3 py-3 text-gray-600">{idx + 1}</td>
-                                            <td className="px-3 py-3">
-                                                <div className="font-medium text-gray-800">{h.title}</div>
-                                                {h.description && <div className="text-xs text-gray-400 mt-0.5">{h.description}</div>}
+                                        <tr key={h.id}>
+                                            <td data-label="S.No" className="text-neutral-500">{idx + 1}</td>
+                                            <td data-label="Name" data-primary>
+                                                <div className="min-w-0">
+                                                    <div className="font-medium text-neutral-900">{h.title}</div>
+                                                    {h.description && <div className="mt-0.5 text-xs font-normal text-neutral-500">{h.description}</div>}
+                                                </div>
                                             </td>
-                                            <td className="px-3 py-3 text-gray-600 text-xs">
-                                                {formatDate(h.start_date)}
-                                                {h.start_date !== h.end_date && (
-                                                    <> – {formatDate(h.end_date)}</>
-                                                )}
+                                            <td data-label="Date" className="text-[13px] text-neutral-600 sm:whitespace-nowrap">
+                                                <span>
+                                                    {formatDate(h.start_date)}
+                                                    {h.start_date !== h.end_date && (
+                                                        <> – {formatDate(h.end_date)}</>
+                                                    )}
+                                                </span>
                                             </td>
-                                            <td className="px-3 py-3">
-                                                <span className={`inline-flex text-xs font-medium px-2 py-0.5 rounded-full ${h.holiday_for === 'All' ? 'bg-blue-50 text-blue-700'
-                                                    : h.holiday_for === 'StudentOnly' ? 'bg-green-50 text-green-700'
-                                                        : 'bg-orange-50 text-orange-700'
+                                            <td data-label="For">
+                                                <span className={`badge ${h.holiday_for === 'All' ? 'badge-primary'
+                                                    : h.holiday_for === 'StudentOnly' ? 'badge-success'
+                                                        : 'badge-warning'
                                                     }`}>
                                                     {h.holiday_for === 'All' ? 'All' : h.holiday_for === 'StudentOnly' ? 'Students' : 'Staff'}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-3 text-center">
-                                                <div className="flex items-center justify-center gap-1">
+                                            <td className="actions">
+                                                <div className="flex items-center justify-end gap-1">
                                                     <button
                                                         onClick={() => handleEdit(h)}
-                                                        className="text-blue-500 hover:text-blue-700 hover:bg-blue-50 p-1.5 rounded transition-colors"
+                                                        className="btn-icon text-primary-600 hover:bg-primary-50 hover:text-primary-700"
                                                         title="Edit"
+                                                        aria-label={`Edit holiday ${h.title}`}
                                                     >
-                                                        <Edit2 size={15} />
+                                                        <Edit2 size={15} aria-hidden="true" />
                                                     </button>
                                                     <button
                                                         onClick={() => handleDelete(h.id)}
-                                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors"
+                                                        className="btn-icon text-danger-600 hover:bg-danger-50 hover:text-danger-700"
                                                         title="Delete"
+                                                        aria-label={`Delete holiday ${h.title}`}
                                                     >
-                                                        <Trash2 size={15} />
+                                                        <Trash2 size={15} aria-hidden="true" />
                                                     </button>
                                                 </div>
                                             </td>
@@ -787,111 +829,116 @@ const Configuration: React.FC<ConfigurationProps> = ({ navigateTo }) => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 flex flex-col">
+        <div className="page">
             {/* Header */}
-            <div className="bg-white border-b sticky top-0 z-10">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="flex justify-between items-center h-16">
-                        <div className="flex items-center gap-4">
-                            <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                                <span className="p-1 bg-violet-100 rounded text-violet-600">
-                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    </svg>
-                                </span>
-                                Configuration Management
-                                <span className="text-sm font-normal text-violet-600 ml-2 cursor-pointer hover:underline">Get Help</span>
-                            </h1>
-                        </div>
-                        <div className="flex items-center space-x-2">
-                            <NavDropdown
-                                title="Masters"
-                                isActive={activeTab === 'masters'}
-                                items={[
-                                    { label: "Departments", onClick: () => handleMastersClick("Departments") },
-                                    { label: "Designations", onClick: () => handleMastersClick("Designations") },
-                                    { label: "Week-off Policy", onClick: () => handleMastersClick("Week-off Policy") },
-                                    { label: "Holiday Policy", onClick: () => handleMastersClick("Holiday Policy") },
-                                ]}
-                            />
-                            <button
-                                onClick={() => { setActiveTab('settings'); setActiveMaster(null); }}
-                                className={`px-3 py-2 text-sm font-medium border rounded transition-colors ${activeTab === 'settings' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'text-violet-600 border-transparent hover:bg-violet-50'}`}
-                            >
-                                Setting
-                            </button>
-                            <button
-                                onClick={() => { setActiveTab('academic-year'); setActiveMaster(null); }}
-                                className={`px-3 py-2 text-sm font-medium border rounded transition-colors ${activeTab === 'academic-year' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'text-violet-600 border-transparent hover:bg-violet-50'}`}
-                            >
-                                Academic Year
-                            </button>
-                            <button
-                                onClick={() => { setActiveTab('export-data'); setActiveMaster(null); }}
-                                className={`px-3 py-2 text-sm font-medium border rounded transition-colors ${activeTab === 'export-data' ? 'bg-violet-50 text-violet-700 border-violet-200' : 'text-violet-600 border-transparent hover:bg-violet-50'}`}
-                            >
-                                Export Data From Old Academic Year
-                            </button>
-                        </div>
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </span>
+                    <div className="min-w-0">
+                        <h1 className="page-title">Configuration Management</h1>
+                        <p className="page-subtitle">Masters, settings and academic year options</p>
                     </div>
+                </div>
+                <span className="text-sm font-medium text-primary-700">Get Help</span>
+            </div>
+
+            {/* Section tabs: the Masters menu sits outside the scrolling strip so its popover is not clipped */}
+            <div className="mb-4 flex items-end border-b border-neutral-200">
+                <NavDropdown
+                    title="Masters"
+                    isActive={activeTab === 'masters'}
+                    items={[
+                        { label: "Departments", onClick: () => handleMastersClick("Departments") },
+                        { label: "Designations", onClick: () => handleMastersClick("Designations") },
+                        { label: "Week-off Policy", onClick: () => handleMastersClick("Week-off Policy") },
+                        { label: "Holiday Policy", onClick: () => handleMastersClick("Holiday Policy") },
+                    ]}
+                />
+                <div className="tabs min-w-0 flex-1 border-b-0 pb-px">
+                    <button
+                        type="button"
+                        aria-pressed={activeTab === 'settings'}
+                        onClick={() => { setActiveTab('settings'); setActiveMaster(null); }}
+                        className={`tab ${activeTab === 'settings' ? 'tab-active' : ''}`}
+                    >
+                        Setting
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={activeTab === 'academic-year'}
+                        onClick={() => { setActiveTab('academic-year'); setActiveMaster(null); }}
+                        className={`tab ${activeTab === 'academic-year' ? 'tab-active' : ''}`}
+                    >
+                        Academic Year
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={activeTab === 'export-data'}
+                        onClick={() => { setActiveTab('export-data'); setActiveMaster(null); }}
+                        className={`tab ${activeTab === 'export-data' ? 'tab-active' : ''}`}
+                    >
+                        Export Data From Old Academic Year
+                    </button>
                 </div>
             </div>
 
             {/* Main Content Area */}
-            <div className="flex-1 max-w-7xl mx-auto w-full p-6">
-                <div className="bg-white rounded-lg shadow min-h-[500px] p-6">
+            <div className="card card-body">
 
-                    {/* Masters Tab */}
-                    {activeTab === 'masters' && !activeMaster && (
-                        <div className="text-center text-gray-500 mt-20">
-                            <h2 className="text-xl font-semibold text-gray-700">Masters Configuration</h2>
-                            <p className="mt-2">Select a master from the dropdown to configure.</p>
-                        </div>
-                    )}
+                {/* Masters Tab */}
+                {activeTab === 'masters' && !activeMaster && (
+                    <EmptyState
+                        title="Masters Configuration"
+                        description="Select a master from the dropdown to configure."
+                    />
+                )}
 
-                    {activeTab === 'masters' && activeMaster === 'Week-off Policy' && (
-                        <WeekoffPolicy branches={branches} />
-                    )}
+                {activeTab === 'masters' && activeMaster === 'Week-off Policy' && (
+                    <WeekoffPolicy branches={branches} />
+                )}
 
-                    {activeTab === 'masters' && activeMaster === 'Holiday Policy' && (
-                        <HolidayPolicy branches={branches} />
-                    )}
+                {activeTab === 'masters' && activeMaster === 'Holiday Policy' && (
+                    <HolidayPolicy branches={branches} />
+                )}
 
-                    {activeTab === 'masters' && activeMaster === 'Departments' && (
-                        <div className="text-center text-gray-500 mt-20">
-                            <h2 className="text-xl font-semibold text-gray-700">Departments</h2>
-                            <p className="mt-2">Department management coming soon.</p>
-                        </div>
-                    )}
+                {activeTab === 'masters' && activeMaster === 'Departments' && (
+                    <EmptyState
+                        title="Departments"
+                        description="Department management coming soon."
+                    />
+                )}
 
-                    {activeTab === 'masters' && activeMaster === 'Designations' && (
-                        <div className="text-center text-gray-500 mt-20">
-                            <h2 className="text-xl font-semibold text-gray-700">Designations</h2>
-                            <p className="mt-2">Designation management coming soon.</p>
-                        </div>
-                    )}
+                {activeTab === 'masters' && activeMaster === 'Designations' && (
+                    <EmptyState
+                        title="Designations"
+                        description="Designation management coming soon."
+                    />
+                )}
 
-                    {/* Other Tabs */}
-                    {activeTab === 'settings' && (
-                        <div className="text-center text-gray-500 mt-20">
-                            <h2 className="text-xl font-semibold text-gray-700">System Settings</h2>
-                            <p className="mt-2">General system configuration options will appear here.</p>
-                        </div>
-                    )}
-                    {activeTab === 'academic-year' && (
-                        <div className="text-center text-gray-500 mt-20">
-                            <h2 className="text-xl font-semibold text-gray-700">Academic Year Settings</h2>
-                            <p className="mt-2">Manage academic years here.</p>
-                        </div>
-                    )}
-                    {activeTab === 'export-data' && (
-                        <div className="text-center text-gray-500 mt-20">
-                            <h2 className="text-xl font-semibold text-gray-700">Export Data</h2>
-                            <p className="mt-2">Export data from previous academic years.</p>
-                        </div>
-                    )}
-                </div>
+                {/* Other Tabs */}
+                {activeTab === 'settings' && (
+                    <EmptyState
+                        title="System Settings"
+                        description="General system configuration options will appear here."
+                    />
+                )}
+                {activeTab === 'academic-year' && (
+                    <EmptyState
+                        title="Academic Year Settings"
+                        description="Manage academic years here."
+                    />
+                )}
+                {activeTab === 'export-data' && (
+                    <EmptyState
+                        title="Export Data"
+                        description="Export data from previous academic years."
+                    />
+                )}
             </div>
         </div>
     );

@@ -114,7 +114,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
   }
 
   const {
-    student, academicPerformance, DeeniyathData, nonScholasticData, attendance,
+    student, academicPerformance, DeeniyathData, nonScholasticData, customCategoryData, attendance,
     teacherRemark, gradingScales,
   } = data;
 
@@ -175,6 +175,20 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
     .sort((a, b) => (a.subject_order ?? 999) - (b.subject_order ?? 999));
   const nsTotal = nsAll.find(n => n.subject === 'Total/Grade');
   const nsRows = nsTotal ? [...nsSorted, nsTotal] : nsSorted;
+
+  // Non-Scholastic, then one section per category the school created itself (same table)
+  const sortSection = (rows: typeof nsAll) => {
+    const subjects = rows.filter(n => n.subject && n.subject !== 'Total/Grade')
+      .sort((a, b) => (a.subject_order ?? 999) - (b.subject_order ?? 999));
+    const total = rows.find(n => n.subject === 'Total/Grade');
+    return total ? [...subjects, total] : subjects;
+  };
+  const extraSections = [
+    ...(nsSorted.length > 0 ? [{ title: 'Non-Scholastic', rows: nsRows }] : []),
+    ...(customCategoryData ?? [])
+      .map(s => ({ title: s.category, rows: sortSection(s.rows ?? []) }))
+      .filter(s => s.rows.some(r => r.subject !== 'Total/Grade')),
+  ];
 
   // Marks
   const totalMarks = acadTotal?.totalMarks ?? acadSubjects.reduce((s, a) => s + a.totalMarks, 0);
@@ -418,10 +432,10 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
           ROW 3 — Deeniyath Table + Bar Chart (only if has subjects)
       ══════════════════════════════════════════════════════════════ */}
 
-            {nsSorted.length > 0 && (
-        <div style={{ borderBottom: `1px solid ${COLOR.border}` }}>
+            {extraSections.map(section => (
+        <div key={section.title} style={{ borderBottom: `1px solid ${COLOR.border}` }}>
           <div style={sectionHdr(COLOR.gold)}>
-            <Dot color="#fde68a" /> Non-Scholastic
+            <Dot color="#fde68a" /> {section.title}
           </div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
             <thead>
@@ -432,7 +446,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
               </tr>
             </thead>
             <tbody>
-              {nsRows.map((n, i) => {
+              {section.rows.map((n, i) => {
                 const isTotal = n.subject === 'Total/Grade';
                 return (
                   <tr key={i} style={{
@@ -460,7 +474,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
             </tbody>
           </table>
         </div>
-      )}
+      ))}
       {deeniyathSubjects.length > 0 && (
         <div style={{
           display: 'grid', gridTemplateColumns: '1fr 1fr',

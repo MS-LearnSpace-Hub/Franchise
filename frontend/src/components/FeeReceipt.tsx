@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 import ReceiptLogo from '../images/Receiptlogo.png';
 import api from '../api';
+import { notify, useDialogBehaviour } from '../ui';
 
 interface FeeReceiptProps {
   onClose: () => void;
@@ -204,7 +206,7 @@ const FeeReceipt: React.FC<FeeReceiptProps> = ({ onClose, receiptData }) => {
 
     const printWindow = window.open('', '', 'height=800,width=800');
     if (!printWindow) {
-      alert('Could not open print window.');
+      notify('Could not open print window.', 'error');
       return;
     }
 
@@ -274,6 +276,10 @@ const FeeReceipt: React.FC<FeeReceiptProps> = ({ onClose, receiptData }) => {
 
   const [branches, setBranches] = useState<any[]>([]);
 
+  // Dialog chrome only: focus trap + Escape closes (same as the Close button).
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogBehaviour(panelRef, true, onClose);
+
   useEffect(() => {
     let isMounted = true;
     api.get('/branches')
@@ -299,17 +305,34 @@ const FeeReceipt: React.FC<FeeReceiptProps> = ({ onClose, receiptData }) => {
   const schoolName = matchingBranch?.school_name || "MS LearnSpace";
   const resolvedLogo = schoolLogo;
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
-      <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="printable-receipt">
-          {/* We use the Template Component for the main display (Single Copy) */}
-          <ReceiptTemplate data={receiptData} copyType="Student Copy" logo={resolvedLogo} schoolName={schoolName} />
-          {/* Note: The user sees 'Student Copy' on screen. When printing, we manipulate HTML to show both. */}
+    <div className="modal-overlay">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Fee Receipt"
+        tabIndex={-1}
+        className="modal-panel modal-panel-md outline-none"
+      >
+        <div className="modal-header no-print">
+          <h2 className="modal-title">Fee Receipt</h2>
+          <button type="button" onClick={onClose} className="btn-icon -mr-1.5 -mt-1" aria-label="Close receipt">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
 
-        <div className="p-6 pt-0 flex justify-end space-x-4 no-print">
-          <button onClick={onClose} className="px-6 py-2 text-sm font-semibold text-gray-700 bg-gray-100 border border-gray-300 rounded-md hover:bg-gray-200">Close</button>
-          <button onClick={handlePrint} className="px-6 py-2 text-sm font-semibold text-white bg-violet-700 rounded-md hover:bg-violet-800">Print</button>
+        {/* The receipt keeps its document layout; on narrow screens it scrolls sideways instead of reflowing. */}
+        <div className="modal-body overflow-x-auto p-0 sm:p-0">
+          <div className="printable-receipt min-w-[36rem]">
+            {/* We use the Template Component for the main display (Single Copy) */}
+            <ReceiptTemplate data={receiptData} copyType="Student Copy" logo={resolvedLogo} schoolName={schoolName} />
+            {/* Note: The user sees 'Student Copy' on screen. When printing, we manipulate HTML to show both. */}
+          </div>
+        </div>
+
+        <div className="modal-footer no-print">
+          <button type="button" onClick={onClose} className="btn btn-secondary">Close</button>
+          <button type="button" onClick={handlePrint} className="btn btn-primary">Print</button>
         </div>
       </div>
     </div>

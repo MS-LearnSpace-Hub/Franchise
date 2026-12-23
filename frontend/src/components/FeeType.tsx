@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
 import axios from "axios";
+import { Check, ChevronDown, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
+import { EmptyState, notify, confirmDialog } from '../ui';
 
 interface FeeType {
     id?: number;
@@ -129,10 +131,10 @@ const FeeTypeManagement: React.FC = () => {
 
             if (editingId) {
                 await api.put(`/fee-types/${editingId}`, payload);
-                alert("Fee Type updated successfully.");
+                notify("Fee Type updated successfully.", 'success');
             } else {
                 await api.post("/fee-types", payload);
-                alert("Fee Type created successfully.");
+                notify("Fee Type created successfully.", 'success');
             }
 
             resetForm();
@@ -152,7 +154,7 @@ const FeeTypeManagement: React.FC = () => {
                 errorMessage = error.message;
             }
 
-            alert(errorMessage);
+            notify(errorMessage, 'error');
         }
     };
     const handleEdit = (feeType: FeeType) => {
@@ -162,13 +164,13 @@ const FeeTypeManagement: React.FC = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (window.confirm('Are you sure you want to delete this fee type?')) {
+        if (await confirmDialog('Are you sure you want to delete this fee type?')) {
             try {
                 await api.delete(`/fee-types/${id}`);
                 fetchFeeTypes();
             } catch (error) {
                 console.error('Error deleting fee type:', error);
-                alert('Error deleting fee type. Please try again.');
+                notify('Error deleting fee type. Please try again.', 'error');
             }
         }
     };
@@ -202,7 +204,7 @@ const FeeTypeManagement: React.FC = () => {
 
     const handleCopy = async () => {
         if (copyTargets.size === 0) {
-            alert("Please select at least one branch to copy to.");
+            notify("Please select at least one branch to copy to.", 'warning');
             return;
         }
 
@@ -217,12 +219,12 @@ const FeeTypeManagement: React.FC = () => {
                 target_branch_ids: Array.from(copyTargets),
                 academic_year: localStorage.getItem('academicYear') || ''
             });
-            alert("Fee Types copied successfully!");
+            notify("Fee Types copied successfully!", 'success');
             setCopyTargets(new Set());
             setIsCopyDropdownOpen(false);
         } catch (error: any) {
             console.error("Copy failed", error);
-            alert(error.response?.data?.error || "Failed to copy fee types.");
+            notify(error.response?.data?.error || "Failed to copy fee types.", 'error');
         } finally {
             setCopying(false);
         }
@@ -242,111 +244,122 @@ const FeeTypeManagement: React.FC = () => {
     const isSpecificBranch = currentBranch && currentBranch !== 'All' && currentBranch !== 'All Branches';
 
     return (
-        <div className="container mx-auto p-6">
+        <div className="space-y-4">
             {/* Header */}
-            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-                <div className="flex justify-between items-center">
-                    <h2 className="text-2xl font-bold text-gray-800">Fee Types</h2>
-                    <div className="flex gap-2">
-                        {/* Copy Button */}
-                        {isSpecificBranch && (
-                            <div className="relative" ref={copyDropdownRef}>
-                                <button
-                                    className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 flex items-center gap-2 shadow-sm"
-                                    onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
-                                >
-                                    <span>Copy to Branches</span>
-                                    <span className="text-xs">▼</span>
-                                </button>
-                                {isCopyDropdownOpen && (
-                                    <div className="absolute top-12 right-0 w-80 bg-white border shadow-xl rounded z-50 p-2 max-h-96 overflow-y-auto">
-                                        <div className="mb-2 text-sm font-semibold text-gray-700 pb-2 border-b">
-                                            Select Target Branches
-                                        </div>
-                                        {Object.keys(branchesByLocation).length === 0 ? (
-                                            <div className="text-gray-500 text-sm p-4 text-center">No other branches available</div>
-                                        ) : (
-                                            Object.keys(branchesByLocation).map(loc => (
-                                                <div key={loc} className="mb-1">
-                                                    <div className="text-sm font-bold text-gray-900 px-3 py-2 bg-gray-50 border-b border-gray-100">
-                                                        {loc}
-                                                    </div>
-                                                    <div className="py-1">
-                                                        {branchesByLocation[loc].map(b => (
-                                                            <label key={b.id} className="flex items-center gap-3 px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors pl-6">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={copyTargets.has(String(b.id))}
-                                                                    onChange={() => toggleCopyTarget(String(b.id))}
-                                                                    className="w-4 h-4 accent-blue-600 rounded border-gray-300"
-                                                                />
-                                                                <span className="text-sm text-gray-700">{b.name}</span>
-                                                            </label>
-                                                        ))}
-                                                    </div>
-                                                </div>
-                                            ))
-                                        )}
-                                        <div className="mt-2 pt-2 border-t flex justify-between items-center sticky bottom-0 bg-white">
-                                            <span className="text-xs text-gray-500">{copyTargets.size} selected</span>
-                                            <button
-                                                onClick={handleCopy}
-                                                disabled={copying || copyTargets.size === 0}
-                                                className={`px-3 py-1 text-xs text-white rounded ${copying || copyTargets.size === 0 ? 'bg-gray-400' : 'bg-green-600 hover:bg-green-700'}`}
-                                            >
-                                                {copying ? "Copying..." : "Confirm Copy"}
-                                            </button>
-                                        </div>
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h1 className="page-title">Fee Types</h1>
+                    <p className="page-subtitle">Define the fee heads used in fee structures and receipts.</p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                    {/* Copy Button */}
+                    {isSpecificBranch && (
+                        <div className="relative" ref={copyDropdownRef}>
+                            <button
+                                type="button"
+                                className="btn btn-secondary w-full sm:w-auto"
+                                aria-haspopup="dialog"
+                                aria-expanded={isCopyDropdownOpen}
+                                onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
+                            >
+                                <Copy className="h-4 w-4" aria-hidden="true" />
+                                <span>Copy to Branches</span>
+                                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            {isCopyDropdownOpen && (
+                                <div className="menu absolute left-0 top-full mt-1.5 max-h-96 w-full overflow-y-auto p-2 sm:left-auto sm:right-0 sm:w-80">
+                                    <div className="mb-2 border-b border-neutral-200 pb-2 text-sm font-semibold text-neutral-700">
+                                        Select Target Branches
                                     </div>
-                                )}
-                            </div>
-                        )}
+                                    {Object.keys(branchesByLocation).length === 0 ? (
+                                        <div className="p-4 text-center text-sm text-neutral-500">No other branches available</div>
+                                    ) : (
+                                        Object.keys(branchesByLocation).map(loc => (
+                                            <div key={loc} className="mb-1">
+                                                <div className="rounded bg-neutral-50 px-3 py-2 text-sm font-semibold text-neutral-900">
+                                                    {loc}
+                                                </div>
+                                                <div className="py-1">
+                                                    {branchesByLocation[loc].map(b => (
+                                                        <label key={b.id} className="flex min-h-[2.25rem] cursor-pointer items-center gap-3 rounded px-4 py-2 pl-6 transition-colors hover:bg-primary-50">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={copyTargets.has(String(b.id))}
+                                                                onChange={() => toggleCopyTarget(String(b.id))}
+                                                                className="h-4 w-4 rounded border-neutral-300 accent-primary-600"
+                                                            />
+                                                            <span className="text-sm text-neutral-700">{b.name}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ))
+                                    )}
+                                    <div className="sticky bottom-0 mt-2 flex items-center justify-between gap-2 border-t border-neutral-200 bg-white pt-2">
+                                        <span className="text-xs text-neutral-500">{copyTargets.size} selected</span>
+                                        <button
+                                            type="button"
+                                            onClick={handleCopy}
+                                            disabled={copying || copyTargets.size === 0}
+                                            className="btn btn-primary btn-sm"
+                                        >
+                                            {copying ? "Copying..." : "Confirm Copy"}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
-                        <button
-                            onClick={() => setShowForm(!showForm)}
-                            className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-md flex items-center gap-2"
-                        >
-                            <span>⊕</span> Add New Fee Type
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setShowForm(!showForm)}
+                        className="btn btn-primary w-full sm:w-auto"
+                    >
+                        <Plus className="h-4 w-4" aria-hidden="true" /> Add New Fee Type
+                    </button>
                 </div>
             </div>
 
             {/* Add/Edit Form */}
             {showForm && (
-                <div className="bg-white rounded-lg shadow-md p-6 mb-6">
-                    <h3 className="text-xl font-semibold text-gray-800 mb-4">
-                        {editingId ? 'Edit Fee Type' : 'Add New Fee Type'}
-                    </h3>
+                <div className="card">
+                    <div className="card-header">
+                        <h2 className="section-title">
+                            {editingId ? 'Edit Fee Type' : 'Add New Fee Type'}
+                        </h2>
+                    </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <form onSubmit={handleSubmit} className="card-body space-y-4">
+                        <div className="form-grid">
                             {/* Fee Type */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Fee Type <span className="text-red-500">*</span>
+                                <label htmlFor="ft-fee-type" className="label label-required">
+                                    Fee Type
                                 </label>
                                 <input
+                                    id="ft-fee-type"
                                     type="text"
                                     name="fee_type"
                                     value={formData.fee_type}
                                     onChange={handleInputChange}
                                     required
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500"
+                                    className="input"
                                     placeholder="e.g., Transport Fee"
                                 />
                             </div>
 
                             {/* Fee Category */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="ft-category" className="label">
                                     Fee Category
                                 </label>
                                 <select
+                                    id="ft-category"
                                     name="category"
                                     value={formData.category}
                                     onChange={handleInputChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500"
+                                    className="select"
                                 >
                                     <option value="">Select Fee category</option>
                                     <option value="Academic">Academic</option>
@@ -363,42 +376,45 @@ const FeeTypeManagement: React.FC = () => {
 
                             {/* Branch Selection */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="ft-branch" className="label">
                                     Branch
                                 </label>
                                 <input
+                                    id="ft-branch"
                                     type="text"
                                     name="branch"
                                     value={formData.branch}
                                     readOnly
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed"
+                                    className="input cursor-not-allowed bg-neutral-100"
                                 />
                             </div>
 
                             {/* Academic Year Selection */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="ft-academic-year" className="label">
                                     Academic Year
                                 </label>
                                 <input
+                                    id="ft-academic-year"
                                     type="text"
                                     name="academic_year"
                                     value={formData.academic_year}
                                     readOnly
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed"
+                                    className="input cursor-not-allowed bg-neutral-100"
                                 />
                             </div>
 
                             {/* Fee Type Group */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="ft-group" className="label">
                                     Fee Type Group
                                 </label>
                                 <select
+                                    id="ft-group"
                                     name="fee_type_group"
                                     value={formData.fee_type_group}
                                     onChange={handleInputChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500"
+                                    className="select"
                                 >
                                     <option value="">Select Fee Type Group</option>
                                     <option value="Standard">Standard</option>
@@ -408,29 +424,31 @@ const FeeTypeManagement: React.FC = () => {
 
                             {/* Display Name */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="ft-display-name" className="label">
                                     Display Name
                                 </label>
                                 <input
+                                    id="ft-display-name"
                                     type="text"
                                     name="display_name"
                                     value={formData.display_name}
                                     onChange={handleInputChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500"
+                                    className="input"
                                     placeholder="Display name for receipts"
                                 />
                             </div>
 
                             {/* Type */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="ft-type" className="label">
                                     Type
                                 </label>
                                 <select
+                                    id="ft-type"
                                     name="type"
                                     value={formData.type}
                                     onChange={handleInputChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500"
+                                    className="select"
                                 >
                                     <option value="Installment">Installment</option>
                                     <option value="One-Time">One-Time</option>
@@ -439,49 +457,50 @@ const FeeTypeManagement: React.FC = () => {
                         </div>
 
                         {/* Is Fee Refundable Checkbox */}
-                        <div className="flex items-center">
+                        <div className="flex min-h-[2.25rem] items-center">
                             <input
                                 type="checkbox"
                                 name="is_refundable"
                                 id="is_refundable"
                                 checked={formData.is_refundable}
                                 onChange={handleInputChange}
-                                className="w-4 h-4 text-violet-600 border-gray-300 rounded focus:ring-violet-500"
+                                className="h-4 w-4 rounded border-neutral-300 accent-primary-600"
                             />
-                            <label htmlFor="is_refundable" className="ml-2 text-sm text-gray-700">
+                            <label htmlFor="is_refundable" className="ml-2 text-sm text-neutral-700">
                                 Is Fee Refundable?
                             </label>
                         </div>
 
                         {/* Description */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                            <label htmlFor="ft-description" className="label">
                                 Description
                             </label>
                             <textarea
+                                id="ft-description"
                                 name="description"
                                 value={formData.description}
                                 onChange={handleInputChange}
                                 rows={3}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-500"
+                                className="textarea"
                                 placeholder="Optional description"
                             />
                         </div>
 
                         {/* Form Buttons */}
-                        <div className="flex justify-end gap-3">
+                        <div className="form-actions">
                             <button
                                 type="button"
                                 onClick={resetForm}
-                                className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+                                className="btn btn-secondary"
                             >
                                 Reset
                             </button>
                             <button
                                 type="submit"
-                                className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-md"
+                                className="btn btn-primary"
                             >
-                                ✓ Save Fee Type
+                                <Check className="h-4 w-4" aria-hidden="true" /> Save Fee Type
                             </button>
                         </div>
                     </form>
@@ -489,102 +508,89 @@ const FeeTypeManagement: React.FC = () => {
             )}
 
             {/* Fee Types Table */}
-            <div className="bg-white rounded-lg shadow-md overflow-hidden">
-                <div className="overflow-x-auto">
-                    <table className="w-full">
-                        <thead className="bg-gray-50 border-b">
+            <div className="table-wrap">
+                <table className="data-table table-stack">
+                    <thead>
+                        <tr>
+                            <th>Fee Type</th>
+                            <th>Branch</th>
+                            <th>Category</th>
+                            <th>Fee Type Group</th>
+                            <th>Type</th>
+                            <th>Display Name</th>
+                            <th>Fee Refundable</th>
+                            <th className="actions">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {feeTypes.length === 0 ? (
                             <tr>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Fee Type
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Branch
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Category
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Fee Type Group
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Type
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Display Name
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Fee Refundable
-                                </th>
-                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Action
-                                </th>
+                                <td colSpan={8}>
+                                    <EmptyState
+                                        title="No fee types found"
+                                        description={'Click "Add New Fee Type" to create one.'}
+                                    />
+                                </td>
                             </tr>
-                        </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
-                            {feeTypes.length === 0 ? (
-                                <tr>
-                                    <td colSpan={8} className="px-6 py-4 text-center text-gray-500">
-                                        No fee types found. Click "Add New Fee Type" to create one.
+                        ) : (
+                            feeTypes.map((feeType) => (
+                                <tr key={feeType.id}>
+                                    <td data-label="Fee Type" data-primary className="font-medium text-neutral-900">
+                                        {feeType.fee_type}
+                                    </td>
+                                    <td data-label="Branch">
+                                        <span className={`badge ${!feeType.branch || feeType.branch === 'All'
+                                            ? 'badge-primary'
+                                            : 'badge-neutral'
+                                            }`}>
+                                            {feeType.branch || 'All'}
+                                        </span>
+                                    </td>
+                                    <td data-label="Category">
+                                        {feeType.category || '-'}
+                                    </td>
+                                    <td data-label="Fee Type Group">
+                                        {feeType.fee_type_group || '-'}
+                                    </td>
+                                    <td data-label="Type">
+                                        <span className="badge badge-neutral">
+                                            {feeType.type}
+                                        </span>
+                                    </td>
+                                    <td data-label="Display Name">
+                                        {feeType.display_name || '-'}
+                                    </td>
+                                    <td data-label="Fee Refundable">
+                                        <span className={`badge ${feeType.is_refundable
+                                            ? 'badge-success'
+                                            : 'badge-warning'
+                                            }`}>
+                                            {feeType.is_refundable ? 'Yes' : 'No'}
+                                        </span>
+                                    </td>
+                                    <td className="actions">
+                                        <div className="flex justify-end gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleEdit(feeType)}
+                                                className="btn btn-secondary btn-sm"
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => feeType.id && handleDelete(feeType.id)}
+                                                className="btn btn-danger-outline btn-sm"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
-                            ) : (
-                                feeTypes.map((feeType) => (
-                                    <tr key={feeType.id} className="hover:bg-gray-50">
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                                            {feeType.fee_type}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            <span className={`px-2 py-1 rounded-full text-xs ${!feeType.branch || feeType.branch === 'All'
-                                                ? 'bg-blue-100 text-blue-800'
-                                                : 'bg-gray-100 text-gray-800'
-                                                }`}>
-                                                {feeType.branch || 'All'}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {feeType.category || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {feeType.fee_type_group || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">
-                                                {feeType.type}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {feeType.display_name || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            <span className={`px-2 py-1 rounded-full text-xs ${feeType.is_refundable
-                                                ? 'bg-green-100 text-green-800'
-                                                : 'bg-orange-100 text-orange-800'
-                                                }`}>
-                                                {feeType.is_refundable ? 'Yes' : 'No'}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                            <div className="flex gap-2">
-                                                <button
-                                                    onClick={() => handleEdit(feeType)}
-                                                    className="text-blue-600 hover:text-blue-900 px-3 py-1 bg-blue-50 rounded"
-                                                >
-                                                    ✎ Edit
-                                                </button>
-                                                <button
-                                                    onClick={() => feeType.id && handleDelete(feeType.id)}
-                                                    className="text-red-600 hover:text-red-900 px-3 py-1 bg-red-50 rounded"
-                                                >
-                                                    🗑 Delete
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                            ))
+                        )}
+                    </tbody>
+                </table>
             </div>
         </div>
     );
