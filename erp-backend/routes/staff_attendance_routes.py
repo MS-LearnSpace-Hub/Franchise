@@ -34,7 +34,14 @@ def get_staff_attendance_summary(current_user):
     try:
         has_read_perm = has_permission(current_user, "hr.attendance.summary", "read")
         effective_role = get_effective_role_name(current_user)
-        is_hr = has_read_perm and effective_role in ["SuperAdmin", "Admin", "HR", "Principal", "Management"]
+        # Whoever may manage attendance (write access to this screen in Roles &
+        # Permissions) sees the staff in their scope, whatever the role is called.
+        # The named roles keep the access they always had. Everyone else sees
+        # only their own attendance.
+        can_manage = has_permission(current_user, "hr.attendance.summary", "write")
+        is_hr = has_read_perm and (
+            can_manage or effective_role in ["SuperAdmin", "Admin", "HR", "Principal", "Management"]
+        )
 
         query = AttendanceHead.query.join(StaffMaster)
         query = scope_query(query, StaffMaster)
