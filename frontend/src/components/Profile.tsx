@@ -305,30 +305,33 @@ const Profile: React.FC = () => {
     };
 
     return (
-        <div className="container mx-auto p-4 md:p-6">
-            <div className="mb-6">
-                <h4 className="text-xl font-semibold text-gray-700">CHANGE USERNAME/PASSWORD</h4>
+        <div className="page">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h1 className="page-title">Change Username / Password</h1>
+                    <p className="page-subtitle">Manage your sign-in details.</p>
+                </div>
             </div>
 
-            <div className="bg-white p-6 rounded-lg shadow-md">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
 
                     {/* ==================== CHANGE USERNAME FORM ==================== */}
                     <form onSubmit={(e) => e.preventDefault()}>
-                        <div className="space-y-4 border border-gray-200 p-6 rounded-lg h-full">
-                            <h3 className="text-lg font-semibold text-gray-800 border-b pb-2 mb-4">Change Username</h3>
+                        <div className="card card-body h-full space-y-4">
+                            <h2 className="section-title">Change Username</h2>
 
                             {usernameStatus.msg && (
-                                <div className={`p-3 rounded-md text-sm ${usernameStatus.type === 'success'
-                                    ? 'bg-green-50 border border-green-200 text-green-700'
-                                    : 'bg-red-50 border border-red-200 text-red-700'
-                                    }`}>
+                                <div
+                                    role={usernameStatus.type === 'success' ? 'status' : 'alert'}
+                                    className={`alert ${usernameStatus.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+                                >
                                     {usernameStatus.msg}
                                 </div>
                             )}
 
                             <div>
-                                <label htmlFor="txtuserName" className="block text-sm font-medium text-gray-700 mb-1">
+                                <label htmlFor="txtuserName" className="label">
                                     Username
                                 </label>
                                 <input
@@ -343,16 +346,16 @@ const Profile: React.FC = () => {
                                         setUsernameStatus({ type: '', msg: '' });
                                     }}
                                     // disabled={usernameLoading}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 disabled:bg-gray-100"
+                                    className="input disabled:bg-neutral-100"
                                 />
                             </div>
 
-                            <div className="flex items-center space-x-4">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <button
                                     type="button"
                                     onClick={handleSaveUsername}
                                     disabled={usernameLoading || username === originalUsername}
-                                    className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                                    className="btn btn-primary w-full sm:w-auto"
                                 >
                                     {usernameLoading ? 'Saving...' : 'Save'}
                                 </button>
@@ -360,7 +363,7 @@ const Profile: React.FC = () => {
                                     type="button"
                                     onClick={handleCancelUsername}
                                     disabled={usernameLoading || username === originalUsername}
-                                    className="bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300 focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                    className="btn btn-secondary w-full sm:w-auto"
                                 >
                                     Cancel
                                 </button>
@@ -370,27 +373,28 @@ const Profile: React.FC = () => {
 
                     {/* ==================== CHANGE PASSWORD FORM ==================== */}
                     <form onSubmit={(e) => e.preventDefault()}>
-                        <div className="space-y-4 border border-green-200 p-6 rounded-lg h-full">
-                            <h3 className="text-lg font-semibold text-gray-800 border-b pb-2 mb-4">Change Password</h3>
+                        <div className="card card-body h-full space-y-4">
+                            <h2 className="section-title">Change Password</h2>
 
                             {passwordStatus.msg && (
-                                <div className={`p-3 rounded-md text-sm ${passwordStatus.type === 'success'
-                                    ? 'bg-green-50 border border-green-200 text-green-700'
-                                    : 'bg-red-50 border border-red-200 text-red-700'
-                                    }`}>
+                                <div
+                                    role={passwordStatus.type === 'success' ? 'status' : 'alert'}
+                                    className={`alert ${passwordStatus.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+                                >
                                     {passwordStatus.msg}
                                 </div>
                             )}
 
                             <div className="grid grid-cols-1 gap-4">
                                 <div>
-                                    <label htmlFor="txtCurrentPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                                        Current Password <span className="text-red-500">*</span>
+                                    <label htmlFor="txtCurrentPassword" className="label label-required">
+                                        Current Password
                                     </label>
                                     <input
                                         type="password"
                                         id="txtCurrentPassword"
                                         name="txtCurrentPassword"
+                                        autoComplete="current-password"
                                         maxLength={99}
                                         value={currentPassword}
                                         onChange={(e) => {
@@ -399,17 +403,18 @@ const Profile: React.FC = () => {
                                         }}
                                         disabled={passwordLoading}
                                         placeholder="Enter current password"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 disabled:bg-gray-100"
+                                        className="input disabled:bg-neutral-100"
                                     />
                                 </div>
                                 <div>
-                                    <label htmlFor="txtNewPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                                        New Password <span className="text-red-500">*</span>
+                                    <label htmlFor="txtNewPassword" className="label label-required">
+                                        New Password
                                     </label>
                                     <input
                                         type="password"
                                         id="txtNewPassword"
                                         name="txtNewPassword"
+                                        autoComplete="new-password"
                                         maxLength={99}
                                         value={newPassword}
                                         onChange={(e) => {
@@ -418,17 +423,18 @@ const Profile: React.FC = () => {
                                         }}
                                         disabled={passwordLoading}
                                         placeholder="Enter new password"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 disabled:bg-gray-100"
+                                        className="input disabled:bg-neutral-100"
                                     />
                                 </div>
                                 <div>
-                                    <label htmlFor="txtConfirmPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                                        Confirm Password <span className="text-red-500">*</span>
+                                    <label htmlFor="txtConfirmPassword" className="label label-required">
+                                        Confirm Password
                                     </label>
                                     <input
                                         type="password"
                                         id="txtConfirmPassword"
                                         name="txtConfirmPassword"
+                                        autoComplete="new-password"
                                         maxLength={99}
                                         value={confirmPassword}
                                         onChange={(e) => {
@@ -437,17 +443,17 @@ const Profile: React.FC = () => {
                                         }}
                                         disabled={passwordLoading}
                                         placeholder="Confirm new password"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 disabled:bg-gray-100"
+                                        className="input disabled:bg-neutral-100"
                                     />
                                 </div>
                             </div>
 
-                            <div className="flex items-center space-x-4">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                 <button
                                     type="button"
                                     onClick={handleSavePassword}
                                     disabled={passwordLoading || (!newPassword && !confirmPassword)}
-                                    className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                                    className="btn btn-primary w-full sm:w-auto"
                                 >
                                     {passwordLoading ? 'Saving...' : 'Save Password'}
                                 </button>
@@ -455,7 +461,7 @@ const Profile: React.FC = () => {
                                     type="button"
                                     onClick={handleCancelPassword}
                                     disabled={passwordLoading || (!newPassword && !confirmPassword)}
-                                    className="bg-gray-200 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-300 focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                    className="btn btn-secondary w-full sm:w-auto"
                                 >
                                     Cancel
                                 </button>
@@ -467,66 +473,68 @@ const Profile: React.FC = () => {
 
                 {/* ==================== ADD USER SECTION (ADMIN ONLY) ==================== */}
                 {canManageUsers && (
-                    <div className="mt-8">
-                        <div className="bg-white p-6 rounded-lg shadow-md border border-blue-200">
-                            <h3 className="text-lg font-semibold text-gray-800 border-b pb-2 mb-4">
+                    <div>
+                        <div className="card card-body">
+                            <h2 className="section-title mb-4">
                                 Add New User
-                            </h3>
+                            </h2>
 
                             {addUserStatus.msg && (
-                                <div className={`p-4 mb-4 rounded-md ${addUserStatus.type === 'success'
-                                    ? 'bg-green-100 text-green-700 border border-green-200'
-                                    : 'bg-red-100 text-red-700 border border-red-200'
-                                    }`}>
+                                <div
+                                    role={addUserStatus.type === 'success' ? 'status' : 'alert'}
+                                    className={`alert mb-4 ${addUserStatus.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+                                >
                                     {addUserStatus.msg}
                                 </div>
                             )}
 
                             <form onSubmit={handleAddUser}>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <div className="form-grid">
 
                                     {/* Username */}
                                     <div>
-                                        <label htmlFor="newUserName" className="block text-sm font-medium text-gray-700 mb-1">
-                                            Username <span className="text-red-500">*</span>
+                                        <label htmlFor="newUserName" className="label label-required">
+                                            Username
                                         </label>
                                         <input
                                             type="text"
                                             id="newUserName"
+                                            autoComplete="off"
                                             value={newUserUsername}
                                             onChange={(e) => {
                                                 setNewUserUsername(e.target.value);
                                                 setAddUserStatus({ type: '', msg: '' });
                                             }}
                                             disabled={addUserLoading}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                                            className="input disabled:bg-neutral-100"
                                             placeholder="Enter username"
                                         />
                                     </div>
 
                                     {/* Password */}
                                     <div>
-                                        <label htmlFor="newUserPassword" className="block text-sm font-medium text-gray-700 mb-1">
-                                            Password <span className="text-red-500">*</span>
+                                        <label htmlFor="newUserPassword" className="label label-required">
+                                            Password
                                         </label>
                                         <input
                                             type="password"
                                             id="newUserPassword"
+                                            autoComplete="new-password"
                                             value={newUserPassword}
                                             onChange={(e) => {
                                                 setNewUserPassword(e.target.value);
                                                 setAddUserStatus({ type: '', msg: '' });
                                             }}
                                             disabled={addUserLoading}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                                            className="input disabled:bg-neutral-100"
                                             placeholder="Enter password (min 8 chars)"
                                         />
                                     </div>
 
                                     {/* Email */}
                                     <div>
-                                        <label htmlFor="newUserEmail" className="block text-sm font-medium text-gray-700 mb-1">
-                                            Email <span className="text-red-500">*</span>
+                                        <label htmlFor="newUserEmail" className="label label-required">
+                                            Email
                                         </label>
                                         <input
                                             type="email"
@@ -537,63 +545,63 @@ const Profile: React.FC = () => {
                                                 setAddUserStatus({ type: '', msg: '' });
                                             }}
                                             disabled={addUserLoading}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                                            className="input disabled:bg-neutral-100"
                                             placeholder="Enter user email"
                                         />
                                     </div>
 
                                     {/* Branch Selection */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Allowed Branches <span className="text-red-500">*</span>
-                                        </label>
-                                        <div className="border border-gray-300 rounded-md p-2 h-40 overflow-y-auto bg-white">
+                                    <div role="group" aria-labelledby="newUserBranchesLabel">
+                                        <span id="newUserBranchesLabel" className="label label-required">
+                                            Allowed Branches
+                                        </span>
+                                        <div className="h-40 overflow-y-auto rounded-md border border-neutral-300 bg-white p-1.5">
                                             {/* All Branches Option */}
-                                            <div className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded">
+                                            <div className="flex min-h-[2.25rem] items-center gap-2 rounded px-2 py-1.5 hover:bg-neutral-50">
                                                 <input
                                                     type="checkbox"
                                                     id="branch-all"
                                                     checked={selectedBranches.includes('All')}
                                                     onChange={() => handleBranchToggle('All')}
                                                     disabled={addUserLoading || isBranchLocked}
-                                                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                                    className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                                                 />
-                                                <label htmlFor="branch-all" className="text-sm font-medium text-gray-700">
+                                                <label htmlFor="branch-all" className="min-w-0 flex-1 break-words text-sm font-medium text-neutral-700">
                                                     All Branches
                                                 </label>
                                             </div>
 
-                                            <hr className="my-1" />
+                                            <hr className="my-1 border-neutral-200" />
 
                                             {/* Individual Branches */}
                                             {availableBranches.map((b) => (
-                                                <div key={b.branch_code} className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded">
+                                                <div key={b.branch_code} className="flex min-h-[2.25rem] items-center gap-2 rounded px-2 py-1.5 hover:bg-neutral-50">
                                                     <input
                                                         type="checkbox"
                                                         id={`branch-${b.branch_code}`}
                                                         checked={selectedBranches.includes(b.branch_code)}
                                                         onChange={() => handleBranchToggle(b.branch_code)}
                                                         disabled={addUserLoading || isBranchLocked || selectedBranches.includes('All')}
-                                                        className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                                        className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                                                     />
-                                                    <label htmlFor={`branch-${b.branch_code}`} className="text-sm text-gray-700">
+                                                    <label htmlFor={`branch-${b.branch_code}`} className="min-w-0 flex-1 break-words text-sm text-neutral-700">
                                                         {b.branch_name}
                                                     </label>
                                                 </div>
                                             ))}
 
                                             {availableBranches.length === 0 && (
-                                                <p className="text-sm text-gray-500 p-2">No branches available</p>
+                                                <p className="p-2 text-sm text-neutral-500">No branches available</p>
                                             )}
                                         </div>
-                                        <p className="text-xs text-gray-500 mt-1">
+                                        <p className="field-hint break-words">
                                             Selected: {selectedBranches.length === 0 ? 'None' : selectedBranches.join(', ')}
                                         </p>
                                     </div>
 
                                     {/* Location (Auto-filled) */}
                                     <div>
-                                        <label htmlFor="newUserLocation" className="block text-sm font-medium text-gray-700 mb-1">
+                                        <label htmlFor="newUserLocation" className="label">
                                             Location
                                         </label>
                                         <input
@@ -602,16 +610,16 @@ const Profile: React.FC = () => {
                                             value={newUserLocation}
                                             onChange={(e) => setNewUserLocation(e.target.value)}
                                             disabled={addUserLoading}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 bg-gray-50"
+                                            className="input bg-neutral-50 disabled:bg-neutral-100"
                                             placeholder="Auto-filled from branch"
                                             readOnly
                                         />
-                                        <p className="text-xs text-gray-500 mt-1">Auto-filled based on branch selection</p>
+                                        <p className="field-hint">Auto-filled based on branch selection</p>
                                     </div>
 
                                     {/* Role */}
                                     <div>
-                                        <label htmlFor="newUserRole" className="block text-sm font-medium text-gray-700 mb-1">
+                                        <label htmlFor="newUserRole" className="label">
                                             Role
                                         </label>
                                         <select
@@ -619,7 +627,7 @@ const Profile: React.FC = () => {
                                             value={newUserRole}
                                             onChange={(e) => setNewUserRole(e.target.value)}
                                             disabled={addUserLoading}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                                            className="select disabled:bg-neutral-100"
                                         >
                                             <option value="User">User</option>
                                             <option value="Admin">Admin</option>
@@ -628,11 +636,11 @@ const Profile: React.FC = () => {
                                 </div>
 
                                 {/* Buttons */}
-                                <div className="mt-6 flex items-center space-x-4">
+                                <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center">
                                     <button
                                         type="submit"
                                         disabled={addUserLoading}
-                                        className="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                                        className="btn btn-primary w-full sm:w-auto"
                                     >
                                         {addUserLoading ? 'Creating...' : 'Create User'}
                                     </button>
@@ -640,7 +648,7 @@ const Profile: React.FC = () => {
                                         type="button"
                                         onClick={handleResetAddUserForm}
                                         disabled={addUserLoading}
-                                        className="bg-gray-200 text-gray-700 px-6 py-2 rounded-md hover:bg-gray-300 focus:outline-none disabled:bg-gray-100 disabled:cursor-not-allowed"
+                                        className="btn btn-secondary w-full sm:w-auto"
                                     >
                                         Reset
                                     </button>

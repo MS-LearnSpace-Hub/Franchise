@@ -4,6 +4,7 @@ import { canWrite } from '../utils/permissions';
 import { PencilIcon, TrashIcon } from './icons';
 import { SetupIcon } from './icons';
 import { auth } from '../api';
+import { EmptyState, LoadingState } from '../ui';
 
 interface DocumentType {
     id: number;
@@ -126,252 +127,255 @@ const DocumentAdministration: React.FC = () => {
     });
 
     return (
-        <div className="min-h-screen bg-slate-50 p-6">
-            <div className="max-w-7xl mx-auto">
+        <div className="space-y-4">
 
-                {/* Header */}
-                <div className="flex items-center space-x-3 mb-6">
-                    <div className="p-2 bg-blue-100 rounded-lg">
-                        <SetupIcon className="w-7 h-7 text-blue-700" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl font-bold text-slate-900">Add Document Category</h1>
-                        <p className="text-sm text-slate-500">Manage allowed document categories for the institution</p>
+            {/* Header */}
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <SetupIcon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className="page-title">Add Document Category</h2>
+                        <p className="page-subtitle">Manage allowed document categories for the institution</p>
                     </div>
                 </div>
+            </div>
 
-                {/* Main Content: Two Columns */}
-                <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            {/* Main Content: Two Columns */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
 
-                    {/* LEFT: Add / Edit Form — Admin @ All Branches only */}
-                    <div className="lg:col-span-2">
-                        {isAdminAllBranches ? (
-                            <div className="bg-white rounded-xl shadow-sm border border-slate-200">
-                                <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 rounded-t-xl">
-                                    <h2 className="text-sm font-semibold text-slate-700">
-                                        {editingDocType ? '✏️ Edit Document Category' : '➕ Add Document Category'}
-                                    </h2>
+                {/* LEFT: Add / Edit Form — Admin @ All Branches only */}
+                <div className="lg:col-span-2">
+                    {isAdminAllBranches ? (
+                        <div className="card">
+                            <div className="card-header">
+                                <h3 className="section-title">
+                                    {editingDocType ? '✏️ Edit Document Category' : '➕ Add Document Category'}
+                                </h3>
+                            </div>
+
+                            <form onSubmit={handleSubmit} className="card-body space-y-4">
+
+                                {error && (
+                                    <div role="alert" className="alert alert-danger">
+                                        {error}
+                                    </div>
+                                )}
+                                {successMessage && (
+                                    <div role="status" className="alert alert-success">
+                                        {successMessage}
+                                    </div>
+                                )}
+
+                                {/* Document Name */}
+                                <div>
+                                    <label htmlFor="doc-type-name" className="label label-required">
+                                        Document Name
+                                    </label>
+                                    <input
+                                        id="doc-type-name"
+                                        type="text"
+                                        required
+                                        className="input"
+                                        placeholder="e.g. Aadhaar Card"
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                    />
                                 </div>
 
-                                <form onSubmit={handleSubmit} className="p-5 space-y-4">
-
-                                    {error && (
-                                        <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-md text-sm">
-                                            {error}
-                                        </div>
-                                    )}
-                                    {successMessage && (
-                                        <div className="bg-green-50 border border-green-200 text-green-700 p-3 rounded-md text-sm">
-                                            {successMessage}
-                                        </div>
-                                    )}
-
-                                    {/* Document Name */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-slate-700 mb-1">
-                                            Document Name <span className="text-red-500">*</span>
-                                        </label>
+                                {/* Document Code */}
+                                <div>
+                                    <label htmlFor="doc-type-code" className="label label-required">
+                                        Document Code
+                                    </label>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                                         <input
+                                            id="doc-type-code"
                                             type="text"
                                             required
-                                            className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                                            placeholder="e.g. Aadhaar Card"
-                                            value={formData.name}
-                                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                            disabled={!!editingDocType}
+                                            autoCapitalize="characters"
+                                            className={`input min-w-[10rem] flex-1 ${editingDocType ? 'cursor-not-allowed bg-neutral-100 text-neutral-500' : ''}`}
+                                            placeholder="e.g. AADHAAR"
+                                            value={formData.code}
+                                            onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                                         />
-                                    </div>
-
-                                    {/* Document Code */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-slate-700 mb-1">
-                                            Document Code <span className="text-red-500">*</span>
-                                        </label>
-                                        <div className="flex items-center gap-3">
+                                        <label className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 whitespace-nowrap text-sm text-neutral-700">
                                             <input
-                                                type="text"
-                                                required
-                                                disabled={!!editingDocType}
-                                                className={`flex-1 border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none ${editingDocType ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : ''}`}
-                                                placeholder="e.g. AADHAAR"
-                                                value={formData.code}
-                                                onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                                                type="checkbox"
+                                                className="h-4 w-4 accent-primary-600"
+                                                checked={formData.is_active}
+                                                onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
                                             />
-                                            <label className="flex items-center gap-2 text-sm text-slate-700 whitespace-nowrap cursor-pointer">
-                                                <input
-                                                    type="checkbox"
-                                                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                                    checked={formData.is_active}
-                                                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                                                />
-                                                Is Active
-                                            </label>
-                                        </div>
-                                        {!editingDocType && (
-                                            <p className="text-xs text-slate-400 mt-1">Unique code. Cannot be changed later. E.g. AADHAAR, TC</p>
-                                        )}
+                                            Is Active
+                                        </label>
                                     </div>
-
-                                    {/* Description */}
-                                    <div>
-                                        <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
-                                        <textarea
-                                            rows={3}
-                                            className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none"
-                                            placeholder="Document Description"
-                                            value={formData.description}
-                                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                        />
-                                    </div>
-
-                                    {/* Buttons */}
-                                    <div className="flex gap-3 pt-2">
-                                        <button
-                                            type="submit"
-                                            disabled={loading}
-                                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium px-5 py-2 rounded-md shadow-sm transition-colors"
-                                        >
-                                            {loading ? 'Saving...' : 'Save'}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={handleReset}
-                                            className="bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium px-5 py-2 rounded-md border border-slate-300 shadow-sm transition-colors"
-                                        >
-                                            Reset
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        ) : (
-                            <div className="bg-white rounded-xl shadow-sm border border-amber-200 flex flex-col items-center justify-center p-8 text-center h-full min-h-[200px]">
-                                <div className="text-3xl mb-3">🔒</div>
-                                <h3 className="text-sm font-semibold text-slate-700 mb-1">Access Restricted</h3>
-                                <p className="text-xs text-slate-500">
-                                    Only <span className="font-medium text-amber-600">Admins</span> at{' '}
-                                    <span className="font-medium text-amber-600">All Branches</span> level can
-                                    add or edit document categories.
-                                </p>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* RIGHT: Document Categories Table */}
-                    <div className="lg:col-span-3">
-                        <div className="bg-white rounded-xl shadow-sm border border-slate-200">
-                            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 rounded-t-xl flex flex-wrap items-center justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                    <h2 className="text-sm font-semibold text-slate-700">📋 Document categories</h2>
-                                    <span className="bg-blue-100 text-blue-700 text-xs font-medium px-2 py-0.5 rounded-full">
-                                        Total: {filteredTypes.length}
-                                    </span>
+                                    {!editingDocType && (
+                                        <p className="field-hint">Unique code. Cannot be changed later. E.g. AADHAAR, TC</p>
+                                    )}
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="text"
-                                        placeholder="Category name"
-                                        value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
-                                        className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none w-40"
+
+                                {/* Description */}
+                                <div>
+                                    <label htmlFor="doc-type-description" className="label">Description</label>
+                                    <textarea
+                                        id="doc-type-description"
+                                        rows={3}
+                                        className="textarea resize-none"
+                                        placeholder="Document Description"
+                                        value={formData.description}
+                                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                     />
-                                    <select
-                                        value={statusFilter}
-                                        onChange={(e) =>
-                                            setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
-                                        }
-                                        className="border border-slate-300 rounded-md px-2 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
-                                    >
-                                        <option value="all">All Type</option>
-                                        <option value="active">Active</option>
-                                        <option value="inactive">Inactive</option>
-                                    </select>
+                                </div>
+
+                                {/* Buttons */}
+                                <div className="flex flex-col gap-2 pt-1 sm:flex-row">
                                     <button
-                                        onClick={fetchDocumentTypes}
-                                        className="p-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-md transition-colors"
-                                        title="Refresh"
+                                        type="submit"
+                                        disabled={loading}
+                                        className="btn btn-primary w-full sm:w-auto"
                                     >
-                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                        </svg>
+                                        {loading ? 'Saving...' : 'Save'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleReset}
+                                        className="btn btn-secondary w-full sm:w-auto"
+                                    >
+                                        Reset
                                     </button>
                                 </div>
-                            </div>
+                            </form>
+                        </div>
+                    ) : (
+                        <div className="card flex h-full min-h-[200px] flex-col items-center justify-center border-warning-200 p-6 text-center">
+                            <div className="mb-3 text-3xl" aria-hidden="true">🔒</div>
+                            <h3 className="mb-1 text-sm font-semibold text-neutral-800">Access Restricted</h3>
+                            <p className="text-sm text-neutral-500">
+                                Only <span className="font-medium text-warning-700">Admins</span> at{' '}
+                                <span className="font-medium text-warning-700">All Branches</span> level can
+                                add or edit document categories.
+                            </p>
+                        </div>
+                    )}
+                </div>
 
-                            <div className="overflow-x-auto">
-                                <table className="min-w-full divide-y divide-slate-200">
-                                    <thead className="bg-slate-50">
+                {/* RIGHT: Document Categories Table */}
+                <div className="min-w-0 lg:col-span-3">
+                    <div className="card overflow-hidden">
+                        <div className="card-header">
+                            <div className="flex items-center gap-3">
+                                <h3 className="section-title">📋 Document categories</h3>
+                                <span className="badge badge-primary">
+                                    Total: {filteredTypes.length}
+                                </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="search"
+                                    placeholder="Category name"
+                                    aria-label="Search category name"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    className="input min-w-0 flex-1 sm:w-40 sm:flex-none"
+                                />
+                                <select
+                                    value={statusFilter}
+                                    aria-label="Filter by status"
+                                    onChange={(e) =>
+                                        setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')
+                                    }
+                                    className="select w-auto shrink-0"
+                                >
+                                    <option value="all">All Type</option>
+                                    <option value="active">Active</option>
+                                    <option value="inactive">Inactive</option>
+                                </select>
+                                <button
+                                    onClick={fetchDocumentTypes}
+                                    className="btn btn-secondary shrink-0 px-2.5"
+                                    title="Refresh"
+                                    aria-label="Refresh"
+                                >
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="p-3 sm:p-0">
+                            <div className="table-wrap sm:rounded-none sm:border-0">
+                                <table className="data-table table-stack">
+                                    <thead>
                                         <tr>
-                                            <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                                                Document category
-                                            </th>
-                                            <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                                                Code
-                                            </th>
-                                            <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                                                Type
-                                            </th>
-                                            <th className="px-5 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                                                Edit | Delete
-                                            </th>
+                                            <th>Document category</th>
+                                            <th>Code</th>
+                                            <th>Type</th>
+                                            <th className="actions">Edit | Delete</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="bg-white divide-y divide-slate-100">
+                                    <tbody>
                                         {loading && filteredTypes.length === 0 ? (
                                             <tr>
-                                                <td colSpan={4} className="px-5 py-8 text-center text-sm text-slate-500">
-                                                    Loading...
+                                                <td colSpan={4}>
+                                                    <LoadingState label="Loading..." />
                                                 </td>
                                             </tr>
                                         ) : filteredTypes.length === 0 ? (
                                             <tr>
-                                                <td colSpan={4} className="px-5 py-8 text-center text-sm text-red-400 bg-red-50">
-                                                    No category
+                                                <td colSpan={4}>
+                                                    <EmptyState title="No category" />
                                                 </td>
                                             </tr>
                                         ) : (
                                             filteredTypes.map((type) => (
-                                                <tr key={type.id} className="hover:bg-slate-50 transition-colors">
-                                                    <td className="px-5 py-3 text-sm font-medium text-slate-900">
+                                                <tr key={type.id}>
+                                                    <td data-label="Document category" data-primary className="font-medium text-neutral-900">
                                                         {type.name}
                                                     </td>
-                                                    <td className="px-5 py-3">
-                                                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                                    <td data-label="Code">
+                                                        <span className="inline-flex items-center rounded border border-neutral-200 bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
                                                             {type.code}
                                                         </span>
                                                     </td>
-                                                    <td className="px-5 py-3">
+                                                    <td data-label="Type">
                                                         {type.is_active ? (
-                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                                            <span className="badge badge-success badge-dot">
                                                                 Active
                                                             </span>
                                                         ) : (
-                                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                                                            <span className="badge badge-danger badge-dot">
                                                                 Inactive
                                                             </span>
                                                         )}
                                                     </td>
-                                                    <td className="px-5 py-3 text-right">
+                                                    <td className="actions">
                                                         {isAdminAllBranches ? (
                                                             <>
                                                                 <button
                                                                     onClick={() => handleEdit(type)}
-                                                                    className="text-blue-600 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 p-1.5 rounded-md transition-colors mr-1"
+                                                                    className="btn-icon mr-1 text-primary-600"
                                                                     title="Edit"
+                                                                    aria-label={`Edit ${type.name}`}
                                                                 >
-                                                                    <PencilIcon className="w-3.5 h-3.5" />
+                                                                    <PencilIcon className="h-4 w-4" />
                                                                 </button>
                                                                 <button
-                                                                    className="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-1.5 rounded-md transition-colors"
+                                                                    className="btn-icon text-danger-600 hover:bg-danger-50 hover:text-danger-700"
                                                                     title="Delete (Deactivate)"
+                                                                    aria-label={`Delete (deactivate) ${type.name}`}
                                                                     onClick={() => {
                                                                         handleEdit(type);
                                                                         setFormData(prev => ({ ...prev, is_active: false }));
                                                                     }}
                                                                 >
-                                                                    <TrashIcon className="w-3.5 h-3.5" />
+                                                                    <TrashIcon className="h-4 w-4" />
                                                                 </button>
                                                             </>
                                                         ) : (
-                                                            <span className="text-xs text-slate-400 italic">View only</span>
+                                                            <span className="text-xs italic text-neutral-400">View only</span>
                                                         )}
                                                     </td>
                                                 </tr>
@@ -382,8 +386,8 @@ const DocumentAdministration: React.FC = () => {
                             </div>
                         </div>
                     </div>
-
                 </div>
+
             </div>
         </div>
     );

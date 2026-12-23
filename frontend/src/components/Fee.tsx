@@ -59,6 +59,7 @@ const Fee: React.FC<FeeProps> = ({ navigateTo }) => {
         concession: [
             { name: 'Concession Template', action: () => navigateTo('concession-master') },
             { name: 'Set Student Concession', action: () => navigateTo('student-concession') },
+            { name: 'Approve Concession', action: () => navigateTo('approve-concession') },
             /*{ name: 'Set Bulk Concession', action: () => console.log('Set Bulk Concession') },
             { name: 'Student Availing Concessions', action: () => console.log('Student Availing Concessions') },*/
             { name: 'Paid Concession Report', action: () => console.log('Paid Concession Report') },
@@ -102,24 +103,23 @@ const Fee: React.FC<FeeProps> = ({ navigateTo }) => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
 
     return (
-        <div className="w-full h-full flex flex-col">
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-16 text-center w-full flex-1 flex flex-col justify-center items-center">
-                <div className="text-blue-100 mb-6 flex justify-center">
-                    <div className="bg-blue-50 p-6 rounded-full">
-                        <svg className="w-20 h-20 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </div>
-                </div>
-                <h3 className="text-3xl font-bold text-slate-800 mb-4">Financial Dashboard</h3>
-                <p className="text-slate-500 mb-8 text-lg max-w-xl text-center">
+        <div className="card">
+            <div className="empty-state py-14">
+                <span className="mb-1 flex h-14 w-14 items-center justify-center rounded-full bg-primary-50 text-primary-600" aria-hidden="true">
+                    <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                </span>
+                <h2 className="text-lg font-semibold text-neutral-900">Financial Dashboard</h2>
+                <p className="empty-state-text">
                     Manage fees, view reports, and handle petty cash all in one place.
                 </p>
                 <button
+                    type="button"
                     onClick={() => navigateTo('take-fee')}
-                    className="bg-blue-600 text-white px-8 py-3.5 rounded-xl hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100 transition-all shadow-md font-semibold text-lg inline-flex items-center"
+                    className="btn btn-primary btn-lg mt-3"
                 >
-                    <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                     Collect Fees Now
                 </button>
             </div>

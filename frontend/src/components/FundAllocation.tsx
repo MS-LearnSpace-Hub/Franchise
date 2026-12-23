@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { API_URL } from '../config';
+import { Wallet } from 'lucide-react';
+import { EmptyState, PageHeader } from '../ui';
 
 const FundAllocation: React.FC = () => {
     const globalYear = localStorage.getItem('academicYear') || '2026-2027';
@@ -94,129 +96,141 @@ const FundAllocation: React.FC = () => {
     };
 
     return (
-        <div className="p-4 bg-gray-50 min-h-screen space-y-6">
-            <h2 className="text-xl font-semibold text-blue-700 mb-4">
-                Fund Allocation
-            </h2>
-            <div className="bg-white rounded shadow p-6">
-                <h3 className="text-lg font-medium text-gray-800 mb-4">New Fund Allocation</h3>
-                {message && <div className="mb-4 text-blue-600 font-medium">{message}</div>}
+        <div className="space-y-4">
+            <PageHeader
+                title="Fund Allocation"
+                subtitle="Allocate petty cash funds to branches"
+                icon={<Wallet className="h-5 w-5" />}
+            />
+            <section className="card">
+                <header className="card-header">
+                    <h2 className="section-title">New Fund Allocation</h2>
+                </header>
+                <div className="card-body">
+                    {message && <div role="status" className="alert alert-info mb-4">{message}</div>}
 
-                <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                    <div>
-                        <label className="block text-sm text-gray-600 mb-1">Branch *</label>
-                        <select
-                            name="branch_id"
-                            value={formData.branch_id}
-                            onChange={handleChange}
-                            className="w-full border rounded p-2"
-                            required
-                        >
-                            <option value="">Select Branch</option>
-                            {branches.map(b => (
-                                <option key={b.id} value={b.id}>{b.branch_name}</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div>
-                        <label className="block text-sm text-gray-600 mb-1">Date *</label>
-                        <input
-                            type="date"
-                            name="allocation_date"
-                            value={formData.allocation_date}
-                            onChange={handleChange}
-                            className="w-full border rounded p-2"
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm text-gray-600 mb-1">Amount *</label>
-                        <input
-                            type="number"
-                            step="0.01"
-                            name="amount"
-                            value={formData.amount}
-                            onChange={handleChange}
-                            className="w-full border rounded p-2"
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm text-gray-600 mb-1">Approved By</label>
-                        <input
-                            type="text"
-                            name="approved_by"
-                            value={formData.approved_by}
-                            onChange={handleChange}
-                            className="w-full border rounded p-2"
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm text-gray-600 mb-1">Remarks</label>
-                        <textarea
-                            name="remarks"
-                            value={formData.remarks}
-                            onChange={handleChange}
-                            className="w-full border rounded p-2"
-                            rows={1}
-                        ></textarea>
-                    </div>
-                    <div className="lg:col-span-5 flex justify-end">
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="bg-blue-600 text-white px-6 py-2 rounded shadow hover:bg-blue-700 disabled:opacity-50"
-                        >
-                            {loading ? 'Saving...' : 'Save Allocation'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <div className="bg-white rounded shadow">
-                <div className="p-4 border-b">
-                    <h3 className="text-lg font-medium text-gray-800">Recent Allocations</h3>
+                    <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                        <div>
+                            <label htmlFor="fa-branch" className="label label-required">Branch</label>
+                            <select
+                                id="fa-branch"
+                                name="branch_id"
+                                value={formData.branch_id}
+                                onChange={handleChange}
+                                className="select"
+                                required
+                            >
+                                <option value="">Select Branch</option>
+                                {branches.map(b => (
+                                    <option key={b.id} value={b.id}>{b.branch_name}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label htmlFor="fa-date" className="label label-required">Date</label>
+                            <input
+                                id="fa-date"
+                                type="date"
+                                name="allocation_date"
+                                value={formData.allocation_date}
+                                onChange={handleChange}
+                                className="input"
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="fa-amount" className="label label-required">Amount</label>
+                            <input
+                                id="fa-amount"
+                                type="number"
+                                inputMode="decimal"
+                                step="0.01"
+                                name="amount"
+                                value={formData.amount}
+                                onChange={handleChange}
+                                className="input"
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="fa-approved-by" className="label">Approved By</label>
+                            <input
+                                id="fa-approved-by"
+                                type="text"
+                                name="approved_by"
+                                value={formData.approved_by}
+                                onChange={handleChange}
+                                className="input"
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="fa-remarks" className="label">Remarks</label>
+                            <textarea
+                                id="fa-remarks"
+                                name="remarks"
+                                value={formData.remarks}
+                                onChange={handleChange}
+                                className="textarea min-h-[2.5rem]"
+                                rows={1}
+                            ></textarea>
+                        </div>
+                        <div className="form-actions sm:col-span-2 lg:col-span-5">
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="btn btn-primary w-full sm:w-auto"
+                            >
+                                {loading ? 'Saving...' : 'Save Allocation'}
+                            </button>
+                        </div>
+                    </form>
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                        <thead className="bg-gray-100">
+            </section>
+
+            <section className="card overflow-hidden">
+                <header className="card-header">
+                    <h2 className="section-title">Recent Allocations</h2>
+                </header>
+                <div className="table-wrap rounded-none border-0 p-3 sm:p-0">
+                    <table className="data-table table-stack">
+                        <thead>
                             <tr>
-                                <th className="p-3 border">Date</th>
-                                <th className="p-3 border">Branch</th>
-                                <th className="p-3 border">Amount</th>
-                                <th className="p-3 border text-center">Status</th>
-                                <th className="p-3 border">Approved By</th>
-                                <th className="p-3 border">Remarks</th>
+                                <th>Date</th>
+                                <th>Branch</th>
+                                <th className="num">Amount</th>
+                                <th>Status</th>
+                                <th>Approved By</th>
+                                <th>Remarks</th>
                             </tr>
                         </thead>
                         <tbody>
                             {allocations.length === 0 && (
                                 <tr>
-                                    <td colSpan={6} className="text-center p-4 text-gray-500">No allocations found.</td>
+                                    <td colSpan={6}><EmptyState title="No allocations found." /></td>
                                 </tr>
                             )}
                             {allocations.map(a => (
-                                <tr key={a.id} className="hover:bg-gray-50">
-                                    <td className="p-3 border">{a.allocation_date}</td>
-                                    <td className="p-3 border">{a.branch_name}</td>
-                                    <td className="p-3 border text-green-600 font-semibold">₹{Number(a.amount).toFixed(2)}</td>
-                                    <td className="p-3 border text-center">
-                                        <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                            a.approval_status === 'Approved' ? 'bg-green-100 text-green-800' :
-                                            a.approval_status === 'Rejected' ? 'bg-red-100 text-red-800' :
-                                            'bg-yellow-100 text-yellow-800'
+                                <tr key={a.id}>
+                                    <td data-label="Date">{a.allocation_date}</td>
+                                    <td data-label="Branch" data-primary>{a.branch_name}</td>
+                                    <td data-label="Amount" className="num font-semibold text-accent-700">₹{Number(a.amount).toFixed(2)}</td>
+                                    <td data-label="Status">
+                                        <span className={`badge badge-dot ${
+                                            a.approval_status === 'Approved' ? 'badge-success' :
+                                            a.approval_status === 'Rejected' ? 'badge-danger' :
+                                            'badge-warning'
                                         }`}>
                                             {a.approval_status || 'Pending'}
                                         </span>
                                     </td>
-                                    <td className="p-3 border">{a.approved_by}</td>
-                                    <td className="p-3 border">{a.remarks}</td>
+                                    <td data-label="Approved By">{a.approved_by}</td>
+                                    <td data-label="Remarks">{a.remarks}</td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </section>
         </div>
     );
 };

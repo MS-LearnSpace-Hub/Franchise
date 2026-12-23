@@ -7,53 +7,53 @@ interface Props {
 
 export const StaffLoginAccessTab: React.FC<Props> = ({ profile }) => {
     return (
-        <div className="space-y-8 max-w-3xl">
-            <div>
-                <div className="flex justify-between items-center border-b border-slate-200 pb-2 mb-4">
-                    <h3 className="text-lg font-semibold text-slate-800">Login Account</h3>
-                    <button className="text-emerald-600 hover:text-emerald-700 text-sm font-medium">Reset Password</button>
+        <div className="max-w-3xl space-y-4">
+            <section className="card">
+                <div className="card-header">
+                    <h3 className="section-title">Login Account</h3>
+                    <button type="button" className="btn btn-ghost btn-sm text-primary-700">Reset Password</button>
                 </div>
-                <div className="bg-slate-50 border border-slate-100 rounded-lg p-5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                <div className="card-body">
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
                         <div>
-                            <label className="block text-slate-500 mb-1">Username</label>
-                            <p className="font-semibold text-slate-800">
+                            <dt className="text-xs font-medium text-neutral-500">Username</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">
                                 {profile.username || (profile.email ? profile.email.split('@')[0] : (profile.first_name + '.' + (profile.last_name || '')).toLowerCase())}
-                            </p>
+                            </dd>
                         </div>
                         <div>
-                            <label className="block text-slate-500 mb-1">Email</label>
-                            <p className="font-semibold text-slate-800">{profile.email || '-'}</p>
+                            <dt className="text-xs font-medium text-neutral-500">Email</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">{profile.email || '-'}</dd>
                         </div>
                         <div>
-                            <label className="block text-slate-500 mb-1">Account Status</label>
-                            <p className={`font-semibold ${profile.account_status === 'Active' ? 'text-emerald-600' : 'text-red-600'}`}>
+                            <dt className="text-xs font-medium text-neutral-500">Account Status</dt>
+                            <dd className={`mt-0.5 text-sm font-semibold ${profile.account_status === 'Active' ? 'text-accent-700' : 'text-danger-600'}`}>
                                 ● {profile.account_status || 'Unknown'}
-                            </p>
+                            </dd>
                         </div>
                         <div>
-                            <label className="block text-slate-500 mb-1">Last Login</label>
-                            <p className="font-semibold text-slate-800">{profile.last_login || 'Not available'}</p>
+                            <dt className="text-xs font-medium text-neutral-500">Last Login</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">{profile.last_login || 'Not available'}</dd>
                         </div>
-                    </div>
+                    </dl>
                 </div>
-            </div>
+            </section>
 
-            <div>
-                <div className="flex justify-between items-center border-b border-slate-200 pb-2 mb-4">
-                    <h3 className="text-lg font-semibold text-slate-800">System Role</h3>
-                    <button className="text-emerald-600 hover:text-emerald-700 text-sm font-medium">Change Role</button>
+            <section className="card">
+                <div className="card-header">
+                    <h3 className="section-title">System Role</h3>
+                    <button type="button" className="btn btn-ghost btn-sm text-primary-700">Change Role</button>
                 </div>
-                <div className="bg-slate-50 border border-slate-100 rounded-lg p-5">
-                    <div className="mb-4">
-                        <label className="block text-slate-500 mb-1">Current Role</label>
-                        <div className="inline-block px-4 py-2 bg-white border border-slate-200 rounded-lg font-semibold text-slate-800">
+                <div className="card-body">
+                    <div className="mb-3">
+                        <p className="mb-1.5 text-xs font-medium text-neutral-500">Current Role</p>
+                        <div className="badge badge-primary px-3 py-1 text-sm">
                             {profile.role || 'Staff / Employee'}
                         </div>
                     </div>
-                    <p className="text-xs text-slate-500">Role changes are restricted based on your organizational hierarchy.</p>
+                    <p className="field-hint">Role changes are restricted based on your organizational hierarchy.</p>
                 </div>
-            </div>
+            </section>
         </div>
     );
 };

@@ -11,6 +11,7 @@ import { StaffDocumentsTab } from './hr/staff-profile/StaffDocumentsTab';
 import { StaffLoginAccessTab } from './hr/staff-profile/StaffLoginAccessTab';
 import { UpdateStaffDetails } from './hr/UpdateStaffDetails';
 import { Page } from '../App';
+import { Alert, Badge, LoadingState } from '../ui';
 
 export interface StaffProfileData {
     id: number;
@@ -48,6 +49,17 @@ export interface StaffProfileData {
     last_login?: string | null;
 }
 
+/** "09:05:00" -> "9:05 AM"; display only. */
+const formatPunchTime = (value?: string | null) => {
+    if (!value) return '--:--';
+    const [h, m] = (value.includes('T') ? value.split('T')[1] : value).split(':');
+    let hour = parseInt(h, 10);
+    if (Number.isNaN(hour) || m === undefined) return value;
+    const suffix = hour >= 12 ? 'PM' : 'AM';
+    hour = hour % 12 || 12;
+    return `${hour}:${m} ${suffix}`;
+};
+
 interface StaffProfileProps {
     staffId?: number;
     onBack?: () => void;
@@ -82,19 +94,17 @@ const StaffProfile: React.FC<StaffProfileProps> = ({ staffId, onBack, navigateTo
 
     if (loading) {
         return (
-            <div className="flex justify-center p-12">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+            <div className="card">
+                <LoadingState />
             </div>
         );
     }
 
     if (error || !profile) {
         return (
-            <div className="p-6">
-                <div className="bg-red-50 text-red-600 p-4 rounded-lg">
-                    {error || "Profile not found."}
-                </div>
-            </div>
+            <Alert tone="danger">
+                {error || "Profile not found."}
+            </Alert>
         );
     }
 
@@ -122,83 +132,125 @@ const StaffProfile: React.FC<StaffProfileProps> = ({ staffId, onBack, navigateTo
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
             {/* Header Area */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                <div className="h-32 bg-gradient-to-r from-emerald-600 to-teal-600 relative">
-                    <div className="absolute top-4 right-6 flex gap-3">
-                        {(hasPermission('hr.hr.staff-update', 'write') || hasPermission('hr.hr.staff-master', 'write')) && (
-                            <button
-                                onClick={() => setIsEditing(true)}
-                                className="text-sm font-semibold text-white bg-emerald-700/50 hover:bg-emerald-700 px-4 py-1.5 rounded-lg transition"
-                            >
-                                Edit Profile
-                            </button>
-                        )}
+            <div className="card overflow-hidden">
+                <div className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
+                    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary-50 sm:h-16 sm:w-16" aria-hidden="true">
+                            <UserIcon className="h-7 w-7 text-primary-600 sm:h-8 sm:w-8" />
+                        </div>
+
+                        <div className="min-w-0">
+                            <h2 className="page-title break-words uppercase">{profile.display_name}</h2>
+                            <p className="page-subtitle">
+                                {profile.designation_name ?? 'No Designation'} • {profile.department_name ?? 'No Department'}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="badge badge-neutral">
+                                    <span aria-hidden="true">🪪</span> {profile.staff_code}
+                                </span>
+                                {profile.employee_id && (
+                                    <span className="badge badge-primary">
+                                        ID: {profile.employee_id}
+                                    </span>
+                                )}
+                                <Badge
+                                    dot
+                                    tone={profile.staff_status_name?.toLowerCase() === 'active' || profile.employment_status.toLowerCase() === 'active'
+                                        ? 'success'
+                                        : 'neutral'}
+                                >
+                                    {profile.staff_status_name ?? profile.employment_status}
+                                </Badge>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2 xs:flex-row md:shrink-0">
                         {onBack && (
                             <button
                                 onClick={onBack}
-                                className="text-sm font-semibold text-emerald-100 bg-black/20 hover:bg-black/30 px-4 py-1.5 rounded-lg transition"
+                                className="btn btn-secondary w-full xs:w-auto"
                             >
                                 ← Back
                             </button>
                         )}
-                    </div>
-                </div>
-                <div className="px-6 md:px-8 pb-6 relative">
-                    <div className="flex flex-col md:flex-row gap-6 items-start md:items-center">
-                        <div className="w-24 h-24 rounded-full border-4 border-white bg-slate-100 flex items-center justify-center flex-shrink-0 shadow-md -mt-12 z-10 relative">
-                            <UserIcon className="w-12 h-12 text-slate-400" />
-                        </div>
-                        
-                        <div className="flex-1 pt-2 md:pt-4">
-                            <h2 className="text-2xl font-bold text-slate-800 uppercase tracking-wide">{profile.display_name}</h2>
-                            <p className="text-slate-500 font-medium">
-                                {profile.designation_name ?? 'No Designation'} • {profile.department_name ?? 'No Department'}
-                            </p>
-                            <div className="mt-2 flex flex-wrap items-center gap-3">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold">
-                                    🪪 {profile.staff_code}
-                                </span>
-                                {profile.employee_id && (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold">
-                                        ID: {profile.employee_id}
-                                    </span>
-                                )}
-                                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold
-                                    ${profile.staff_status_name?.toLowerCase() === 'active' || profile.employment_status.toLowerCase() === 'active' 
-                                        ? 'bg-emerald-100 text-emerald-800' 
-                                        : 'bg-slate-100 text-slate-700'}
-                                `}>
-                                    {profile.staff_status_name ?? profile.employment_status}
-                                </span>
-                            </div>
-                        </div>
+                        {(hasPermission('hr.hr.staff-update', 'write') || hasPermission('hr.hr.staff-master', 'write')) && (
+                            <button
+                                onClick={() => setIsEditing(true)}
+                                className="btn btn-primary w-full xs:w-auto"
+                            >
+                                Edit Profile
+                            </button>
+                        )}
                     </div>
                 </div>
 
                 {/* Tab Navigation */}
-                <div className="border-t border-slate-200 px-6 md:px-8">
-                    <div className="flex overflow-x-auto hide-scrollbar">
-                        {tabs.map((tab) => (
-                            <button
-                                key={tab.id}
-                                onClick={() => setActiveTab(tab.id)}
-                                className={`px-4 py-4 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors
-                                    ${activeTab === tab.id 
-                                        ? 'border-emerald-600 text-emerald-600' 
-                                        : 'border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300'
-                                    }`}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-                    </div>
+                <div className="tabs border-b-0 border-t border-neutral-200 px-2 sm:px-3" role="tablist" aria-label="Staff profile sections">
+                    {tabs.map((tab) => (
+                        <button
+                            key={tab.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === tab.id}
+                            onClick={() => setActiveTab(tab.id)}
+                            className="tab"
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
                 </div>
             </div>
 
+            {/* Today's attendance (from the profile response), with a shortcut to the full record */}
+            {activeTab === 'overview' && profile.today_attendance !== undefined && (
+                <section className="card overflow-hidden" aria-label="Today's attendance">
+                    <div className="flex items-center justify-between gap-3 px-4 pt-3">
+                        <h3 className="section-title">Today</h3>
+                        <Badge
+                            dot
+                            tone={(() => {
+                                const s = (profile.today_attendance?.status || '').toUpperCase();
+                                if (s === 'PRESENT') return 'success';
+                                if (s === 'HALF_DAY') return 'warning';
+                                if (s === 'ABSENT' || s.includes('LEAVE')) return 'danger';
+                                return 'neutral';
+                            })()}
+                            className="capitalize"
+                        >
+                            {profile.today_attendance?.status
+                                ? profile.today_attendance.status.replace(/_/g, ' ').toLowerCase()
+                                : 'Not marked yet'}
+                        </Badge>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-3 px-4 py-3">
+                        <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 px-3 py-2.5">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">In</dt>
+                            <dd className="mt-0.5 text-lg font-semibold tabular-nums text-neutral-900">{formatPunchTime(profile.today_attendance?.first_in)}</dd>
+                        </div>
+                        <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 px-3 py-2.5">
+                            <dt className="text-xs font-medium uppercase tracking-wide text-neutral-500">Out</dt>
+                            <dd className="mt-0.5 text-lg font-semibold tabular-nums text-neutral-900">{formatPunchTime(profile.today_attendance?.last_out)}</dd>
+                        </div>
+                    </dl>
+                    {navigateTo && hasPermission('hr.attendance.summary', 'read') && (
+                        <div className="border-t border-neutral-200 p-3">
+                            <button
+                                type="button"
+                                onClick={() => navigateTo('hr-attendance-summary')}
+                                className="btn btn-secondary w-full sm:w-auto"
+                            >
+                                View my attendance
+                            </button>
+                        </div>
+                    )}
+                </section>
+            )}
+
             {/* Tab Content Area */}
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 md:p-8">
+            <div>
                 {activeTab === 'overview' && <StaffOverviewTab profile={profile} />}
                 {activeTab === 'personal' && <StaffPersonalTab profile={profile} />}
                 {activeTab === 'employment' && <StaffEmploymentTab profile={profile} />}

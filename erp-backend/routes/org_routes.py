@@ -6,6 +6,10 @@ from models import Branch, School, OrgMaster, User, UserBranchAccess, ClassMaste
 from services.sequence_service import SequenceService
 from helpers import token_required, require_academic_year, get_branch_query_filter, get_user_allowed_branches, has_permission, validate_cross_branch_access
 from datetime import date, datetime
+from school_settings import (
+    school_settings_dict, clean_subject_categories, clean_admission_categories,
+    ALL_SUBJECT_CATEGORIES,
+)
 from sqlalchemy import or_ 
 # pyrefly: ignore [missing-import]
 from werkzeug.utils import secure_filename
@@ -67,6 +71,9 @@ def get_all_schools(current_user):
                     "domain_name": s.domain_name,
                     "subscription_plan": s.subscription_plan,
                     "is_active": s.is_active,
+                    "hifz_enabled": bool(s.hifz_enabled),
+                    "subject_categories": school_settings_dict(s)["subject_categories"],
+                    "admission_categories": school_settings_dict(s)["admission_categories"],
                     "branch_count": len(branches),
                     "branches": [
                         {"id": b.id, "branch_name": b.branch_name, "branch_code": b.branch_code}
@@ -77,6 +84,62 @@ def get_all_schools(current_user):
         return jsonify({"schools": result}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+@bp.route("/api/school-settings", methods=["GET"])
+@token_required
+def get_school_settings(current_user):
+    """Feature switches for the school the user is working in: whether Hifz is
+    on, and which subject and admission categories the school uses."""
+    from flask import g
+    school_id = getattr(g, 'school_id', None) or getattr(current_user, 'default_school_id', None)
+    school = School.query.get(school_id) if school_id else None
+    if school is not None and not school.is_active:
+        school = None
+    payload = school_settings_dict(school)
+    payload["all_subject_categories"] = ALL_SUBJECT_CATEGORIES
+    return jsonify(payload), 200
+
+
+@bp.route("/api/school-settings/subject-categories", methods=["PUT"])
+@token_required
+def update_own_subject_categories(current_user):
+    """A school manages its own subject categories (built-in ones it uses plus any it creates).
+
+    Works on the school the user is in, never another one. A category that still
+    has subjects cannot be removed. Hifz follows the school's Hifz switch."""
+    from flask import g
+    from helpers import has_permission
+    from models import SubjectMaster
+    from school_settings import subject_categories_for
+
+    if not has_permission(current_user, "academics.academic.subject-categories", "write"):
+        return jsonify({"error": "You do not have permission to manage subject categories."}), 403
+    school_id = getattr(g, 'school_id', None)
+    school = School.query.get(school_id) if school_id else None
+    if school is None or not school.is_active:
+        return jsonify({"error": "Select a school first."}), 400
+
+    data = request.get_json(silent=True) or {}
+    stored, error = clean_subject_categories(data.get('subject_categories') or [])
+    if error:
+        return jsonify({"error": error}), 400
+    wanted = [c for c in (stored.split(',') if stored else []) if c != 'Hifz']
+    if not wanted:
+        return jsonify({"error": "Keep at least one subject category."}), 400
+
+    current = [c for c in subject_categories_for(school) if c != 'Hifz']
+    for removed in [c for c in current if c not in wanted]:
+        in_use = SubjectMaster.query.filter_by(school_id=school.id, subject_type=removed).count()
+        if in_use:
+            return jsonify({"error": f"'{removed}' still has {in_use} subject(s). "
+                                     "Move them to another category first."}), 409
+
+    school.subject_categories = ','.join(wanted)
+    db.session.commit()
+    payload = school_settings_dict(school)
+    payload["all_subject_categories"] = ALL_SUBJECT_CATEGORIES
+    return jsonify(payload), 200
 
 
 @bp.route("/api/schools", methods=["POST"])
@@ -109,6 +172,18 @@ def create_school(current_user):
         created_by=current_user.user_id,
         updated_by=current_user.user_id,
     )
+    # Per-school switches (optional on create)
+    school.hifz_enabled = bool(data.get('hifz_enabled', False))
+    if data.get('subject_categories') is not None:
+        stored, error = clean_subject_categories(data['subject_categories'])
+        if error:
+            return jsonify({"error": error}), 400
+        school.subject_categories = stored
+    if data.get('admission_categories') is not None:
+        stored, error = clean_admission_categories(data['admission_categories'])
+        if error:
+            return jsonify({"error": error}), 400
+        school.admission_categories = stored
     try:
         db.session.add(school)
         db.session.commit()
@@ -139,6 +214,20 @@ def update_school(current_user, school_id):
                   'theme_color', 'domain_name', 'subscription_plan'):
         if field in data:
             setattr(school, field, data[field])
+
+    # Per-school switches: Hifz on/off and the categories this school uses.
+    if 'hifz_enabled' in data:
+        school.hifz_enabled = bool(data['hifz_enabled'])
+    if 'subject_categories' in data:
+        stored, error = clean_subject_categories(data['subject_categories'])
+        if error:
+            return jsonify({"error": error}), 400
+        school.subject_categories = stored
+    if 'admission_categories' in data:
+        stored, error = clean_admission_categories(data['admission_categories'])
+        if error:
+            return jsonify({"error": error}), 400
+        school.admission_categories = stored
     school.updated_by = current_user.user_id
     
 

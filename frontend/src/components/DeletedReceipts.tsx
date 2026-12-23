@@ -3,6 +3,7 @@ import api from '../api';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { Alert, EmptyState, LoadingState, notify } from '../ui';
 
 const DeletedReceiptsReport: React.FC = () => {
     const [receipts, setReceipts] = useState<any[]>([]);
@@ -33,7 +34,7 @@ const DeletedReceiptsReport: React.FC = () => {
     );
 
     const exportToExcel = () => {
-        if (filteredReceipts.length === 0) return alert('No data to export');
+        if (filteredReceipts.length === 0) { notify('No data to export', 'warning'); return; }
         const data = filteredReceipts.map((r, idx) => ({
             'S.No': idx + 1,
             'Student Name': r.student_name,
@@ -55,7 +56,7 @@ const DeletedReceiptsReport: React.FC = () => {
     };
 
     const exportToPDF = () => {
-        if (filteredReceipts.length === 0) return alert('No data to export');
+        if (filteredReceipts.length === 0) { notify('No data to export', 'warning'); return; }
         const doc = new jsPDF("l", "mm", "a4");
         doc.setFontSize(16);
         doc.text("Deleted Receipts Report", 14, 15);
@@ -87,82 +88,86 @@ const DeletedReceiptsReport: React.FC = () => {
     };
 
     return (
-        <div className="container mx-auto p-6">
-            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-                <span className="bg-red-100 text-red-600 p-2 rounded mr-3">
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                </span>
-                Deleted Receipts Report
-            </h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-danger-50 text-danger-600 sm:flex" aria-hidden="true">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </span>
+                    <div className="min-w-0">
+                        <h1 className="page-title truncate">Deleted Receipts Report</h1>
+                        <p className="page-subtitle">Cancelled fee receipts with who deleted them and why</p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                    <button onClick={exportToExcel} className="btn btn-secondary">
+                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                        Excel
+                    </button>
+                    <button onClick={exportToPDF} className="btn btn-secondary">
+                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                        PDF
+                    </button>
+                    <button onClick={fetchReport} className="btn btn-primary">
+                        Refresh
+                    </button>
+                </div>
+            </div>
 
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-6 p-4">
-                <div className="flex flex-col md:flex-row justify-between items-center mb-4">
-                    <div className="w-full md:w-1/3">
-                        <input
-                            type="text"
-                            placeholder="Search by Student, Adm No, Receipt No..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
-                        />
-                    </div>
-                    <div className="flex gap-2 mt-2 md:mt-0">
-                        <button onClick={exportToExcel} className="bg-green-600 text-white px-4 py-2 rounded text-sm hover:bg-green-700 flex items-center">
-                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                            Excel
-                        </button>
-                        <button onClick={exportToPDF} className="bg-red-600 text-white px-4 py-2 rounded text-sm hover:bg-red-700 flex items-center">
-                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                            PDF
-                        </button>
-                        <button onClick={fetchReport} className="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700">
-                            Refresh
-                        </button>
-                    </div>
+            <div className="card">
+                <div className="border-b border-neutral-200 p-3 sm:p-4">
+                    <input
+                        type="text"
+                        aria-label="Search deleted receipts"
+                        placeholder="Search by Student, Adm No, Receipt No..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="input sm:max-w-sm"
+                    />
                 </div>
 
                 {loading ? (
-                    <div className="text-center py-8 text-gray-500">Loading deleted receipts...</div>
+                    <LoadingState label="Loading deleted receipts..." />
                 ) : error ? (
-                    <div className="text-center py-8 text-red-500">{error}</div>
+                    <div className="p-3 sm:p-4"><Alert tone="danger">{error}</Alert></div>
                 ) : filteredReceipts.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500">No deleted receipts found.</div>
+                    <EmptyState title="No deleted receipts found." />
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200 text-sm">
-                            <thead className="bg-gray-50 text-gray-700">
+                    <div className="table-wrap rounded-t-none border-0">
+                        <table className="data-table">
+                            <thead>
                                 <tr>
-                                    <th className="px-3 py-2 text-left font-semibold">S.No</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Student Name</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Adm No.</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Class</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Branch</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Rcpt No</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Fee Type</th>
-                                    <th className="px-3 py-2 text-right font-semibold">Amount</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Mode</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Deleted By</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Deleted At</th>
-                                    <th className="px-3 py-2 text-left font-semibold">Cancel Reason</th>
+                                    <th>S.No</th>
+                                    <th>Student Name</th>
+                                    <th>Adm No.</th>
+                                    <th>Class</th>
+                                    <th>Branch</th>
+                                    <th>Rcpt No</th>
+                                    <th>Fee Type</th>
+                                    <th className="num">Amount</th>
+                                    <th>Mode</th>
+                                    <th>Deleted By</th>
+                                    <th>Deleted At</th>
+                                    <th>Cancel Reason</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100">
+                            <tbody>
                                 {filteredReceipts.map((r, idx) => (
-                                    <tr key={idx} className="hover:bg-gray-50">
-                                        <td className="px-3 py-2 text-gray-500">{idx + 1}</td>
-                                        <td className="px-3 py-2 font-medium">{r.student_name}</td>
-                                        <td className="px-3 py-2 text-blue-600">{r.admission_no}</td>
-                                        <td className="px-3 py-2">{r.class} {r.section}</td>
-                                        <td className="px-3 py-2 text-gray-600">{r.branch}</td>
-                                        <td className="px-3 py-2">{r.receipt_no}</td>
-                                        <td className="px-3 py-2 truncate max-w-[150px]" title={r.fee_type_str}>{r.fee_type_str || '-'}</td>
-                                        <td className="px-3 py-2 text-right font-medium text-gray-800">₹{(r.amount_paid || 0).toLocaleString()}</td>
-                                        <td className="px-3 py-2">{r.mode}</td>
-                                        <td className="px-3 py-2 font-semibold text-red-600">{r.deleted_by}</td>
-                                        <td className="px-3 py-2 text-xs text-gray-500">{r.deleted_at}</td>
-                                        <td className="px-3 py-2 text-xs truncate max-w-[200px] text-gray-600" title={r.cancel_reason}>{r.cancel_reason}</td>
+                                    <tr key={idx}>
+                                        <td className="text-neutral-500">{idx + 1}</td>
+                                        <td className="font-medium">{r.student_name}</td>
+                                        <td className="text-primary-700">{r.admission_no}</td>
+                                        <td className="whitespace-nowrap">{r.class} {r.section}</td>
+                                        <td className="text-neutral-600">{r.branch}</td>
+                                        <td>{r.receipt_no}</td>
+                                        <td className="truncate max-w-[150px]" title={r.fee_type_str}>{r.fee_type_str || '-'}</td>
+                                        <td className="num font-medium">₹{(r.amount_paid || 0).toLocaleString()}</td>
+                                        <td>{r.mode}</td>
+                                        <td className="font-semibold text-danger-600">{r.deleted_by}</td>
+                                        <td className="whitespace-nowrap text-xs text-neutral-500">{r.deleted_at}</td>
+                                        <td className="text-xs truncate max-w-[200px] text-neutral-600" title={r.cancel_reason}>{r.cancel_reason}</td>
                                     </tr>
                                 ))}
                             </tbody>

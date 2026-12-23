@@ -9,26 +9,33 @@ import {
     LateFeeDueReport,
     SearchStudentReport
 } from './FeeReportComponents';
+import FeeDueReports from './FeeDueReports';
+import FeeConsolidatedReport from './FeeConsolidatedReport';
 import FeeReceipt from './FeeReceipt';
 import api from '../api';
+import { LoadingState, notify } from '../ui';
+import { useAuth } from '../contexts/AuthContext';
 
 const FeeReports: React.FC = () => {
+    const { hasPermission } = useAuth();
     const [activeTab, setActiveTab] = useState('today');
     const [receiptData, setReceiptData] = useState<any>(null);
     const [loadingReceipt, setLoadingReceipt] = useState(false);
     const [error, setError] = useState('');
 
-    const handleViewReceipt = async (receiptNo: string) => {
+    const handleViewReceipt = async (receiptNo: string, studentIdParam?: number) => {
         try {
             setLoadingReceipt(true);
             setError('');
 
             // 1. Fetch the raw receipt data (flat list of payments)
-            const res = await api.get(`/reports/fees/receipt/${receiptNo}`);
+            const res = await api.get(`/reports/fees/receipt/${encodeURIComponent(receiptNo)}`, {
+                params: typeof studentIdParam === 'number' ? { student_id: studentIdParam } : undefined,
+            });
             const payments = res.data.items || [];
 
             if (payments.length === 0) {
-                alert("No items found in this receipt.");
+                notify("No items found in this receipt.", 'warning');
                 return;
             }
 
@@ -122,7 +129,9 @@ const FeeReports: React.FC = () => {
             setReceiptData(formattedData);
         } catch (err: any) {
             console.error(err);
-            alert(err.response?.data?.error || 'Failed to load receipt');
+            notify(err.response
+                ? (err.response.data?.error || 'Failed to load receipt')
+                : 'Could not reach the server. Check your connection and try again.', 'error');
         } finally {
             setLoadingReceipt(false);
         }
@@ -135,31 +144,38 @@ const FeeReports: React.FC = () => {
         { id: 'class', label: 'Class Wise' },
         { id: 'installment', label: 'Installment Wise' },
         { id: 'due', label: 'Due Report' },
+        ...(hasPermission('fees.fee.standard-due-report', 'read') ? [{ id: 'standard-due', label: 'Standard Due' }] : []),
         { id: 'late-due', label: 'Late Fee Due' },
         { id: 'search', label: 'Search Student' },
+        ...(hasPermission('fees.fee.consolidated-fee-report', 'read') ? [{ id: 'consolidate', label: 'Consolidated' }] : []),
     ];
 
     return (
-        <div className="container mx-auto p-6">
-            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
-                <span className="bg-violet-100 text-violet-600 p-2 rounded mr-3">
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                </span>
-                Fee Reports
-            </h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </span>
+                    <div className="min-w-0">
+                        <h1 className="page-title truncate">Fee Reports</h1>
+                        <p className="page-subtitle">Collections, dues and student-wise fee history</p>
+                    </div>
+                </div>
+            </div>
 
             {/* Tabs */}
-            <div className="flex flex-wrap gap-2 mb-8 border-b border-gray-200 pb-1">
+            <div className="tabs" role="tablist" aria-label="Fee reports">
                 {tabs.map(tab => (
                     <button
                         key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === tab.id}
                         onClick={() => setActiveTab(tab.id)}
-                        className={`px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${activeTab === tab.id
-                            ? 'bg-violet-600 text-white shadow-md'
-                            : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
-                            }`}
+                        className="tab"
                     >
                         {tab.label}
                     </button>
@@ -167,21 +183,25 @@ const FeeReports: React.FC = () => {
             </div>
 
             {/* Content */}
-            <div className="bg-white rounded-lg shadow-sm min-h-[400px]">
+            <div className="card min-h-[400px]">
                 {activeTab === 'today' && <TodayCollection onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'daily' && <DailyReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'monthly' && <MonthlyReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'class' && <ClassWiseReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'installment' && <InstallmentWiseReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'due' && <DueReport />}
+                {activeTab === 'standard-due' && <FeeDueReports />}
+                {activeTab === 'consolidate' && <FeeConsolidatedReport onViewReceipt={handleViewReceipt} />}
                 {activeTab === 'late-due' && <LateFeeDueReport />}
                 {activeTab === 'search' && <SearchStudentReport onViewReceipt={handleViewReceipt} />}
             </div>
 
             {/* Receipt Modal */}
             {loadingReceipt && (
-                <div className="fixed inset-0 bg-black bg-opacity-30 flex justify-center items-center z-50">
-                    <div className="bg-white p-4 rounded shadow">Loading Receipt...</div>
+                <div className="modal-overlay !items-center p-4">
+                    <div className="card">
+                        <LoadingState label="Loading Receipt..." className="!py-6" />
+                    </div>
                 </div>
             )}
 

@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { Alert, EmptyState, LoadingState, Modal, notify } from '../ui';
 
 // Types 
 export interface Receipt {
@@ -38,7 +39,7 @@ interface ReportProps {
 // --------------------------------------------------------------------------
 // Date Formatting Helper
 // --------------------------------------------------------------------------
-const formatDateDDMMYYYY = (dateStr: string | undefined | null): string => {
+export const formatDateDDMMYYYY = (dateStr: string | undefined | null): string => {
     if (!dateStr) return '-';
 
     try {
@@ -72,30 +73,30 @@ const formatDateDDMMYYYY = (dateStr: string | undefined | null): string => {
 // Shared Components
 // --------------------------------------------------------------------------
 
-const StatCard = ({ label, value, subtext }: any) => {
+export const StatCard = ({ label, value, subtext }: any) => {
     return (
-        <div className="p-6 rounded-2xl bg-white border border-slate-100 shadow-sm relative overflow-hidden flex flex-col justify-center">
-            <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-gradient-to-br from-slate-50 to-slate-100 rounded-full opacity-50"></div>
-            <p className="text-sm text-slate-500 font-medium mb-1 z-10">{label}</p>
-            <p className="text-3xl font-bold text-slate-800 z-10">
+        <div className="min-w-0 rounded-xl border border-neutral-200 bg-white p-4 shadow-xs">
+            <p className="kpi-label">{label}</p>
+            <p className="kpi-value mt-1 break-words">
                 {typeof value === 'number' && (label.toLowerCase().includes('amount') || label.toLowerCase().includes('total')) ? `₹${value.toLocaleString('en-IN')}` : value}
-            </p>            {subtext && <p className="text-xs text-slate-400 mt-2 z-10">{subtext}</p>}
+            </p>
+            {subtext && <p className="mt-1 text-xs text-neutral-500">{subtext}</p>}
         </div>
     );
 };
 
 // Reusable Filter Wrapper
-const FilterContainer = ({ children }: { children: React.ReactNode }) => (
-    <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 mb-6 shadow-sm mx-4 mt-4">
-        <h3 className="text-sm font-semibold text-slate-700 mb-4 uppercase tracking-wider">Filters</h3>
-        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-4">
+export const FilterContainer = ({ children }: { children: React.ReactNode }) => (
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4">
+        <h3 className="eyebrow mb-3">Filters</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {children}
         </div>
     </div>
 );
 
 // Reusable Pagination Component
-const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPage }: any) => {
+export const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPage }: any) => {
     if (totalPages <= 1) return null;
 
     const visiblePages = 3;
@@ -105,15 +106,15 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPa
     const showLastPage = endPage < totalPages;
 
     return (
-        <div className="p-4 border-t bg-gray-50 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <span className="text-sm text-gray-500 italic">
+        <nav aria-label="Pagination" className="flex flex-col gap-3 border-t border-neutral-200 bg-neutral-50 px-3 py-3 md:flex-row md:items-center md:justify-between">
+            <span className="text-sm text-neutral-500">
                 Showing {((currentPage - 1) * perPage) + 1} to {Math.min(currentPage * perPage, totalRecords)} of {totalRecords} records
             </span>
             <div className="flex items-center gap-1 flex-wrap">
                 <button
                     disabled={currentPage === 1}
                     onClick={() => onPageChange(currentPage - 1)}
-                    className="px-2 py-1 text-sm font-medium text-gray-600 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-600 mr-2"
+                    className="btn btn-secondary btn-sm mr-1"
                 >
                     Previous
                 </button>
@@ -122,9 +123,10 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPa
                     <button
                         key={p}
                         onClick={() => onPageChange(p)}
-                        className={`min-w-[28px] px-1.5 py-0.5 text-sm font-semibold transition-colors ${currentPage === p
-                            ? 'text-indigo-700 underline underline-offset-4'
-                            : 'text-gray-500 hover:text-gray-800'
+                        aria-current={currentPage === p ? 'page' : undefined}
+                        className={`btn btn-sm min-w-[2rem] px-2 ${currentPage === p
+                            ? 'btn-primary'
+                            : 'btn-ghost'
                             }`}
                     >
                         {p}
@@ -133,12 +135,13 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPa
 
                 {showLastPage && (
                     <>
-                        <span className="px-1 text-sm text-gray-400">...</span>
+                        <span className="px-1 text-sm text-neutral-400" aria-hidden="true">...</span>
                         <button
                             onClick={() => onPageChange(totalPages)}
-                            className={`min-w-[28px] px-1.5 py-0.5 text-sm font-semibold transition-colors ${currentPage === totalPages
-                                ? 'text-indigo-700 underline underline-offset-4'
-                                : 'text-gray-500 hover:text-gray-800'
+                            aria-current={currentPage === totalPages ? 'page' : undefined}
+                            className={`btn btn-sm min-w-[2rem] px-2 ${currentPage === totalPages
+                                ? 'btn-primary'
+                                : 'btn-ghost'
                                 }`}
                         >
                             {totalPages}
@@ -149,17 +152,30 @@ const Pagination = ({ currentPage, totalPages, onPageChange, totalRecords, perPa
                 <button
                     disabled={currentPage === totalPages}
                     onClick={() => onPageChange(currentPage + 1)}
-                    className="px-2 py-1 text-sm font-medium text-gray-600 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-600 ml-2"
+                    className="btn btn-secondary btn-sm ml-1"
                 >
                     Next
                 </button>
             </div>
-        </div>
+        </nav>
     );
 };
 
 // HOOK: Dynamic Sections based on Class
-const useClassSections = (selectedClass: string) => {
+// Due report rows: the due is worked out from fee - concession - paid
+// (calculated_due_amount); the stored figure is only shown when it disagrees.
+const dueRowNumber = (v: unknown): number => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+};
+export const dueRowDue = (s: any): number => dueRowNumber(s?.calculated_due_amount ?? s?.due_amount);
+export const dueRowStoredDue = (s: any): number => dueRowNumber(s?.stored_due_amount ?? s?.due_amount);
+export const dueRowPaid = (s: any): number => dueRowNumber(s?.paid_amount);
+export const dueRowFee = (s: any): number => dueRowNumber(s?.gross_fee ?? s?.total_fee);
+export const dueRowConcession = (s: any): number => dueRowNumber(s?.concession);
+export const dueRowHasMismatch = (s: any): boolean => Boolean(s?.has_balance_discrepancy);
+
+export const useClassSections = (selectedClass: string) => {
     const [sections, setSections] = useState<string[]>(['All']);
 
     useEffect(() => {
@@ -269,30 +285,30 @@ const SummaryTables = ({ modeSummary, collectedBySummary, totalCollection }: {
     collectedBySummary: any[];
     totalCollection: number;
 }) => (
-    <div className="flex flex-col lg:flex-row gap-6 mt-8 px-4 pb-6">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Payment Mode Table */}
-        <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                <h4 className="font-bold text-slate-800">Payment Mode Summary</h4>
+        <div className="card overflow-hidden">
+            <div className="card-header">
+                <h4 className="section-title">Payment Mode Summary</h4>
             </div>
-            <div className="p-0">
-                <table className="w-full text-sm">
-                    <thead className="bg-white">
-                        <tr className="text-slate-500 border-b border-slate-100">
-                            <th className="px-6 py-3 text-left font-semibold">Payment Mode</th>
-                            <th className="px-6 py-3 text-right font-semibold">Amount</th>
+            <div className="table-wrap rounded-none border-0">
+                <table className="data-table">
+                    <thead>
+                        <tr>
+                            <th>Payment Mode</th>
+                            <th className="num">Amount</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-50">
+                    <tbody>
                         {Object.entries(modeSummary || {}).map(([mode, amt]: any) => (
-                            <tr key={mode} className="hover:bg-slate-50 transition-colors">
-                                <td className="px-6 py-4 font-medium text-slate-700">{mode}</td>
-                                <td className="px-6 py-4 text-right text-slate-600">₹{Number(amt).toLocaleString()}</td>
+                            <tr key={mode}>
+                                <td className="font-medium">{mode}</td>
+                                <td className="num">₹{Number(amt).toLocaleString()}</td>
                             </tr>
                         ))}
-                        <tr className="bg-slate-50/50">
-                            <td className="px-6 py-4 font-bold text-slate-800">Total</td>
-                            <td className="px-6 py-4 text-right font-bold text-slate-800 text-lg">₹{totalCollection.toLocaleString()}</td>
+                        <tr>
+                            <td className="bg-neutral-50 font-semibold text-neutral-900">Total</td>
+                            <td className="num bg-neutral-50 font-semibold text-neutral-900">₹{totalCollection.toLocaleString()}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -300,34 +316,34 @@ const SummaryTables = ({ modeSummary, collectedBySummary, totalCollection }: {
         </div>
 
         {/* Collected By Table */}
-        <div className="flex-1 bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <div className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                <h4 className="font-bold text-slate-800">Collected By Summary</h4>
+        <div className="card overflow-hidden">
+            <div className="card-header">
+                <h4 className="section-title">Collected By Summary</h4>
             </div>
-            <div className="p-0 overflow-x-auto">
-                <table className="w-full text-sm">
-                    <thead className="bg-white">
-                        <tr className="text-slate-500 border-b border-slate-100">
-                            <th className="px-6 py-3 text-left font-semibold">Collected By</th>
-                            <th className="px-6 py-3 text-left font-semibold">Branch</th>
-                            <th className="px-6 py-3 text-center font-semibold">Count</th>
-                            <th className="px-6 py-3 text-right font-semibold">Amount</th>
+            <div className="table-wrap rounded-none border-0">
+                <table className="data-table">
+                    <thead>
+                        <tr>
+                            <th>Collected By</th>
+                            <th>Branch</th>
+                            <th className="text-center">Count</th>
+                            <th className="num">Amount</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-50">
+                    <tbody>
                         {Array.isArray(collectedBySummary) && collectedBySummary.map((row: any, idx: number) => (
-                            <tr key={idx} className="hover:bg-slate-50 transition-colors">
-                                <td className="px-6 py-4 font-medium text-slate-700">{row.user}</td>
-                                <td className="px-6 py-4 text-slate-600">{row.branch}</td>
-                                <td className="px-6 py-4 text-center text-slate-600">
-                                    <span className="bg-slate-100 px-2.5 py-1 rounded-full text-xs font-semibold">{row.count}</span>
+                            <tr key={idx}>
+                                <td className="font-medium">{row.user}</td>
+                                <td>{row.branch}</td>
+                                <td className="text-center">
+                                    <span className="badge badge-neutral">{row.count}</span>
                                 </td>
-                                <td className="px-6 py-4 text-right text-slate-600">₹{Number(row.amount).toLocaleString()}</td>
+                                <td className="num">₹{Number(row.amount).toLocaleString()}</td>
                             </tr>
                         ))}
-                        <tr className="bg-slate-50/50">
-                            <td colSpan={3} className="px-6 py-4 text-right font-bold text-slate-800">Total</td>
-                            <td className="px-6 py-4 text-right font-bold text-slate-800 text-lg">₹{totalCollection.toLocaleString()}</td>
+                        <tr>
+                            <td colSpan={3} className="num bg-neutral-50 font-semibold text-neutral-900">Total</td>
+                            <td className="num bg-neutral-50 font-semibold text-neutral-900">₹{totalCollection.toLocaleString()}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -352,14 +368,8 @@ const FullReceiptsTable: React.FC<{
 
     if (!receipts || receipts.length === 0) {
         return (
-            <div className="bg-white text-center py-16 border border-slate-100 rounded-2xl mt-4 mx-4 shadow-sm flex flex-col items-center justify-center">
-                <div className="bg-slate-50 p-4 rounded-full mb-4">
-                    <svg className="w-12 h-12 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                </div>
-                <h3 className="text-lg font-semibold text-slate-700 mb-1">No collections recorded yet.</h3>
-                <p className="text-slate-500 text-sm">Try changing the filters or collect a new fee.</p>
+            <div className="rounded-lg border border-neutral-200 bg-white">
+                <EmptyState title="No collections recorded yet." description="Try changing the filters or collect a new fee." />
             </div>
         );
     }
@@ -368,68 +378,68 @@ const FullReceiptsTable: React.FC<{
     const currentReceipts = receipts.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mx-4 mt-6">
-            <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                    <thead className="bg-slate-50 border-b border-slate-100 text-slate-600">
+        <div className="card overflow-hidden">
+            <div className="table-wrap rounded-none border-0">
+                <table className="data-table">
+                    <thead>
                         <tr>
-                            <th className="px-3 py-2 text-left font-semibold">S.No</th>
-                            <th className="px-3 py-2 text-left font-semibold">Student Name</th>
-                            <th className="px-3 py-2 text-left font-semibold">Adm No.</th>
-                            <th className="px-3 py-2 text-left font-semibold">Class</th>
-                            <th className="px-3 py-2 text-left font-semibold">Branch</th>
-                            <th className="px-3 py-2 text-left font-semibold">Rcpt No</th>
-                            {showAllColumns && <th className="px-3 py-2 text-left font-semibold">Fee Type</th>}
-                            {showAllColumns && <th className="px-3 py-2 text-right font-semibold">Tot.Amt</th>}
-                            {showAllColumns && <th className="px-3 py-2 text-right font-semibold">Concession</th>}
-                            {showAllColumns && <th className="px-3 py-2 text-right font-semibold">Pay Amt</th>}
-                            <th className="px-3 py-2 text-right font-semibold">Paid</th>
-                            <th className="px-3 py-2 text-right font-semibold">Due</th>
-                            <th className="px-3 py-2 text-left font-semibold">Mode</th>
-                            <th className="px-3 py-2 text-left font-semibold">Trans ID</th>
-                            {showAllColumns && <th className="px-3 py-2 text-left font-semibold">Note</th>}
-                            <th className="px-3 py-2 text-left font-semibold">Date/Time</th>
-                            <th className="px-3 py-2 text-left font-semibold">Taken By</th>
-                            <th className="px-3 py-2 text-center font-semibold">Action</th>
+                            <th>S.No</th>
+                            <th>Student Name</th>
+                            <th>Adm No.</th>
+                            <th>Class</th>
+                            <th>Branch</th>
+                            <th>Rcpt No</th>
+                            {showAllColumns && <th>Fee Type</th>}
+                            {showAllColumns && <th className="num">Tot.Amt</th>}
+                            {showAllColumns && <th className="num">Concession</th>}
+                            {showAllColumns && <th className="num">Pay Amt</th>}
+                            <th className="num">Paid</th>
+                            <th className="num">Due</th>
+                            <th>Mode</th>
+                            <th>Trans ID</th>
+                            {showAllColumns && <th>Note</th>}
+                            <th>Date/Time</th>
+                            <th>Taken By</th>
+                            <th className="text-center">Action</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody>
                         {currentReceipts.map((r: any, idx: number) => {
                             const sNo = ((currentPage - 1) * rowsPerPage) + idx + 1;
                             return (
-                                <tr key={idx} className="hover:bg-gray-50 h-[45px]">
-                                    <td className="px-3 py-2 text-gray-500 font-medium">{sNo}</td>
-                                    <td className="px-3 py-2 font-medium">{r.student_name}</td>
-                                    <td className="px-3 py-2 text-blue-600">{r.admission_no}</td>
-                                    <td className="px-3 py-2">{r.class} {r.section}</td>
-                                    <td className="px-3 py-2 text-gray-600">{r.branch}</td>
-                                    <td className="px-3 py-2">{r.receipt_no}</td>
-                                    {showAllColumns && <td className="px-3 py-2 max-w-[200px] truncate" title={r.fee_type_str}>{r.fee_type_str || '-'}</td>}
-                                    {showAllColumns && <td className="px-3 py-2 text-right">₹{(r.gross_amount || 0).toLocaleString()}</td>}
-                                    {showAllColumns && <td className="px-3 py-2 text-right">₹{(r.concession || 0).toLocaleString()}</td>}
-                                    {showAllColumns && <td className="px-3 py-2 text-right">₹{(r.net_payable || 0).toLocaleString()}</td>}
-                                    <td className="px-3 py-2 text-right font-bold text-gray-800">₹{(r.amount_paid || r.amount || 0).toLocaleString()}</td>
-                                    <td className="px-3 py-2 text-right text-red-500">₹{(r.due_amount || 0).toLocaleString()}</td>
-                                    <td className="px-3 py-2">{r.mode}</td>
-                                    <td className="px-3 py-2 text-xs max-w-[150px]">
+                                <tr key={idx} className="h-[45px]">
+                                    <td className="text-neutral-500 font-medium">{sNo}</td>
+                                    <td className="font-medium">{r.student_name}</td>
+                                    <td className="text-primary-600">{r.admission_no}</td>
+                                    <td>{r.class} {r.section}</td>
+                                    <td className="text-neutral-600">{r.branch}</td>
+                                    <td>{r.receipt_no}</td>
+                                    {showAllColumns && <td className="max-w-[200px] truncate" title={r.fee_type_str}>{r.fee_type_str || '-'}</td>}
+                                    {showAllColumns && <td className="num">₹{(r.gross_amount || 0).toLocaleString()}</td>}
+                                    {showAllColumns && <td className="num">₹{(r.concession || 0).toLocaleString()}</td>}
+                                    {showAllColumns && <td className="num">₹{(r.net_payable || 0).toLocaleString()}</td>}
+                                    <td className="num font-bold text-neutral-800">₹{(r.amount_paid || r.amount || 0).toLocaleString()}</td>
+                                    <td className="num text-danger-500">₹{(r.due_amount || 0).toLocaleString()}</td>
+                                    <td>{r.mode}</td>
+                                    <td className="text-xs max-w-[150px]">
                                         {r.mode === 'Cheque' ? (
                                             <div className="truncate" title={`Chq: ${r.cheque_no || '-'} | ${r.bank_name || '-'} | ${r.cheque_date || '-'}`}>
                                                 <div>{r.cheque_no || '-'}</div>
-                                                <div className="text-gray-400">{r.bank_name || '-'}</div>
-                                                <div className="text-gray-400">{r.cheque_date || '-'}</div>
+                                                <div className="text-neutral-400">{r.bank_name || '-'}</div>
+                                                <div className="text-neutral-400">{r.cheque_date || '-'}</div>
                                             </div>
                                         ) : (
                                             <div className="truncate" title={r.transaction_id}>{r.transaction_id || '-'}</div>
                                         )}
-                                    </td>                                {showAllColumns && <td className="px-3 py-2 text-xs truncate max-w-[150px]" title={r.note}>{r.note || '-'}</td>}
-                                    <td className="px-3 py-2 text-xs text-gray-500">
+                                    </td>                                {showAllColumns && <td className="text-xs truncate max-w-[150px]" title={r.note}>{r.note || '-'}</td>}
+                                    <td className="text-xs text-neutral-500">
                                         {r.date} <br /> {r.time}
                                     </td>
-                                    <td className="px-3 py-2">{r.collected_by}</td>
-                                    <td className="px-3 py-2 text-center">
+                                    <td>{r.collected_by}</td>
+                                    <td className="text-center">
                                         <button
                                             onClick={() => onViewReceipt(r.receipt_no)}
-                                            className="text-white bg-violet-600 hover:bg-violet-700 px-3 py-1 rounded text-xs"
+                                            className="btn btn-secondary btn-sm"
                                         >
                                             View
                                         </button>
@@ -626,20 +636,20 @@ export const TodayCollection: React.FC<ReportProps> = ({ onViewReceipt }) => {
     // Derived State: Summary based on Filtered Data
     const summary = useMemo(() => calculateSummary(filteredReceipts), [filteredReceipts]);
 
-    if (loading) return <div className="p-4">Loading today's collection...</div>;
-    if (error) return <div className="p-4 text-red-500">Error: {error}</div>;
+    if (loading) return <LoadingState label="Loading today's collection..." />;
+    if (error) return <div className="p-3 sm:p-4"><Alert tone="danger">Error: {error}</Alert></div>;
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             {/* Filter Bar Grid */}
             <FilterContainer>
                 {/* Fee Type */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Fee Type</label>
-                    <select
+                    <label className="label" htmlFor="fr-today-fee-type">Fee Type</label>
+                    <select id="fr-today-fee-type"
                         value={selectedFeeType}
                         onChange={(e) => setSelectedFeeType(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         <option value="All">All Fee Types</option>
                         {feeTypes.map(ft => (
@@ -650,11 +660,11 @@ export const TodayCollection: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Class */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                    <select
+                    <label className="label" htmlFor="fr-today-class">Class</label>
+                    <select id="fr-today-class"
                         value={selectedClass}
                         onChange={(e) => setSelectedClass(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {classList.map(c => (
                             <option key={c} value={c}>{c === 'All' ? 'All Classes' : c}</option>
@@ -664,11 +674,11 @@ export const TodayCollection: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Section */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                    <select
+                    <label className="label" htmlFor="fr-today-section">Section</label>
+                    <select id="fr-today-section"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {sections.map(s => (
                             <option key={s} value={s}>{s === 'All' ? 'All Sections' : s}</option>
@@ -678,11 +688,11 @@ export const TodayCollection: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Payment Mode */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Mode</label>
-                    <select
+                    <label className="label" htmlFor="fr-today-payment-mode">Payment Mode</label>
+                    <select id="fr-today-payment-mode"
                         value={selectedMode}
                         onChange={(e) => setSelectedMode(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {paymentModes.map(m => (
                             <option key={m} value={m}>{m === 'All' ? 'All Modes' : m}</option>
@@ -692,33 +702,33 @@ export const TodayCollection: React.FC<ReportProps> = ({ onViewReceipt }) => {
             </FilterContainer>
 
             {/* Actions Row */}
-            <div className="flex flex-wrap gap-3 mb-6 px-4 items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                     onClick={handleRefresh}
-                    className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     Refresh
                 </button>
-                <div className="flex-grow"></div>
+                <div className="hidden flex-grow sm:block"></div>
                 <button
                     onClick={() => downloadExcelReport(filteredReceipts, 'Today_Collection')}
-                    className="bg-white border border-slate-200 text-green-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     Export Excel
                 </button>
                 <button
                     onClick={() => downloadPDFReport(filteredReceipts, "Today's Collection Report", 'Today_Collection')}
-                    className="bg-white border border-slate-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     Export PDF
                 </button>
             </div>
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 px-4 mb-8">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <StatCard label="Total Collected Today" value={summary.total} />
                 <StatCard label="Cash Transactions" value={summary.cashTransactionsCount || 0} subtext="Total count" />
                 <StatCard label="Digital/Online Transactions" value={summary.digitalTransactionsCount || 0} subtext="Total count" />
@@ -798,7 +808,7 @@ export const DailyReport: React.FC<ReportProps> = ({ onViewReceipt, forcedStatus
         const end = new Date(endDate);
         const diffDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
         if (diffDays > 365) {
-            alert("Date range cannot exceed 1 year.");
+            notify("Date range cannot exceed 1 year.", 'warning');
             return;
         }
         try {
@@ -846,37 +856,37 @@ export const DailyReport: React.FC<ReportProps> = ({ onViewReceipt, forcedStatus
     const summary = useMemo(() => calculateSummary(filteredReceipts), [filteredReceipts]);
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             <FilterContainer>
                 {/* Date Selection */}
-                <div className="col-span-1 md:col-span-2 grid grid-cols-2 gap-4">
+                <div className="sm:col-span-2 grid grid-cols-1 xs:grid-cols-2 gap-3">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">From Date</label>
-                        <input
+                        <label className="label" htmlFor="fr-daily-from-date">From Date</label>
+                        <input id="fr-daily-from-date"
                             type="date"
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                            className="input"
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">To Date</label>
-                        <input
+                        <label className="label" htmlFor="fr-daily-to-date">To Date</label>
+                        <input id="fr-daily-to-date"
                             type="date"
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                            className="input"
                         />
                     </div>
                 </div>
 
                 {/* Fee Type */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Fee Type</label>
-                    <select
+                    <label className="label" htmlFor="fr-daily-fee-type">Fee Type</label>
+                    <select id="fr-daily-fee-type"
                         value={selectedFeeType}
                         onChange={(e) => setSelectedFeeType(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         <option value="All">All Fee Types</option>
                         {feeTypes.map(ft => (
@@ -887,11 +897,11 @@ export const DailyReport: React.FC<ReportProps> = ({ onViewReceipt, forcedStatus
 
                 {/* Class */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                    <select
+                    <label className="label" htmlFor="fr-daily-class">Class</label>
+                    <select id="fr-daily-class"
                         value={selectedClass}
                         onChange={(e) => setSelectedClass(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {classList.map(c => (
                             <option key={c} value={c}>{c === 'All' ? 'All Classes' : c}</option>
@@ -901,11 +911,11 @@ export const DailyReport: React.FC<ReportProps> = ({ onViewReceipt, forcedStatus
 
                 {/* Section */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                    <select
+                    <label className="label" htmlFor="fr-daily-section">Section</label>
+                    <select id="fr-daily-section"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {sections.map(s => (
                             <option key={s} value={s}>{s === 'All' ? 'All Sections' : s}</option>
@@ -915,11 +925,11 @@ export const DailyReport: React.FC<ReportProps> = ({ onViewReceipt, forcedStatus
 
                 {/* Payment Mode */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Mode</label>
-                    <select
+                    <label className="label" htmlFor="fr-daily-payment-mode">Payment Mode</label>
+                    <select id="fr-daily-payment-mode"
                         value={selectedMode}
                         onChange={(e) => setSelectedMode(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {paymentModes.map(m => (
                             <option key={m} value={m}>{m === 'All' ? 'All Modes' : m}</option>
@@ -929,38 +939,38 @@ export const DailyReport: React.FC<ReportProps> = ({ onViewReceipt, forcedStatus
             </FilterContainer>
 
             {/* Actions Row */}
-            <div className="flex flex-wrap gap-3 mb-6 px-4 items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                     onClick={handleSearch}
-                    className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-primary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     Search Report
                 </button>
-                <div className="flex-grow"></div>
+                <div className="hidden flex-grow sm:block"></div>
                 <button
                     onClick={() => downloadExcelReport(filteredReceipts, 'Daily_Fee_Report')}
-                    className="bg-white border border-slate-200 text-green-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     Export Excel
                 </button>
                 <button
                     onClick={() => downloadPDFReport(filteredReceipts, 'Daily Fee Report', 'Daily_Fee_Report')}
-                    className="bg-white border border-slate-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     Export PDF
                 </button>
             </div>
 
-            {loading && <div className="text-center py-4">Loading report...</div>}
-            {error && <div className="text-center text-red-500 py-4">{error}</div>}
+            {loading && <LoadingState label="Loading report..." className="!py-6" />}
+            {error && <Alert tone="danger">{error}</Alert>}
 
             {rawData && (
                 <>
                     {/* Summary Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 px-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <StatCard label="Total Collection" value={summary.total} />
                         <StatCard label="Cash Transactions" value={summary.cashTransactionsCount || 0} subtext="Total count" />
                         <StatCard label="Digital/Online Transactions" value={summary.digitalTransactionsCount || 0} subtext="Total count" />
@@ -1079,16 +1089,16 @@ export const MonthlyReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             <FilterContainer>
                 {/* Month & Year Selection */}
-                <div className="col-span-1 md:col-span-2 grid grid-cols-2 gap-4">
+                <div className="sm:col-span-2 grid grid-cols-1 xs:grid-cols-2 gap-3">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Month</label>
-                        <select
+                        <label className="label" htmlFor="fr-monthly-month">Month</label>
+                        <select id="fr-monthly-month"
                             value={month}
                             onChange={(e) => setMonth(e.target.value)}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                            className="select"
                         >
                             {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
                                 <option key={m} value={m}>
@@ -1098,11 +1108,11 @@ export const MonthlyReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
                         </select>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Year</label>
-                        <select
+                        <label className="label" htmlFor="fr-monthly-year">Year</label>
+                        <select id="fr-monthly-year"
                             value={year}
                             onChange={(e) => setYear(e.target.value)}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                            className="select"
                         >
                             {years.map(y => (
                                 <option key={y} value={y}>{y}</option>
@@ -1113,11 +1123,11 @@ export const MonthlyReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Fee Type */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Fee Type</label>
-                    <select
+                    <label className="label" htmlFor="fr-monthly-fee-type">Fee Type</label>
+                    <select id="fr-monthly-fee-type"
                         value={selectedFeeType}
                         onChange={(e) => setSelectedFeeType(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         <option value="All">All Fee Types</option>
                         {feeTypes.map(ft => (
@@ -1128,11 +1138,11 @@ export const MonthlyReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Class */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                    <select
+                    <label className="label" htmlFor="fr-monthly-class">Class</label>
+                    <select id="fr-monthly-class"
                         value={selectedClass}
                         onChange={(e) => setSelectedClass(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {classList.map(c => (
                             <option key={c} value={c}>{c === 'All' ? 'All Classes' : c}</option>
@@ -1141,11 +1151,11 @@ export const MonthlyReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
                 </div>
                 {/* Section */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                    <select
+                    <label className="label" htmlFor="fr-monthly-section">Section</label>
+                    <select id="fr-monthly-section"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {sections.map(s => (
                             <option key={s} value={s}>{s === 'All' ? 'All Sections' : s}</option>
@@ -1155,11 +1165,11 @@ export const MonthlyReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Payment Mode */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Mode</label>
-                    <select
+                    <label className="label" htmlFor="fr-monthly-payment-mode">Payment Mode</label>
+                    <select id="fr-monthly-payment-mode"
                         value={selectedMode}
                         onChange={(e) => setSelectedMode(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {paymentModes.map(m => (
                             <option key={m} value={m}>{m === 'All' ? 'All Modes' : m}</option>
@@ -1169,38 +1179,38 @@ export const MonthlyReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
             </FilterContainer>
 
             {/* Actions Row */}
-            <div className="flex flex-wrap gap-3 mb-6 px-4 items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                     onClick={handleSearch}
-                    className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-primary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     Search Report
                 </button>
-                <div className="flex-grow"></div>
+                <div className="hidden flex-grow sm:block"></div>
                 <button
                     onClick={() => downloadExcelReport(filteredReceipts, `Monthly_Report_${monthName}_${year}`)}
-                    className="bg-white border border-slate-200 text-green-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     Export Excel
                 </button>
                 <button
                     onClick={() => downloadPDFReport(filteredReceipts, `Monthly Report - ${monthName} ${year}`, `Monthly_Report_${monthName}_${year}`)}
-                    className="bg-white border border-slate-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     Export PDF
                 </button>
             </div>
 
-            {loading && <div className="text-center py-4">Loading report...</div>}
-            {error && <div className="text-center text-red-500 py-4">{error}</div>}
+            {loading && <LoadingState label="Loading report..." className="!py-6" />}
+            {error && <Alert tone="danger">{error}</Alert>}
 
             {rawData && (
                 <>
                     {/* Summary Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 px-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <StatCard label="Total Collection" value={summary.total} />
                         <StatCard label="Cash Transactions" value={summary.cashTransactionsCount || 0} subtext="Total count" />
                         <StatCard label="Digital/Online Transactions" value={summary.digitalTransactionsCount || 0} subtext="Total count" />
@@ -1323,15 +1333,15 @@ export const ClassWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
     const summary = useMemo(() => calculateSummary(filteredReceipts), [filteredReceipts]);
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             <FilterContainer>
                 {/* Class */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                    <select
+                    <label className="label" htmlFor="fr-classwise-class">Class</label>
+                    <select id="fr-classwise-class"
                         value={className}
                         onChange={e => setClassName(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {classList.map(c => (
                             <option key={c} value={c}>{c}</option>
@@ -1341,11 +1351,11 @@ export const ClassWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Section */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                    <select
+                    <label className="label" htmlFor="fr-classwise-section">Section</label>
+                    <select id="fr-classwise-section"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {sections.map(s => (
                             <option key={s} value={s}>{s === 'All' ? 'All Sections' : s}</option>
@@ -1355,11 +1365,11 @@ export const ClassWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Fee Type */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Fee Type</label>
-                    <select
+                    <label className="label" htmlFor="fr-classwise-fee-type">Fee Type</label>
+                    <select id="fr-classwise-fee-type"
                         value={selectedFeeType}
                         onChange={(e) => setSelectedFeeType(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         <option value="All">All Fee Types</option>
                         {feeTypes.map(ft => (
@@ -1370,11 +1380,11 @@ export const ClassWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
 
                 {/* Payment Mode */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Mode</label>
-                    <select
+                    <label className="label" htmlFor="fr-classwise-payment-mode">Payment Mode</label>
+                    <select id="fr-classwise-payment-mode"
                         value={selectedMode}
                         onChange={(e) => setSelectedMode(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {paymentModes.map(m => (
                             <option key={m} value={m}>{m === 'All' ? 'All Modes' : m}</option>
@@ -1384,38 +1394,38 @@ export const ClassWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) => {
             </FilterContainer>
 
             {/* Actions Row */}
-            <div className="flex flex-wrap gap-3 mb-6 px-4 items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                     onClick={fetchReport}
-                    className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-primary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     Search Report
                 </button>
-                <div className="flex-grow"></div>
+                <div className="hidden flex-grow sm:block"></div>
                 <button
                     onClick={() => downloadExcelReport(filteredReceipts, `ClassWise_Report_${className}`)}
-                    className="bg-white border border-slate-200 text-green-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     Export Excel
                 </button>
                 <button
                     onClick={() => downloadPDFReport(filteredReceipts, `Class ${className} Fee Report`, `ClassWise_Report_${className}`)}
-                    className="bg-white border border-slate-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     Export PDF
                 </button>
             </div>
 
-            {loading && <div className="text-center py-4">Loading...</div>}
-            {error && <div className="text-red-500 text-center py-4">{error}</div>}
+            {loading && <LoadingState label="Loading..." className="!py-6" />}
+            {error && <Alert tone="danger">{error}</Alert>}
 
             {rawData && (
                 <>
                     {/* Summary Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 px-4 mb-8">
+                    <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3">
                         <StatCard label="Total Demand" value={rawData.total_fee} />
                         <StatCard label="Collected (Filtered)" value={summary.total} />
                         <StatCard label="Due Amount" value={rawData.due} />
@@ -1531,15 +1541,15 @@ export const InstallmentWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) 
     const summary = useMemo(() => calculateSummary(filteredReceipts), [filteredReceipts]);
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             <FilterContainer>
                 {/* Fee Type / Installment */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Fee Head</label>
-                    <select
+                    <label className="label" htmlFor="fr-inst-fee-head">Fee Head</label>
+                    <select id="fr-inst-fee-head"
                         value={installment}
                         onChange={e => setInstallment(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         <option value="">Select Fee Type</option>
                         {feeTypes.map(ft => (
@@ -1550,11 +1560,11 @@ export const InstallmentWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) 
 
                 {/* Class */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                    <select
+                    <label className="label" htmlFor="fr-inst-class">Class</label>
+                    <select id="fr-inst-class"
                         value={selectedClass}
                         onChange={(e) => setSelectedClass(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {classList.map(c => (
                             <option key={c} value={c}>{c === 'All' ? 'All Classes' : c}</option>
@@ -1564,11 +1574,11 @@ export const InstallmentWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) 
 
                 {/* Section */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                    <select
+                    <label className="label" htmlFor="fr-inst-section">Section</label>
+                    <select id="fr-inst-section"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {sections.map(s => (
                             <option key={s} value={s}>{s === 'All' ? 'All Sections' : s}</option>
@@ -1578,11 +1588,11 @@ export const InstallmentWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) 
 
                 {/* Payment Mode */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Mode</label>
-                    <select
+                    <label className="label" htmlFor="fr-inst-payment-mode">Payment Mode</label>
+                    <select id="fr-inst-payment-mode"
                         value={selectedMode}
                         onChange={(e) => setSelectedMode(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {paymentModes.map(m => (
                             <option key={m} value={m}>{m === 'All' ? 'All Modes' : m}</option>
@@ -1592,38 +1602,38 @@ export const InstallmentWiseReport: React.FC<ReportProps> = ({ onViewReceipt }) 
             </FilterContainer>
 
             {/* Actions Row */}
-            <div className="flex flex-wrap gap-3 mb-6 px-4 items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                     onClick={fetchReport}
-                    className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-primary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     Search Report
                 </button>
-                <div className="flex-grow"></div>
+                <div className="hidden flex-grow sm:block"></div>
                 <button
                     onClick={() => downloadExcelReport(filteredReceipts, `Installment_Report_${installment}`)}
-                    className="bg-white border border-slate-200 text-green-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     Export Excel
                 </button>
                 <button
                     onClick={() => downloadPDFReport(filteredReceipts, `${installment} - Fee Report`, `Installment_Report_${installment}`)}
-                    className="bg-white border border-slate-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     Export PDF
                 </button>
             </div>
 
-            {loading && <div className="text-center py-4">Loading...</div>}
-            {error && <div className="text-red-500 text-center py-4">{error}</div>}
+            {loading && <LoadingState label="Loading..." className="!py-6" />}
+            {error && <Alert tone="danger">{error}</Alert>}
 
             {rawData && (
                 <>
                     {/* Summary Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-6 px-4 mb-8">
+                    <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
                         <StatCard label="Total Demand" value={rawData.total_demand} />
                         <StatCard label="Collected (Filtered)" value={summary.total} />
                         <StatCard label="Due Amount" value={rawData.due} />
@@ -1713,10 +1723,17 @@ export const DueReport: React.FC = () => {
             if (minDueAmount) params2.append('min_due', minDueAmount);
 
             const res = await api.get(`/reports/fees/due?${params2.toString()}`);
+            if (!Array.isArray(res.data)) {
+                throw { response: { data: { error: 'Unexpected response from the server.' } } };
+            }
             setData(res.data);
             setFilteredData(res.data);
         } catch (err: any) {
-            setError(err.response?.data?.error || 'Error fetching report');
+            setData([]);
+            setFilteredData([]);
+            setError(err.response
+                ? (err.response.data?.error || 'Error fetching report')
+                : 'Could not reach the server. Check your connection and try again.');
         } finally {
             setLoading(false);
         }
@@ -1751,8 +1768,11 @@ export const DueReport: React.FC = () => {
         setFilteredData(res);
     }, [searchTerm, data, selectedClass, selectedSection]);
 
-    const totalDue = filteredData.reduce((sum, s) => sum + (s.due_amount || 0), 0);
-    const totalFee = filteredData.reduce((sum, s) => sum + (s.total_fee || 0), 0);
+    const totalDue = filteredData.reduce((sum, s) => sum + dueRowDue(s), 0);
+    const totalFee = filteredData.reduce((sum, s) => sum + dueRowFee(s), 0);
+    const totalPaid = filteredData.reduce((sum, s) => sum + dueRowPaid(s), 0);
+    const totalConcession = filteredData.reduce((sum, s) => sum + dueRowConcession(s), 0);
+    const mismatchCount = filteredData.filter(dueRowHasMismatch).length;
 
     const downloadExcel = () => {
         if (!filteredData.length) return;
@@ -1762,9 +1782,13 @@ export const DueReport: React.FC = () => {
             Class: `${s.class} ${s.section || ''}`,
             FatherName: s.father_name || s.father || s.parent_name || '-',
             FatherMobile: s.father_mobile,
-            TotalFee: s.total_fee,
-            PaidAmount: s.paid_amount || (s.total_fee - s.due_amount),
-            DueAmount: s.due_amount
+            TotalFee: dueRowFee(s),
+            Concession: dueRowConcession(s),
+            NetPayable: s.net_payable ?? (dueRowFee(s) - dueRowConcession(s)),
+            PaidAmount: dueRowPaid(s),
+            DueAmount: dueRowDue(s),
+            StoredDueAmount: dueRowStoredDue(s),
+            BalanceMismatch: dueRowHasMismatch(s) ? 'Yes' : ''
         }));
 
         const worksheet = XLSX.utils.json_to_sheet(excelData);
@@ -1783,7 +1807,7 @@ export const DueReport: React.FC = () => {
         doc.text("Due Fee Report", 14, 15);
 
         const tableColumn = [
-            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Paid", "Due"
+            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Concession", "Paid", "Due"
         ];
 
         const tableRows = filteredData.map((s: any) => ([
@@ -1792,9 +1816,10 @@ export const DueReport: React.FC = () => {
             `${s.class} ${s.section || ''}`,
             s.father_name || s.father || s.parent_name || '-',
             s.father_mobile,
-            s.total_fee,
-            s.paid_amount || (s.total_fee - s.due_amount),
-            s.due_amount
+            dueRowFee(s),
+            dueRowConcession(s),
+            dueRowPaid(s),
+            dueRowDue(s)
         ]));
 
         autoTable(doc, {
@@ -1808,15 +1833,15 @@ export const DueReport: React.FC = () => {
     };
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             <FilterContainer>
                 {/* Class */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                    <select
+                    <label className="label" htmlFor="fr-due-class">Class</label>
+                    <select id="fr-due-class"
                         value={selectedClass}
                         onChange={(e) => setSelectedClass(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {classList.map(c => (
                             <option key={c} value={c}>{c === 'All' ? 'All Classes' : c}</option>
@@ -1826,11 +1851,11 @@ export const DueReport: React.FC = () => {
 
                 {/* Section */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                    <select
+                    <label className="label" htmlFor="fr-due-section">Section</label>
+                    <select id="fr-due-section"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {sections.map(s => (
                             <option key={s} value={s}>{s === 'All' ? 'All Sections' : s}</option>
@@ -1839,51 +1864,57 @@ export const DueReport: React.FC = () => {
                 </div>
 
                 {/* Search */}
-                <div className="col-span-1 md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Search Student</label>
-                    <input
+                <div className="sm:col-span-2">
+                    <label className="label" htmlFor="fr-due-search-student">Search Student</label>
+                    <input id="fr-due-search-student"
                         type="text"
                         placeholder="Name, admission no, mobile..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="input"
                     />
                 </div>
             </FilterContainer>
 
             {/* Actions Row */}
-            <div className="flex flex-wrap gap-3 mb-6 px-4 items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                     onClick={fetchReport}
-                    className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-primary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     Search Report
                 </button>
-                <div className="flex-grow"></div>
+                <div className="hidden flex-grow sm:block"></div>
                 <button
                     onClick={downloadExcel}
-                    className="bg-white border border-slate-200 text-green-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     Export Excel
                 </button>
                 <button
                     onClick={downloadPDF}
-                    className="bg-white border border-slate-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     Export PDF
                 </button>
             </div>
 
-            {loading && <div className="text-center py-4">Loading...</div>}
-            {error && <div className="text-red-500 text-center py-4">{error}</div>}
+            {loading && <LoadingState label="Loading..." className="!py-6" />}
+            {error && <Alert tone="danger">{error}</Alert>}
+            {!loading && !error && mismatchCount > 0 && (
+                <Alert tone="warning">
+                    {mismatchCount} student{mismatchCount === 1 ? '' : 's'} in this list {mismatchCount === 1 ? 'has' : 'have'} a stored due amount that does not match fee − concession − paid.
+                    The Due Amount column shows the calculated figure; the stored figure is shown beside it. Use Fee Reconciliation Audit to review these.
+                </Alert>
+            )}
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 px-4 mb-8">
+            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard label="Total Students with Dues" value={String(filteredData.length)} />
-                <StatCard label="Total Fee Demand" value={totalFee} />
+                <StatCard label="Total Fee Demand" value={totalFee} subtext={`Concession ₹${totalConcession.toLocaleString('en-IN')} · Paid ₹${totalPaid.toLocaleString('en-IN')}`} />
                 <StatCard label="Total Due Amount" value={totalDue} />
                 <StatCard
                     label="Avg Due per Student"
@@ -1892,27 +1923,31 @@ export const DueReport: React.FC = () => {
             </div>
 
             {/* Due Table */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mx-4 mb-6">
-                <div className="overflow-x-auto">
-                    <table className="min-w-full text-sm">
-                        <thead className="bg-slate-50 border-b border-slate-100 text-slate-600">
+            <div className="card overflow-hidden">
+                <div className="table-wrap rounded-none border-0">
+                    <table className="data-table">
+                        <thead>
                             <tr>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">S.No</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Student Name</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Adm No.</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Class</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Father Name</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Mobile</th>
-                                <th className="px-4 py-3 text-right font-semibold text-gray-700">Total Fee</th>
-                                <th className="px-4 py-3 text-right font-semibold text-gray-700">Paid</th>
-                                <th className="px-4 py-3 text-right font-semibold text-gray-700">Due Amount</th>
+                                <th>S.No</th>
+                                <th>Student Name</th>
+                                <th>Adm No.</th>
+                                <th>Class</th>
+                                <th>Father Name</th>
+                                <th>Mobile</th>
+                                <th className="num">Total Fee</th>
+                                <th className="num">Concession</th>
+                                <th className="num">Paid</th>
+                                <th className="num">Due Amount</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody>
                             {filteredData.length === 0 ? (
                                 <tr>
-                                    <td colSpan={9} className="bg-green-50 text-green-600 text-center py-8 font-medium">
-                                        🎉 No students with pending dues!
+                                    <td colSpan={10}>
+                                        <EmptyState
+                                            title={error ? 'Report could not be loaded' : loading ? 'Loading...' : 'No students with pending dues!'}
+                                            className="!py-8"
+                                        />
                                     </td>
                                 </tr>
                             ) : (
@@ -1920,23 +1955,31 @@ export const DueReport: React.FC = () => {
                                     {filteredData.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map((s, idx) => {
                                         const sNo = ((currentPage - 1) * rowsPerPage) + idx + 1;
                                         return (
-                                            <tr key={s.student_id || idx} className="hover:bg-gray-50 h-[45px]">
-                                                <td className="px-4 py-3 text-gray-500">{sNo}</td>
-                                                <td className="px-4 py-3 font-medium text-gray-900">{s.name}</td>
-                                                <td className="px-4 py-3 text-blue-600">{s.admission_no || s.adm_no || s.admissionNo || '-'}</td>
-                                                <td className="px-4 py-3">{s.class} {s.section}</td>
-                                                <td className="px-4 py-3 text-gray-600">{s.father_name || s.father || s.parent_name || '-'}</td>
-                                                <td className="px-4 py-3">
-                                                    <a href={`tel:${s.father_mobile}`} className="text-blue-600 hover:underline">
+                                            <tr key={s.student_id || idx} className="h-[45px]">
+                                                <td className="text-neutral-500">{sNo}</td>
+                                                <td className="font-medium text-neutral-900">{s.name}</td>
+                                                <td className="text-primary-600">{s.admission_no || s.adm_no || s.admissionNo || '-'}</td>
+                                                <td>{s.class} {s.section}</td>
+                                                <td className="text-neutral-600">{s.father_name || s.father || s.parent_name || '-'}</td>
+                                                <td>
+                                                    <a href={`tel:${s.father_mobile}`} className="text-primary-600 hover:underline">
                                                         {s.father_mobile}
                                                     </a>
                                                 </td>
-                                                <td className="px-4 py-3 text-right">₹{s.total_fee?.toLocaleString('en-IN')}</td>
-                                                <td className="px-4 py-3 text-right text-green-600">
-                                                    ₹{(s.paid_amount || (s.total_fee - s.due_amount))?.toLocaleString('en-IN')}
+                                                <td className="num">₹{dueRowFee(s).toLocaleString('en-IN')}</td>
+                                                <td className="num text-warning-700">
+                                                    {dueRowConcession(s) > 0 ? `₹${dueRowConcession(s).toLocaleString('en-IN')}` : '-'}
                                                 </td>
-                                                <td className="px-4 py-3 text-right font-bold text-red-600">
-                                                    ₹{s.due_amount?.toLocaleString('en-IN')}
+                                                <td className="num text-accent-600">
+                                                    ₹{dueRowPaid(s).toLocaleString('en-IN')}
+                                                </td>
+                                                <td className="num font-bold text-danger-600">
+                                                    ₹{dueRowDue(s).toLocaleString('en-IN')}
+                                                    {dueRowHasMismatch(s) && (
+                                                        <div className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-warning-800" title="Stored due amount differs from fee − concession − paid">
+                                                            Mismatch · stored ₹{dueRowStoredDue(s).toLocaleString('en-IN')}
+                                                        </div>
+                                                    )}
                                                 </td>
                                             </tr>
                                         );
@@ -1944,21 +1987,22 @@ export const DueReport: React.FC = () => {
                                     {/* Empty rows for stability */}
                                     {Array.from({ length: rowsPerPage - (filteredData.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).length) }).map((_, i) => (
                                         <tr key={`empty-${i}`} className="h-[45px]">
-                                            <td colSpan={9}>&nbsp;</td>
+                                            <td colSpan={10}>&nbsp;</td>
                                         </tr>
                                     ))}
                                 </>
                             )}
                         </tbody>
                         {filteredData.length > 0 && (
-                            <tfoot className="bg-gray-100 font-bold border-t-2 border-gray-200">
+                            <tfoot>
                                 <tr>
-                                    <td colSpan={6} className="px-4 py-3 text-right">Total:</td>
-                                    <td className="px-4 py-3 text-right">₹{totalFee.toLocaleString('en-IN')}</td>
-                                    <td className="px-4 py-3 text-right text-green-600">
-                                        ₹{(totalFee - totalDue).toLocaleString('en-IN')}
+                                    <td colSpan={6} className="num">Total:</td>
+                                    <td className="num">₹{totalFee.toLocaleString('en-IN')}</td>
+                                    <td className="num text-warning-700">₹{totalConcession.toLocaleString('en-IN')}</td>
+                                    <td className="num text-accent-600">
+                                        ₹{totalPaid.toLocaleString('en-IN')}
                                     </td>
-                                    <td className="px-4 py-3 text-right text-red-600">
+                                    <td className="num text-danger-600">
                                         ₹{totalDue.toLocaleString('en-IN')}
                                     </td>
                                 </tr>
@@ -1977,19 +2021,19 @@ export const DueReport: React.FC = () => {
 
             {/* Class-wise Due Summary */}
             {filteredData.length > 0 && (
-                <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100 shadow-sm mt-4 mx-4 mb-6">
-                    <h4 className="font-semibold mb-4 text-slate-800">Class-wise Due Summary</h4>
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <div className="card card-body">
+                    <h4 className="section-title mb-3">Class-wise Due Summary</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         {Object.entries(
                             filteredData.reduce((acc: any, s) => {
                                 const key = `${s.class} ${s.section || ''}`;
-                                acc[key] = (acc[key] || 0) + (s.due_amount || 0);
+                                acc[key] = (acc[key] || 0) + dueRowDue(s);
                                 return acc;
                             }, {})
                         ).map(([cls, amt]: any) => (
-                            <div key={cls} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                                <p className="text-xs text-slate-500 font-medium mb-1">{cls}</p>
-                                <p className="font-bold text-red-600 text-lg">₹{Number(amt).toLocaleString('en-IN')}</p>
+                            <div key={cls} className="min-w-0 rounded-lg border border-neutral-200 bg-white p-3">
+                                <p className="mb-1 text-xs font-medium text-neutral-500">{cls}</p>
+                                <p className="break-words font-semibold tabular-nums text-danger-600">₹{Number(amt).toLocaleString('en-IN')}</p>
                             </div>
                         ))}
                     </div>
@@ -2063,10 +2107,17 @@ export const LateFeeDueReport: React.FC = () => {
             if (minDueAmount) params2.append('min_due', minDueAmount);
 
             const res = await api.get(`/reports/fees/late-due?${params2.toString()}`);
+            if (!Array.isArray(res.data)) {
+                throw { response: { data: { error: 'Unexpected response from the server.' } } };
+            }
             setData(res.data);
             setFilteredData(res.data);
         } catch (err: any) {
-            setError(err.response?.data?.error || 'Error fetching report');
+            setData([]);
+            setFilteredData([]);
+            setError(err.response
+                ? (err.response.data?.error || 'Error fetching report')
+                : 'Could not reach the server. Check your connection and try again.');
         } finally {
             setLoading(false);
         }
@@ -2101,8 +2152,11 @@ export const LateFeeDueReport: React.FC = () => {
         setFilteredData(res);
     }, [searchTerm, data, selectedClass, selectedSection]);
 
-    const totalDue = filteredData.reduce((sum, s) => sum + (s.due_amount || 0), 0);
-    const totalFee = filteredData.reduce((sum, s) => sum + (s.total_fee || 0), 0);
+    const totalDue = filteredData.reduce((sum, s) => sum + dueRowDue(s), 0);
+    const totalFee = filteredData.reduce((sum, s) => sum + dueRowFee(s), 0);
+    const totalPaid = filteredData.reduce((sum, s) => sum + dueRowPaid(s), 0);
+    const totalConcession = filteredData.reduce((sum, s) => sum + dueRowConcession(s), 0);
+    const mismatchCount = filteredData.filter(dueRowHasMismatch).length;
 
     const downloadExcel = () => {
         if (!filteredData.length) return;
@@ -2112,9 +2166,13 @@ export const LateFeeDueReport: React.FC = () => {
             Class: `${s.class} ${s.section || ''}`,
             FatherName: s.father_name || s.father || s.parent_name || '-',
             FatherMobile: s.father_mobile,
-            TotalFee: s.total_fee,
-            PaidAmount: s.paid_amount || (s.total_fee - s.due_amount),
-            DueAmount: s.due_amount
+            TotalFee: dueRowFee(s),
+            Concession: dueRowConcession(s),
+            NetPayable: s.net_payable ?? (dueRowFee(s) - dueRowConcession(s)),
+            PaidAmount: dueRowPaid(s),
+            DueAmount: dueRowDue(s),
+            StoredDueAmount: dueRowStoredDue(s),
+            BalanceMismatch: dueRowHasMismatch(s) ? 'Yes' : ''
         }));
 
         const worksheet = XLSX.utils.json_to_sheet(excelData);
@@ -2133,7 +2191,7 @@ export const LateFeeDueReport: React.FC = () => {
         doc.text("Late Fee Due Report", 14, 15);
 
         const tableColumn = [
-            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Paid", "Due"
+            "Student", "Adm No", "Class", "Father Name", "Mobile", "Total Fee", "Concession", "Paid", "Due"
         ];
 
         const tableRows = filteredData.map((s: any) => ([
@@ -2142,9 +2200,10 @@ export const LateFeeDueReport: React.FC = () => {
             `${s.class} ${s.section || ''}`,
             s.father_name || s.father || s.parent_name || '-',
             s.father_mobile,
-            s.total_fee,
-            s.paid_amount || (s.total_fee - s.due_amount),
-            s.due_amount
+            dueRowFee(s),
+            dueRowConcession(s),
+            dueRowPaid(s),
+            dueRowDue(s)
         ]));
 
         autoTable(doc, {
@@ -2158,15 +2217,15 @@ export const LateFeeDueReport: React.FC = () => {
     };
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             <FilterContainer>
                 {/* Class */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
-                    <select
+                    <label className="label" htmlFor="fr-latedue-class">Class</label>
+                    <select id="fr-latedue-class"
                         value={selectedClass}
                         onChange={(e) => setSelectedClass(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {classList.map(c => (
                             <option key={c} value={c}>{c === 'All' ? 'All Classes' : c}</option>
@@ -2176,11 +2235,11 @@ export const LateFeeDueReport: React.FC = () => {
 
                 {/* Section */}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
-                    <select
+                    <label className="label" htmlFor="fr-latedue-section">Section</label>
+                    <select id="fr-latedue-section"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="select"
                     >
                         {sections.map(s => (
                             <option key={s} value={s}>{s === 'All' ? 'All Sections' : s}</option>
@@ -2189,51 +2248,57 @@ export const LateFeeDueReport: React.FC = () => {
                 </div>
 
                 {/* Search */}
-                <div className="col-span-1 md:col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Search Student</label>
-                    <input
+                <div className="sm:col-span-2">
+                    <label className="label" htmlFor="fr-latedue-search-student">Search Student</label>
+                    <input id="fr-latedue-search-student"
                         type="text"
                         placeholder="Name, admission no, mobile..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                        className="input"
                     />
                 </div>
             </FilterContainer>
 
             {/* Actions Row */}
-            <div className="flex flex-wrap gap-3 mb-6 px-4 items-center">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <button
                     onClick={fetchReport}
-                    className="bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg text-sm font-medium hover:bg-slate-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-primary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                     Search Report
                 </button>
-                <div className="flex-grow"></div>
+                <div className="hidden flex-grow sm:block"></div>
                 <button
                     onClick={downloadExcel}
-                    className="bg-white border border-slate-200 text-green-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                     Export Excel
                 </button>
                 <button
                     onClick={downloadPDF}
-                    className="bg-white border border-slate-200 text-red-600 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-50 flex items-center gap-2 shadow-sm transition-colors"
+                    className="btn btn-secondary"
                 >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                    <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                     Export PDF
                 </button>
             </div>
 
-            {loading && <div className="text-center py-4">Loading...</div>}
-            {error && <div className="text-red-500 text-center py-4">{error}</div>}
+            {loading && <LoadingState label="Loading..." className="!py-6" />}
+            {error && <Alert tone="danger">{error}</Alert>}
+            {!loading && !error && mismatchCount > 0 && (
+                <Alert tone="warning">
+                    {mismatchCount} student{mismatchCount === 1 ? '' : 's'} in this list {mismatchCount === 1 ? 'has' : 'have'} a stored due amount that does not match fee − concession − paid.
+                    The Due Amount column shows the calculated figure; the stored figure is shown beside it. Use Fee Reconciliation Audit to review these.
+                </Alert>
+            )}
 
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 px-4 mb-8">
+            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3">
                 <StatCard label="Total Students with Dues" value={String(filteredData.length)} />
-                <StatCard label="Total Fee Demand" value={totalFee} />
+                <StatCard label="Total Fee Demand" value={totalFee} subtext={`Concession ₹${totalConcession.toLocaleString('en-IN')} · Paid ₹${totalPaid.toLocaleString('en-IN')}`} />
                 <StatCard label="Total Due Amount" value={totalDue} />
                 <StatCard
                     label="Avg Due per Student"
@@ -2242,27 +2307,31 @@ export const LateFeeDueReport: React.FC = () => {
             </div>
 
             {/* Late Fee Due Table */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mx-4 mb-6">
-                <div className="overflow-x-auto">
-                    <table className="min-w-full text-sm">
-                        <thead className="bg-slate-50 border-b border-slate-100 text-slate-600">
+            <div className="card overflow-hidden">
+                <div className="table-wrap rounded-none border-0">
+                    <table className="data-table">
+                        <thead>
                             <tr>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">S.No</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Student Name</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Adm No.</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Class</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Father Name</th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-700">Mobile</th>
-                                <th className="px-4 py-3 text-right font-semibold text-gray-700">Total Fee</th>
-                                <th className="px-4 py-3 text-right font-semibold text-gray-700">Paid</th>
-                                <th className="px-4 py-3 text-right font-semibold text-gray-700">Due Amount</th>
+                                <th>S.No</th>
+                                <th>Student Name</th>
+                                <th>Adm No.</th>
+                                <th>Class</th>
+                                <th>Father Name</th>
+                                <th>Mobile</th>
+                                <th className="num">Total Fee</th>
+                                <th className="num">Concession</th>
+                                <th className="num">Paid</th>
+                                <th className="num">Due Amount</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody>
                             {filteredData.length === 0 ? (
                                 <tr>
-                                    <td colSpan={9} className="bg-green-50 text-green-600 text-center py-8 font-medium">
-                                        🎉 No students with pending dues!
+                                    <td colSpan={10}>
+                                        <EmptyState
+                                            title={error ? 'Report could not be loaded' : loading ? 'Loading...' : 'No students with pending dues!'}
+                                            className="!py-8"
+                                        />
                                     </td>
                                 </tr>
                             ) : (
@@ -2270,23 +2339,31 @@ export const LateFeeDueReport: React.FC = () => {
                                     {filteredData.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map((s, idx) => {
                                         const sNo = ((currentPage - 1) * rowsPerPage) + idx + 1;
                                         return (
-                                            <tr key={s.student_id || idx} className="hover:bg-gray-50 h-[45px]">
-                                                <td className="px-4 py-3 text-gray-500">{sNo}</td>
-                                                <td className="px-4 py-3 font-medium text-gray-900">{s.name}</td>
-                                                <td className="px-4 py-3 text-blue-600">{s.admission_no || s.adm_no || s.admissionNo || '-'}</td>
-                                                <td className="px-4 py-3">{s.class} {s.section}</td>
-                                                <td className="px-4 py-3 text-gray-600">{s.father_name || s.father || s.parent_name || '-'}</td>
-                                                <td className="px-4 py-3">
-                                                    <a href={`tel:${s.father_mobile}`} className="text-blue-600 hover:underline">
+                                            <tr key={s.student_id || idx} className="h-[45px]">
+                                                <td className="text-neutral-500">{sNo}</td>
+                                                <td className="font-medium text-neutral-900">{s.name}</td>
+                                                <td className="text-primary-600">{s.admission_no || s.adm_no || s.admissionNo || '-'}</td>
+                                                <td>{s.class} {s.section}</td>
+                                                <td className="text-neutral-600">{s.father_name || s.father || s.parent_name || '-'}</td>
+                                                <td>
+                                                    <a href={`tel:${s.father_mobile}`} className="text-primary-600 hover:underline">
                                                         {s.father_mobile}
                                                     </a>
                                                 </td>
-                                                <td className="px-4 py-3 text-right">₹{s.total_fee?.toLocaleString('en-IN')}</td>
-                                                <td className="px-4 py-3 text-right text-green-600">
-                                                    ₹{(s.paid_amount || (s.total_fee - s.due_amount))?.toLocaleString('en-IN')}
+                                                <td className="num">₹{dueRowFee(s).toLocaleString('en-IN')}</td>
+                                                <td className="num text-warning-700">
+                                                    {dueRowConcession(s) > 0 ? `₹${dueRowConcession(s).toLocaleString('en-IN')}` : '-'}
                                                 </td>
-                                                <td className="px-4 py-3 text-right font-bold text-red-600">
-                                                    ₹{s.due_amount?.toLocaleString('en-IN')}
+                                                <td className="num text-accent-600">
+                                                    ₹{dueRowPaid(s).toLocaleString('en-IN')}
+                                                </td>
+                                                <td className="num font-bold text-danger-600">
+                                                    ₹{dueRowDue(s).toLocaleString('en-IN')}
+                                                    {dueRowHasMismatch(s) && (
+                                                        <div className="mt-0.5 whitespace-nowrap text-[11px] font-medium text-warning-800" title="Stored due amount differs from fee − concession − paid">
+                                                            Mismatch · stored ₹{dueRowStoredDue(s).toLocaleString('en-IN')}
+                                                        </div>
+                                                    )}
                                                 </td>
                                             </tr>
                                         );
@@ -2294,21 +2371,22 @@ export const LateFeeDueReport: React.FC = () => {
                                     {/* Empty rows for stability */}
                                     {Array.from({ length: rowsPerPage - (filteredData.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).length) }).map((_, i) => (
                                         <tr key={`empty-${i}`} className="h-[45px]">
-                                            <td colSpan={9}>&nbsp;</td>
+                                            <td colSpan={10}>&nbsp;</td>
                                         </tr>
                                     ))}
                                 </>
                             )}
                         </tbody>
                         {filteredData.length > 0 && (
-                            <tfoot className="bg-gray-100 font-bold border-t-2 border-gray-200">
+                            <tfoot>
                                 <tr>
-                                    <td colSpan={6} className="px-4 py-3 text-right">Total:</td>
-                                    <td className="px-4 py-3 text-right">₹{totalFee.toLocaleString('en-IN')}</td>
-                                    <td className="px-4 py-3 text-right text-green-600">
-                                        ₹{(totalFee - totalDue).toLocaleString('en-IN')}
+                                    <td colSpan={6} className="num">Total:</td>
+                                    <td className="num">₹{totalFee.toLocaleString('en-IN')}</td>
+                                    <td className="num text-warning-700">₹{totalConcession.toLocaleString('en-IN')}</td>
+                                    <td className="num text-accent-600">
+                                        ₹{totalPaid.toLocaleString('en-IN')}
                                     </td>
-                                    <td className="px-4 py-3 text-right text-red-600">
+                                    <td className="num text-danger-600">
                                         ₹{totalDue.toLocaleString('en-IN')}
                                     </td>
                                 </tr>
@@ -2327,19 +2405,19 @@ export const LateFeeDueReport: React.FC = () => {
 
             {/* Class-wise Due Summary */}
             {filteredData.length > 0 && (
-                <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100 shadow-sm mt-4 mx-4 mb-6">
-                    <h4 className="font-semibold mb-4 text-slate-800">Class-wise Due Summary</h4>
-                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <div className="card card-body">
+                    <h4 className="section-title mb-3">Class-wise Due Summary</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         {Object.entries(
                             filteredData.reduce((acc: any, s) => {
                                 const key = `${s.class} ${s.section || ''}`;
-                                acc[key] = (acc[key] || 0) + (s.due_amount || 0);
+                                acc[key] = (acc[key] || 0) + dueRowDue(s);
                                 return acc;
                             }, {})
                         ).map(([cls, amt]: any) => (
-                            <div key={cls} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                                <p className="text-xs text-slate-500 font-medium mb-1">{cls}</p>
-                                <p className="font-bold text-red-600 text-lg">₹{Number(amt).toLocaleString('en-IN')}</p>
+                            <div key={cls} className="min-w-0 rounded-lg border border-neutral-200 bg-white p-3">
+                                <p className="mb-1 text-xs font-medium text-neutral-500">{cls}</p>
+                                <p className="break-words font-semibold tabular-nums text-danger-600">₹{Number(amt).toLocaleString('en-IN')}</p>
                             </div>
                         ))}
                     </div>
@@ -2425,7 +2503,7 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
     // Search students by name or admission no
     const handleSearch = async () => {
         if (!searchTerm.trim()) {
-            alert('Please enter a search term');
+            notify('Please enter a search term', 'warning');
             return;
         }
         try {
@@ -2477,7 +2555,7 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
     // Open edit modal (admin only)
     const handleEditReceipt = (receipt: any) => {
         if (!isAdmin) {
-            alert('Only admin can edit receipt details');
+            notify('Only admin can edit receipt details', 'warning');
             return;
         }
         setEditingReceipt(receipt);
@@ -2518,9 +2596,9 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
                 await handleSelectStudent(selectedStudent);
             }
             setEditingReceipt(null);
-            alert('Receipt updated successfully');
+            notify('Receipt updated successfully', 'success');
         } catch (err: any) {
-            alert(err.response?.data?.error || 'Failed to update receipt');
+            notify(err.response?.data?.error || 'Failed to update receipt', 'error');
         } finally {
             setSaving(false);
         }
@@ -2529,39 +2607,41 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
     const totalCollected = receipts.reduce((sum, r) => sum + Number(r.amount_paid || r.amount || 0), 0);
 
     return (
-        <div className="space-y-4 font-sans">
+        <div className="space-y-4 p-3 sm:p-4">
             {/* Search Bar */}
-            <div className="bg-white p-4 rounded shadow-sm border border-gray-200 mb-6">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                     <div className="md:col-span-3">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Search By</label>
+                        <label className="label" htmlFor="fr-search-type">Search By</label>
                         <select
+                            id="fr-search-type"
                             value={searchType}
                             onChange={(e) => setSearchType(e.target.value as 'name' | 'admission')}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                            className="select"
                         >
                             <option value="admission">Admission Number</option>
                             <option value="name">Student Name</option>
                         </select>
                     </div>
                     <div className="md:col-span-7">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                        <label className="label" htmlFor="fr-search-term">
                             {searchType === 'admission' ? 'Admission Number' : 'Student Name'}
                         </label>
                         <input
+                            id="fr-search-term"
                             type="text"
                             placeholder={searchType === 'admission' ? 'e.g. HARG0001' : 'Enter student name...'}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                            className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2"
+                            className="input"
                         />
                     </div>
                     <div className="md:col-span-2">
                         <button
                             onClick={handleSearch}
                             disabled={searching}
-                            className="w-full bg-indigo-700 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-800 disabled:opacity-50"
+                            className="btn btn-primary w-full"
                         >
                             {searching ? 'Searching...' : '🔍 Search'}
                         </button>
@@ -2569,84 +2649,88 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
                 </div>
             </div>
 
-            {error && <div className="text-red-500 text-center py-2 px-4">{error}</div>}
+            {error && <Alert tone="danger">{error}</Alert>}
 
             {/* Student List (when multiple results) */}
             {students.length > 1 && !selectedStudent && (
-                <div className="bg-white border rounded shadow-sm mx-4">
-                    <h4 className="font-semibold p-3 border-b bg-gray-50">Select a Student ({students.length} found)</h4>
-                    <table className="min-w-full divide-y divide-gray-200 text-sm">
-                        <thead className="bg-gray-50">
-                            <tr>
-                                <th className="px-3 py-2 text-left">Adm No.</th>
-                                <th className="px-3 py-2 text-left">Student Name</th>
-                                <th className="px-3 py-2 text-left">Class</th>
-                                <th className="px-3 py-2 text-left">Father Name</th>
-                                <th className="px-3 py-2 text-left">Mobile</th>
-                                <th className="px-3 py-2 text-center">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {students.map((s: any, idx: number) => (
-                                <tr key={idx} className="hover:bg-gray-50">
-                                    <td className="px-3 py-2 text-blue-600 font-medium">{s.admission_no || s.adm_no}</td>
-                                    <td className="px-3 py-2 font-medium">{s.name}</td>
-                                    <td className="px-3 py-2">{s.class} {s.section}</td>
-                                    <td className="px-3 py-2">{s.father_name || s.father || '-'}</td>
-                                    <td className="px-3 py-2">{s.father_mobile || '-'}</td>
-                                    <td className="px-3 py-2 text-center">
-                                        <button
-                                            onClick={() => handleSelectStudent(s)}
-                                            className="bg-violet-600 hover:bg-violet-700 text-white px-3 py-1 rounded text-xs"
-                                        >
-                                            View Receipts
-                                        </button>
-                                    </td>
+                <div className="card overflow-hidden">
+                    <div className="card-header">
+                        <h4 className="section-title">Select a Student ({students.length} found)</h4>
+                    </div>
+                    <div className="table-wrap rounded-none border-0 p-3 sm:p-0">
+                        <table className="data-table table-stack">
+                            <thead>
+                                <tr>
+                                    <th>Adm No.</th>
+                                    <th>Student Name</th>
+                                    <th>Class</th>
+                                    <th>Father Name</th>
+                                    <th>Mobile</th>
+                                    <th className="text-center">Action</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {students.map((s: any, idx: number) => (
+                                    <tr key={idx}>
+                                        <td data-label="Adm No." className="font-medium text-primary-700">{s.admission_no || s.adm_no}</td>
+                                        <td data-label="Student Name" data-primary className="font-medium">{s.name}</td>
+                                        <td data-label="Class">{s.class} {s.section}</td>
+                                        <td data-label="Father Name">{s.father_name || s.father || '-'}</td>
+                                        <td data-label="Mobile">{s.father_mobile || '-'}</td>
+                                        <td className="actions sm:text-center">
+                                            <button
+                                                onClick={() => handleSelectStudent(s)}
+                                                className="btn btn-primary btn-sm"
+                                            >
+                                                View Receipts
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             )}
 
             {/* Selected Student Info */}
             {selectedStudent && (
-                <div className="bg-blue-50 border border-blue-200 rounded p-4 mx-4">
-                    <div className="flex justify-between items-start">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 flex-1">
-                            <div>
-                                <p className="text-xs text-gray-500">Student Name</p>
-                                <p className="font-semibold">{selectedStudent.name}</p>
+                <div className="rounded-lg border border-primary-200 bg-primary-50 p-3 sm:p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 xs:grid-cols-2 md:grid-cols-4">
+                            <div className="min-w-0">
+                                <p className="text-xs text-neutral-500">Student Name</p>
+                                <p className="break-words font-semibold text-neutral-900">{selectedStudent.name}</p>
                             </div>
-                            <div>
-                                <p className="text-xs text-gray-500">Admission No.</p>
-                                <p className="font-semibold text-blue-700">{selectedStudent.admission_no || selectedStudent.adm_no}</p>
+                            <div className="min-w-0">
+                                <p className="text-xs text-neutral-500">Admission No.</p>
+                                <p className="break-words font-semibold text-primary-700">{selectedStudent.admission_no || selectedStudent.adm_no}</p>
                             </div>
-                            <div>
-                                <p className="text-xs text-gray-500">Class</p>
-                                <p className="font-semibold">{selectedStudent.class} {selectedStudent.section}</p>
+                            <div className="min-w-0">
+                                <p className="text-xs text-neutral-500">Class</p>
+                                <p className="break-words font-semibold text-neutral-900">{selectedStudent.class} {selectedStudent.section}</p>
                             </div>
-                            <div>
-                                <p className="text-xs text-gray-500">Father Name</p>
-                                <p className="font-semibold">{selectedStudent.father_name || selectedStudent.father || '-'}</p>
+                            <div className="min-w-0">
+                                <p className="text-xs text-neutral-500">Father Name</p>
+                                <p className="break-words font-semibold text-neutral-900">{selectedStudent.father_name || selectedStudent.father || '-'}</p>
                             </div>
                         </div>
                         <button
                             onClick={() => { setSelectedStudent(null); setReceipts([]); }}
-                            className="text-gray-500 hover:text-gray-700 ml-4"
+                            className="btn btn-ghost btn-sm self-start"
                         >
-                            ✕ Clear
+                            <span aria-hidden="true">✕</span> Clear
                         </button>
                     </div>
                 </div>
             )}
 
-            {loading && <div className="text-center py-4">Loading receipts...</div>}
+            {loading && <LoadingState label="Loading receipts..." className="!py-6" />}
 
             {/* Receipts Summary */}
             {selectedStudent && !loading && (
                 <>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 px-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <StatCard label="Total Receipts" value={receipts.length} color="blue" />
                         <StatCard label="Total Collected" value={totalCollected} color="green" />
                         <StatCard label="Edit Access" value={isAdmin ? 'Admin (Allowed)' : 'View Only'} color={isAdmin ? 'green' : 'orange'} />
@@ -2654,70 +2738,70 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
 
                     {/* Receipts Table - Custom with Edit Button */}
                     {receipts.length === 0 ? (
-                        <div className="bg-red-50 text-red-500 text-center py-8 border rounded mt-4 mx-4 font-medium">
-                            No receipts found for this student
+                        <div className="rounded-lg border border-neutral-200 bg-white">
+                            <EmptyState title="No receipts found for this student" />
                         </div>
                     ) : (
-                        <div className="bg-white border rounded shadow-sm overflow-x-auto mt-4 mx-4">
-                            <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                <thead className="bg-gray-50 text-gray-700">
+                        <div className="table-wrap">
+                            <table className="data-table">
+                                <thead>
                                     <tr>
-                                        <th className="px-3 py-2 text-left font-semibold">S.No</th>
-                                        <th className="px-3 py-2 text-left font-semibold">Rcpt No</th>
-                                        <th className="px-3 py-2 text-left font-semibold">Date/Time</th>
-                                        <th className="px-3 py-2 text-left font-semibold">Fee Type</th>
-                                        <th className="px-3 py-2 text-right font-semibold">Paid</th>
-                                        <th className="px-3 py-2 text-right font-semibold">Due</th>
-                                        <th className="px-3 py-2 text-left font-semibold">Mode</th>
-                                        <th className="px-3 py-2 text-left font-semibold">Trans/Cheque</th>
-                                        <th className="px-3 py-2 text-left font-semibold">Taken By</th>
-                                        <th className="px-3 py-2 text-center font-semibold">Actions</th>
+                                        <th>S.No</th>
+                                        <th>Rcpt No</th>
+                                        <th>Date/Time</th>
+                                        <th>Fee Type</th>
+                                        <th className="num">Paid</th>
+                                        <th className="num">Due</th>
+                                        <th>Mode</th>
+                                        <th>Trans/Cheque</th>
+                                        <th>Taken By</th>
+                                        <th className="text-center">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-100">
+                                <tbody>
                                     {receipts.map((r: any, idx: number) => (
-                                        <tr key={idx} className="hover:bg-gray-50">
-                                            <td className="px-3 py-2 text-gray-500">{idx + 1}</td>
-                                            <td className="px-3 py-2 font-medium text-blue-700">{r.receipt_no}</td>
-                                            <td className="px-3 py-2 text-xs text-gray-600">
+                                        <tr key={idx}>
+                                            <td className="text-neutral-500">{idx + 1}</td>
+                                            <td className="font-medium text-primary-700">{r.receipt_no}</td>
+                                            <td className="text-xs text-neutral-600">
                                                 {formatDateDDMMYYYY(r.date)}<br />
-                                                <span className="text-gray-400">{r.time}</span>
+                                                <span className="text-neutral-400">{r.time}</span>
                                             </td>
-                                            <td className="px-3 py-2 max-w-[200px] truncate" title={r.fee_type_str}>{r.fee_type_str || '-'}</td>
-                                            <td className="px-3 py-2 text-right font-bold">₹{(r.amount_paid || r.amount || 0).toLocaleString()}</td>
-                                            <td className="px-3 py-2 text-right text-red-500">₹{(r.due_amount || 0).toLocaleString()}</td>
-                                            <td className="px-3 py-2">
-                                                <span className={`px-2 py-1 rounded text-xs font-medium ${r.mode === 'Cash' ? 'bg-green-100 text-green-700' :
-                                                    r.mode === 'UPI' ? 'bg-purple-100 text-purple-700' :
-                                                        r.mode === 'Cheque' ? 'bg-orange-100 text-orange-700' :
-                                                            'bg-blue-100 text-blue-700'
+                                            <td className="max-w-[200px] truncate" title={r.fee_type_str}>{r.fee_type_str || '-'}</td>
+                                            <td className="num font-semibold">₹{(r.amount_paid || r.amount || 0).toLocaleString()}</td>
+                                            <td className="num text-danger-600">₹{(r.due_amount || 0).toLocaleString()}</td>
+                                            <td>
+                                                <span className={`badge ${r.mode === 'Cash' ? 'badge-success' :
+                                                    r.mode === 'UPI' ? 'badge-primary' :
+                                                        r.mode === 'Cheque' ? 'badge-warning' :
+                                                            'badge-neutral'
                                                     }`}>
                                                     {r.mode}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-2 text-xs max-w-[180px]">
+                                            <td className="text-xs max-w-[180px]">
                                                 {r.mode === 'Cheque' ? (
                                                     <div>
                                                         <div>{r.cheque_no || '-'}</div>
-                                                        <div className="text-gray-400">{r.bank_name || '-'}</div>
+                                                        <div className="text-neutral-400">{r.bank_name || '-'}</div>
                                                     </div>
                                                 ) : (
                                                     <div className="truncate" title={r.transaction_id}>{r.transaction_id || '-'}</div>
                                                 )}
                                             </td>
-                                            <td className="px-3 py-2 text-gray-600">{r.collected_by}</td>
-                                            <td className="px-3 py-2 text-center">
+                                            <td className="text-neutral-600">{r.collected_by}</td>
+                                            <td className="text-center">
                                                 <div className="flex gap-1 justify-center">
                                                     <button
                                                         onClick={() => onViewReceipt(r.receipt_no)}
-                                                        className="text-white bg-violet-600 hover:bg-violet-700 px-2 py-1 rounded text-xs"
+                                                        className="btn btn-secondary btn-sm"
                                                     >
                                                         View
                                                     </button>
                                                     {isAdmin && (
                                                         <button
                                                             onClick={() => handleEditReceipt(r)}
-                                                            className="text-white bg-amber-600 hover:bg-amber-700 px-2 py-1 rounded text-xs"
+                                                            className="btn btn-ghost btn-sm text-primary-700"
                                                         >
                                                             Edit
                                                         </button>
@@ -2727,10 +2811,10 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
                                         </tr>
                                     ))}
                                 </tbody>
-                                <tfoot className="bg-gray-100 font-bold">
+                                <tfoot>
                                     <tr>
-                                        <td colSpan={4} className="px-3 py-2 text-right">Total:</td>
-                                        <td className="px-3 py-2 text-right">₹{totalCollected.toLocaleString()}</td>
+                                        <td colSpan={4} className="num">Total:</td>
+                                        <td className="num">₹{totalCollected.toLocaleString()}</td>
                                         <td colSpan={5}></td>
                                     </tr>
                                 </tfoot>
@@ -2742,140 +2826,138 @@ export const SearchStudentReport: React.FC<ReportProps> = ({ onViewReceipt }) =>
 
             {/* Edit Modal */}
             {editingReceipt && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50 p-4">
-                    <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
-                        <div className="p-4 border-b flex justify-between items-center">
-                            <h3 className="font-bold text-lg text-gray-800">
-                                Edit Receipt: {editingReceipt.receipt_no}
-                            </h3>
-                            <button
-                                onClick={() => setEditingReceipt(null)}
-                                className="text-gray-500 hover:text-gray-700"
-                            >
-                                ✕
-                            </button>
-                        </div>
-
-                        <div className="p-4 space-y-4">
-                            {/* Read-only info */}
-                            <div className="bg-gray-50 p-3 rounded text-sm border">
-                                <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                        <span className="text-gray-500">Student:</span>
-                                        <p className="font-semibold">{selectedStudent?.name}</p>
-                                    </div>
-                                    <div>
-                                        <span className="text-gray-500">Amount Paid:</span>
-                                        <p className="font-semibold text-green-700">
-                                            ₹{(editingReceipt.amount_paid || editingReceipt.amount || 0).toLocaleString()}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Editable: Date */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Payment Date <span className="text-red-500">*</span>
-                                </label>
-                                <input
-                                    type="date"
-                                    value={editForm.date ? (
-                                        /^\d{2}-\d{2}-\d{4}$/.test(editForm.date)
-                                            ? editForm.date.split('-').reverse().join('-')
-                                            : editForm.date.split('T')[0]
-                                    ) : ''}
-                                    onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
-                                    className="block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
-                                />
-                            </div>
-
-                            {/* Editable: Mode */}
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Payment Mode <span className="text-red-500">*</span>
-                                </label>
-                                <select
-                                    value={editForm.mode}
-                                    onChange={(e) => setEditForm({ ...editForm, mode: e.target.value })}
-                                    className="block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
-                                >
-                                    {paymentModes.map(m => (
-                                        <option key={m} value={m}>{m}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            {/* Conditional fields based on mode */}
-                            {editForm.mode === 'Cheque' ? (
-                                <>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Cheque No.</label>
-                                        <input
-                                            type="text"
-                                            value={editForm.cheque_no}
-                                            onChange={(e) => setEditForm({ ...editForm, cheque_no: e.target.value })}
-                                            className="block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Bank Name</label>
-                                        <input
-                                            type="text"
-                                            value={editForm.bank_name}
-                                            onChange={(e) => setEditForm({ ...editForm, bank_name: e.target.value })}
-                                            className="block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Cheque Date</label>
-                                        <input
-                                            type="date"
-                                            value={editForm.cheque_date ? (
-                                                /^\d{2}-\d{2}-\d{4}$/.test(editForm.cheque_date)
-                                                    ? editForm.cheque_date.split('-').reverse().join('-')
-                                                    : editForm.cheque_date.split('T')[0]
-                                            ) : ''}
-                                            onChange={(e) => setEditForm({ ...editForm, cheque_date: e.target.value })}
-                                            className="block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
-                                        />
-                                    </div>
-                                </>
-                            ) : editForm.mode !== 'Cash' ? (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Transaction ID</label>
-                                    <input
-                                        type="text"
-                                        value={editForm.transaction_id}
-                                        onChange={(e) => setEditForm({ ...editForm, transaction_id: e.target.value })}
-                                        className="block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
-                                    />
-                                </div>
-                            ) : null}
-
-                            <div className="bg-yellow-50 border border-yellow-200 p-2 rounded text-xs text-yellow-800">
-                                ⚠️ Only Payment Date, Mode, and Transaction/Cheque details can be edited. Amount, Fee Type, and Student details are non-editable.
-                            </div>
-                        </div>
-
-                        <div className="p-4 border-t flex gap-2 justify-end bg-gray-50">
+                <Modal
+                    open
+                    onClose={() => setEditingReceipt(null)}
+                    title={<>Edit Receipt: {editingReceipt.receipt_no}</>}
+                    closeOnBackdrop={false}
+                    footer={
+                        <>
                             <button
                                 onClick={() => setEditingReceipt(null)}
                                 disabled={saving}
-                                className="px-4 py-2 text-sm border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-50"
+                                className="btn btn-secondary"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={handleSaveEdit}
                                 disabled={saving}
-                                className="px-4 py-2 text-sm bg-indigo-700 text-white rounded hover:bg-indigo-800 disabled:opacity-50"
+                                className="btn btn-primary"
                             >
                                 {saving ? 'Saving...' : 'Save Changes'}
                             </button>
+                        </>
+                    }
+                >
+                    <div className="space-y-4">
+                        {/* Read-only info */}
+                        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm">
+                            <div className="grid grid-cols-2 gap-2">
+                                <div className="min-w-0">
+                                    <span className="text-neutral-500">Student:</span>
+                                    <p className="break-words font-semibold">{selectedStudent?.name}</p>
+                                </div>
+                                <div className="min-w-0">
+                                    <span className="text-neutral-500">Amount Paid:</span>
+                                    <p className="font-semibold text-accent-700">
+                                        ₹{(editingReceipt.amount_paid || editingReceipt.amount || 0).toLocaleString()}
+                                    </p>
+                                </div>
+                            </div>
                         </div>
+
+                        {/* Editable: Date */}
+                        <div>
+                            <label className="label label-required" htmlFor="fr-edit-date">
+                                Payment Date
+                            </label>
+                            <input
+                                id="fr-edit-date"
+                                type="date"
+                                value={editForm.date ? (
+                                    /^\d{2}-\d{2}-\d{4}$/.test(editForm.date)
+                                        ? editForm.date.split('-').reverse().join('-')
+                                        : editForm.date.split('T')[0]
+                                ) : ''}
+                                onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                                className="input"
+                            />
+                        </div>
+
+                        {/* Editable: Mode */}
+                        <div>
+                            <label className="label label-required" htmlFor="fr-edit-mode">
+                                Payment Mode
+                            </label>
+                            <select
+                                id="fr-edit-mode"
+                                value={editForm.mode}
+                                onChange={(e) => setEditForm({ ...editForm, mode: e.target.value })}
+                                className="select"
+                            >
+                                {paymentModes.map(m => (
+                                    <option key={m} value={m}>{m}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        {/* Conditional fields based on mode */}
+                        {editForm.mode === 'Cheque' ? (
+                            <>
+                                <div>
+                                    <label className="label" htmlFor="fr-edit-cheque-no">Cheque No.</label>
+                                    <input
+                                        id="fr-edit-cheque-no"
+                                        type="text"
+                                        value={editForm.cheque_no}
+                                        onChange={(e) => setEditForm({ ...editForm, cheque_no: e.target.value })}
+                                        className="input"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="label" htmlFor="fr-edit-bank-name">Bank Name</label>
+                                    <input
+                                        id="fr-edit-bank-name"
+                                        type="text"
+                                        value={editForm.bank_name}
+                                        onChange={(e) => setEditForm({ ...editForm, bank_name: e.target.value })}
+                                        className="input"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="label" htmlFor="fr-edit-cheque-date">Cheque Date</label>
+                                    <input
+                                        id="fr-edit-cheque-date"
+                                        type="date"
+                                        value={editForm.cheque_date ? (
+                                            /^\d{2}-\d{2}-\d{4}$/.test(editForm.cheque_date)
+                                                ? editForm.cheque_date.split('-').reverse().join('-')
+                                                : editForm.cheque_date.split('T')[0]
+                                        ) : ''}
+                                        onChange={(e) => setEditForm({ ...editForm, cheque_date: e.target.value })}
+                                        className="input"
+                                    />
+                                </div>
+                            </>
+                        ) : editForm.mode !== 'Cash' ? (
+                            <div>
+                                <label className="label" htmlFor="fr-edit-transaction-id">Transaction ID</label>
+                                <input
+                                    id="fr-edit-transaction-id"
+                                    type="text"
+                                    value={editForm.transaction_id}
+                                    onChange={(e) => setEditForm({ ...editForm, transaction_id: e.target.value })}
+                                    className="input"
+                                />
+                            </div>
+                        ) : null}
+
+                        <Alert tone="warning" className="text-xs">
+                            Only Payment Date, Mode, and Transaction/Cheque details can be edited. Amount, Fee Type, and Student details are non-editable.
+                        </Alert>
                     </div>
-                </div>
+                </Modal>
             )}
         </div>
     );

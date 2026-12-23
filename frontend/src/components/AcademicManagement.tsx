@@ -9,6 +9,9 @@ import {
     PencilIcon,
     UserIcon, 
 } from './icons';
+import { LauncherPage, ModuleGrid } from './ModuleLauncher';
+import { useSchoolSettings } from '../hooks/useSchoolSettings';
+import { useAuth } from '../contexts/AuthContext';
 
 interface AcademicManagementProps {
     navigateTo: (page: Page) => void;
@@ -24,7 +27,20 @@ interface AcademicModule {
     comingSoon?: boolean;
 }
 
+const HIFZ_PERMISSIONS = [
+    'academics.hifz.hifz-academic',
+    'academics.hifz.progress-entry',
+    'academics.hifz.rewards',
+    'academics.hifz.target-settings',
+    'academics.hifz.reward-settings',
+];
+
 const AcademicManagement: React.FC<AcademicManagementProps> = ({ navigateTo }) => {
+    // Hifz Academic is shown only for schools with Hifz switched on.
+    const { hifzEnabled } = useSchoolSettings();
+    const { hasPermission } = useAuth();
+    const showHifz = hifzEnabled && HIFZ_PERMISSIONS.some((code) => hasPermission(code, 'read'));
+
     const academicModules: AcademicModule[] = [
         {
             id: 'academic',
@@ -34,6 +50,14 @@ const AcademicManagement: React.FC<AcademicManagementProps> = ({ navigateTo }) =
             iconColor: 'text-blue-600',
             page: 'academics'
         },
+        ...(showHifz ? [{
+            id: 'hifz-academic',
+            name: 'Hifz Academic',
+            icon: <DocumentReportIcon className="w-8 h-8" />,
+            iconBg: 'bg-emerald-50',
+            iconColor: 'text-emerald-600',
+            page: 'hifz-academic' as Page,
+        }] : []),
         {
             id: 'classwork',
             name: 'Classwork',
@@ -117,59 +141,23 @@ const AcademicManagement: React.FC<AcademicManagementProps> = ({ navigateTo }) =
     };
 
     return (
-        <div className="min-h-screen bg-slate-50">
-            {/* Professional Header */}
-            <div className="bg-white shadow-sm border-b border-slate-200">
-                <div className="max-w-7xl mx-auto px-6 py-5">
-                    <div className="flex items-center space-x-3">
-                        <div className="p-2 bg-blue-50 rounded-lg">
-                            <AcademicIcon className="w-6 h-6 text-blue-600" />
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-semibold text-slate-900">Academic Management</h1>
-                            <p className="text-sm text-slate-600 mt-0.5">Manage all academic activities and resources</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Main Content */}
-            <div className="max-w-7xl mx-auto px-6 py-8">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                    {academicModules.map((module) => (
-                        <button
-                            key={module.id}
-                            onClick={() => handleModuleClick(module)}
-                            className="group relative bg-white rounded-xl p-6 border border-slate-200 hover:border-blue-300 hover:shadow-lg transition-all duration-200 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                        >
-                            {/* Icon */}
-                            <div className={`${module.iconBg} ${module.iconColor} w-14 h-14 rounded-xl flex items-center justify-center mb-4 group-hover:scale-105 transition-transform duration-200`}>
-                                {module.icon}
-                            </div>
-
-                            {/* Module Name */}
-                            <h3 className="font-semibold text-slate-900 text-base mb-1 group-hover:text-blue-600 transition-colors">
-                                {module.name}
-                            </h3>
-
-                            {/* Coming Soon Badge */}
-                            {module.comingSoon && (
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
-                                    Coming Soon
-                                </span>
-                            )}
-
-                            {/* Active Badge */}
-                            {module.page && !module.comingSoon && (
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700">
-                                    Active
-                                </span>
-                            )}
-                        </button>
-                    ))}
-                </div>
-            </div>
-        </div>
+        <LauncherPage
+            title="Academic Management"
+            subtitle="Manage all academic activities and resources"
+            icon={<AcademicIcon />}
+        >
+            <ModuleGrid
+                items={academicModules.map((module) => ({
+                    id: module.id,
+                    name: module.name,
+                    icon: module.icon,
+                    iconBg: module.iconBg,
+                    iconColor: module.iconColor,
+                    comingSoon: module.comingSoon,
+                    onClick: () => handleModuleClick(module),
+                }))}
+            />
+        </LauncherPage>
     );
 };
 

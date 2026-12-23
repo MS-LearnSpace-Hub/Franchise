@@ -7,48 +7,60 @@ interface Props {
 
 export const StaffPersonalTab: React.FC<Props> = ({ profile }) => {
     return (
-        <div className="space-y-6">
-            <h3 className="text-lg font-semibold text-slate-800 border-b border-slate-200 pb-2">Personal Information</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">First Name</label>
-                    <p className="font-semibold text-slate-800 uppercase">{profile.first_name}</p>
+        <div className="space-y-4">
+            <section className="card">
+                <div className="card-header">
+                    <h3 className="section-title">Personal Information</h3>
                 </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">Last Name</label>
-                    <p className="font-semibold text-slate-800 uppercase">{profile.last_name || '-'}</p>
+                <div className="card-body">
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">First Name</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900 uppercase">{profile.first_name}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">Last Name</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900 uppercase">{profile.last_name || '-'}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">Gender</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900 capitalize">{profile.gender.toLowerCase()}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">Date of Birth</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">
+                                {profile.date_of_birth ? new Date(profile.date_of_birth).toLocaleDateString('en-GB') : '-'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">Blood Group</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">{profile.blood_group || '-'}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">Nationality</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">{profile.nationality || '-'}</dd>
+                        </div>
+                    </dl>
                 </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">Gender</label>
-                    <p className="font-semibold text-slate-800 capitalize">{profile.gender.toLowerCase()}</p>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">Date of Birth</label>
-                    <p className="font-semibold text-slate-800">
-                        {profile.date_of_birth ? new Date(profile.date_of_birth).toLocaleDateString('en-GB') : '-'}
-                    </p>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">Blood Group</label>
-                    <p className="font-semibold text-slate-800">{profile.blood_group || '-'}</p>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">Nationality</label>
-                    <p className="font-semibold text-slate-800">{profile.nationality || '-'}</p>
-                </div>
-            </div>
+            </section>
 
-            <h3 className="text-lg font-semibold text-slate-800 border-b border-slate-200 pb-2 mt-8">Contact Information</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">Mobile</label>
-                    <p className="font-semibold text-slate-800">{profile.mobile || '-'}</p>
+            <section className="card">
+                <div className="card-header">
+                    <h3 className="section-title">Contact Information</h3>
                 </div>
-                <div>
-                    <label className="block text-sm font-medium text-slate-500 mb-1">Email</label>
-                    <p className="font-semibold text-slate-800">{profile.email || '-'}</p>
+                <div className="card-body">
+                    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">Mobile</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">{profile.mobile || '-'}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-neutral-500">Email</dt>
+                            <dd className="mt-0.5 break-words text-sm font-medium text-neutral-900">{profile.email || '-'}</dd>
+                        </div>
+                    </dl>
                 </div>
-            </div>
+            </section>
         </div>
     );
 };

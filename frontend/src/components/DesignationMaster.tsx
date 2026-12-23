@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../api';
+import { Alert, Badge, EmptyState, LoadingState } from '../ui';
 
 interface Designation {
     id: number;
@@ -87,74 +88,91 @@ export const DesignationMaster: React.FC = () => {
     const currentSchoolId = localStorage.getItem('currentSchoolId');
     if (!currentSchoolId || currentSchoolId === 'all') {
         return (
-            <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm text-center">
-                <h2 className="text-lg font-bold text-slate-800 mb-2">Designation Master</h2>
-                <p className="text-slate-500 text-sm">Please select a specific school from the top navigation to view and manage designations.</p>
+            <div className="card">
+                <EmptyState
+                    title="Designation Master"
+                    description="Please select a specific school from the top navigation to view and manage designations."
+                />
             </div>
         );
     }
 
     return (
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-800 mb-4">Designation Master</h2>
+        <div>
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Designation Master</h2>
+                    <p className="page-subtitle">Job titles, grouped by department.</p>
+                </div>
+            </div>
 
-            {msg && (
-                <div className={`mb-4 p-3 rounded text-sm ${msg.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                    {msg.text}
-                </div>
-            )}
+            <div className="space-y-4">
+                {msg && (
+                    <Alert tone={msg.type === 'success' ? 'success' : 'danger'}>{msg.text}</Alert>
+                )}
 
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Department *</label>
-                    <select required value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })} className="w-full border rounded p-2 text-sm">
-                        <option value="">Select Department</option>
-                        {departments.map(d => <option key={d.id} value={d.id}>{d.department_name}</option>)}
-                    </select>
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Code *</label>
-                    <input type="text" required value={form.designation_code} onChange={e => setForm({ ...form, designation_code: e.target.value.replace(/^0+/, '') })} disabled={!!editingId} className="w-full border rounded p-2 text-sm disabled:bg-gray-100" />
-                </div>
-                <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">Name *</label>
-                    <input type="text" required value={form.designation_name} onChange={e => setForm({ ...form, designation_name: e.target.value })} className="w-full border rounded p-2 text-sm" />
-                </div>
-                <div className="md:col-span-3 flex gap-2">
-                    <button type="submit" className="bg-indigo-600 text-white px-4 py-2 rounded text-sm hover:bg-indigo-700">{editingId ? 'Update' : 'Save'} Designation</button>
-                    {editingId && (
-                        <button type="button" onClick={() => { setEditingId(null); setForm({ department_id: '', designation_code: '', designation_name: '', description: '', display_order: 0, status: 'ACTIVE' }); }} className="bg-gray-200 text-gray-700 px-4 py-2 rounded text-sm hover:bg-gray-300">Cancel</button>
-                    )}
-                </div>
-            </form>
+                <section className="card">
+                    <div className="card-header">
+                        <h3 className="section-title">{editingId ? 'Edit Designation' : 'New Designation'}</h3>
+                    </div>
+                    <form onSubmit={handleSubmit} className="card-body space-y-4">
+                        <div className="form-grid">
+                            <div>
+                                <label htmlFor="desig-department" className="label label-required">Department</label>
+                                <select id="desig-department" required value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })} className="select">
+                                    <option value="">Select Department</option>
+                                    {departments.map(d => <option key={d.id} value={d.id}>{d.department_name}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="desig-code" className="label label-required">Code</label>
+                                <input id="desig-code" type="text" required value={form.designation_code} onChange={e => setForm({ ...form, designation_code: e.target.value.replace(/^0+/, '') })} disabled={!!editingId} className="input disabled:bg-neutral-100" />
+                            </div>
+                            <div>
+                                <label htmlFor="desig-name" className="label label-required">Name</label>
+                                <input id="desig-name" type="text" required value={form.designation_name} onChange={e => setForm({ ...form, designation_name: e.target.value })} className="input" />
+                            </div>
+                        </div>
+                        <div className="form-actions">
+                            {editingId && (
+                                <button type="button" onClick={() => { setEditingId(null); setForm({ department_id: '', designation_code: '', designation_name: '', description: '', display_order: 0, status: 'ACTIVE' }); }} className="btn btn-secondary">Cancel</button>
+                            )}
+                            <button type="submit" className="btn btn-primary">{editingId ? 'Update' : 'Save'} Designation</button>
+                        </div>
+                    </form>
+                </section>
 
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                    <thead>
-                        <tr className="bg-slate-50 text-slate-600">
-                            <th className="p-2 border-b">Department</th>
-                            <th className="p-2 border-b">Code</th>
-                            <th className="p-2 border-b">Name</th>
-                            <th className="p-2 border-b">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading ? <tr><td colSpan={4} className="p-4 text-center">Loading...</td></tr> :
-                            designations.map(d => (
-                                <tr key={d.id} className="border-b">
-                                    <td className="p-2">{d.department_name}</td>
-                                    <td className="p-2">{d.designation_code}</td>
-                                    <td className="p-2">{d.designation_name}</td>
-                                    <td className="p-2">
-                                        <span className={`px-2 py-1 text-xs rounded-full ${d.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                            {d.status}
-                                        </span>
-                                    </td>
-                                </tr>
-                            ))
-                        }
-                    </tbody>
-                </table>
+                <div className="table-wrap">
+                    <table className="data-table table-stack">
+                        <thead>
+                            <tr>
+                                <th>Department</th>
+                                <th>Code</th>
+                                <th>Name</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading ? <tr><td colSpan={4}><LoadingState className="py-6" /></td></tr> :
+                                designations.map(d => (
+                                    <tr key={d.id}>
+                                        <td data-label="Department">{d.department_name}</td>
+                                        <td data-label="Code">{d.designation_code}</td>
+                                        <td data-label="Name" data-primary>{d.designation_name}</td>
+                                        <td data-label="Status">
+                                            <Badge tone={d.status === 'ACTIVE' ? 'success' : 'danger'} dot>
+                                                {d.status}
+                                            </Badge>
+                                        </td>
+                                    </tr>
+                                ))
+                            }
+                            {!loading && designations.length === 0 && (
+                                <tr><td colSpan={4}><EmptyState title="No designations found" className="py-8" /></td></tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     );

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../api';
+import { useSchoolSettings } from '../hooks/useSchoolSettings';
 import { Edit, Trash2, Plus, Save, RotateCcw, AlertCircle, Check, X, Copy } from 'lucide-react';
+import { EmptyState, notify, confirmDialog } from '../ui';
 
 interface GradeScaleDetail {
     id?: number;
@@ -23,9 +25,20 @@ const SCALE_FOR_LABELS: Record<string, string> = {
     ACADEMIC_TOTAL: 'Academic Total',
     DEENIYATH_TOTAL: 'Deeniyath Total',
     NON_SCHOLASTIC_TOTAL: 'Non-Scholastic Total',
+    HIFZ_TOTAL: 'Hifz Total',
+};
+
+// Which subject category each group-total scale belongs to.
+const TOTAL_CATEGORY: Record<string, string> = {
+    ACADEMIC_TOTAL: 'Academic',
+    DEENIYATH_TOTAL: 'Deeniyath',
+    NON_SCHOLASTIC_TOTAL: 'Non-Scholastic',
+    HIFZ_TOTAL: 'Hifz',
 };
 
 const GradeScaleManager: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // Context
     const [academicYear, setAcademicYear] = useState<string>('');
     const [branch, setBranch] = useState<string>('');
@@ -207,9 +220,9 @@ const GradeScaleManager: React.FC = () => {
 
     const handleSaveEdit = () => {
         if (editingRowIndex === null || !tempRowData) return;
-        if (!tempRowData.grade.trim()) { alert('Grade cannot be empty'); return; }
-        if (Number(tempRowData.min_marks) > Number(tempRowData.max_marks)) { alert('Min marks cannot be greater than Max marks'); return; }
-        if (Number(tempRowData.max_marks) > Number(totalMarks)) { alert(`Max marks cannot exceed Total Marks (${totalMarks})`); return; }
+        if (!tempRowData.grade.trim()) { notify('Grade cannot be empty', 'warning'); return; }
+        if (Number(tempRowData.min_marks) > Number(tempRowData.max_marks)) { notify('Min marks cannot be greater than Max marks', 'warning'); return; }
+        if (Number(tempRowData.max_marks) > Number(totalMarks)) { notify(`Max marks cannot exceed Total Marks (${totalMarks})`, 'warning'); return; }
         const newDetails = [...details];
         newDetails[editingRowIndex] = tempRowData;
         setDetails(newDetails);
@@ -268,14 +281,14 @@ const GradeScaleManager: React.FC = () => {
         }
         if (gaps.length > 0) {
             const gapText = gaps.map(g => (g[0] === g[1] ? `${g[0]}` : `${g[0]}-${g[1]}`)).join(', ');
-            if (!window.confirm(`Marks ${gapText} have no grade (they will show "-" on report cards). Save anyway?`)) return;
+            if (!(await confirmDialog(`Marks ${gapText} have no grade (they will show "-" on report cards). Save anyway?`))) return;
         }
 
         if (selectedScaleId) {
             try {
                 const imp = await api.get(`/grade-scales/${selectedScaleId}/impact`);
                 const n = imp.data.students || 0;
-                if (n > 0 && !window.confirm(`This scale affects the grades of ${n} student(s). Report cards will change. Continue?`)) return;
+                if (n > 0 && !(await confirmDialog(`This scale affects the grades of ${n} student(s). Report cards will change. Continue?`))) return;
             } catch (e) { /* warning only; continue */ }
         }
 
@@ -321,7 +334,7 @@ const GradeScaleManager: React.FC = () => {
     };
 
     const handleDelete = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this Grade Scale?')) return;
+        if (!(await confirmDialog('Are you sure you want to delete this Grade Scale?', { tone: 'danger' }))) return;
         setLoading(true);
         try {
             await api.delete(`/grade-scales/${id}`);
@@ -375,29 +388,35 @@ const GradeScaleManager: React.FC = () => {
     }, [missing]);
 
     return (
-        <div className="flex flex-col gap-6 h-full">
+        <div className="space-y-4">
             {/* Context Header */}
-            <div className="bg-blue-50 p-4 rounded border border-blue-100 flex justify-between items-center text-sm text-blue-800">
-                <div className="flex gap-6">
-                    <span><strong>Academic Year:</strong> {academicYear || 'Loading...'}</span>
-                    <span><strong>User Branch:</strong> {branch || 'Loading...'}</span>
-                    <span className="bg-blue-200 px-2 py-0.5 rounded text-blue-900 font-bold">Scope: {location} (All Branches)</span>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <h2 className="section-title">Grade Scales</h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-neutral-600">
+                        <span><strong className="font-semibold text-neutral-800">Academic Year:</strong> {academicYear || 'Loading...'}</span>
+                        <span><strong className="font-semibold text-neutral-800">User Branch:</strong> {branch || 'Loading...'}</span>
+                        <span className="badge badge-primary">Scope: {location} (All Branches)</span>
+                    </div>
                 </div>
                 <div>
-                    {!academicYear || !branch ? <span className="text-red-500 font-bold">Context Missing! Check Header.</span> : null}
+                    {!academicYear || !branch ? <span className="badge badge-danger">Context Missing! Check Header.</span> : null}
                 </div>
             </div>
 
             {/* Missing-scale panel */}
             {missing.length > 0 && (
-                <div className="bg-amber-50 border border-amber-200 rounded p-3 text-sm text-amber-900">
-                    <button className="flex items-center gap-2 font-medium" onClick={() => setShowCoverage(!showCoverage)}>
-                        <AlertCircle size={16} />
-                        {missing.length} subject(s) used in tests have no grade scale (they show "-" on report cards)
-                        <span className="text-xs underline">{showCoverage ? 'hide' : 'show'}</span>
+                <div className="alert alert-warning flex-col gap-2">
+                    <button type="button" className="flex items-start gap-2 text-left font-medium" aria-expanded={showCoverage}
+                        onClick={() => setShowCoverage(!showCoverage)}>
+                        <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                        <span>
+                            {missing.length} subject(s) used in tests have no grade scale (they show "-" on report cards)
+                            {' '}<span className="text-xs underline">{showCoverage ? 'hide' : 'show'}</span>
+                        </span>
                     </button>
                     {showCoverage && (
-                        <ul className="mt-2 list-disc pl-6">
+                        <ul className="list-disc pl-6">
                             {Object.entries(missingByClass).map(([k, v]) => (
                                 <li key={k}><strong>{k}:</strong> {v.join(', ')}</li>
                             ))}
@@ -406,33 +425,35 @@ const GradeScaleManager: React.FC = () => {
                 </div>
             )}
 
-            <div className="flex flex-col md:flex-row gap-6 items-start h-full">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
                 {/* Left Panel */}
-                <div className="w-full md:w-1/3 flex flex-col gap-6">
-                    <div className="bg-white p-5 rounded shadow border">
-                        <h3 className="font-semibold text-gray-700 mb-4">
-                            Grade Scale Master {selectedScaleId ? '(editing)' : ''}
-                        </h3>
+                <div className="flex min-w-0 flex-col gap-4 lg:col-span-1">
+                    <div className="card">
+                        <div className="card-header">
+                            <h3 className="section-title">
+                                Grade Scale Master {selectedScaleId ? '(editing)' : ''}
+                            </h3>
+                        </div>
 
-                        <div className="space-y-4">
+                        <div className="card-body space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Scale Name <span className="text-red-500">*</span></label>
-                                <input type="text" className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                                <label htmlFor="gsm-scale-name" className="label label-required">Scale Name</label>
+                                <input id="gsm-scale-name" type="text" className="input"
                                     placeholder="e.g. Class 6 Standard" value={scaleName} onChange={e => setScaleName(e.target.value)} />
                             </div>
 
-                            <div>
-                                <div className="flex justify-between items-center mb-1">
-                                    <label className="block text-sm font-medium text-gray-700">Classes <span className="text-red-500">*</span></label>
-                                    <button type="button" className="text-xs text-blue-600 hover:underline"
+                            <div role="group" aria-labelledby="gsm-classes-label">
+                                <div className="mb-1.5 flex items-center justify-between gap-2">
+                                    <span id="gsm-classes-label" className="label label-required mb-0">Classes</span>
+                                    <button type="button" className="btn btn-link text-xs"
                                         onClick={() => setSelectedClasses(selectedClasses.length === availableClasses.length ? [] : availableClasses.map(c => c.id))}>
                                         {selectedClasses.length === availableClasses.length && availableClasses.length > 0 ? 'Clear all' : 'Select all'}
                                     </button>
                                 </div>
-                                <div className="border rounded p-2 max-h-32 overflow-y-auto bg-gray-50 flex flex-wrap gap-2">
+                                <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-md border border-neutral-200 bg-neutral-50 p-2">
                                     {availableClasses.map(c => (
-                                        <label key={c.id} className="flex items-center space-x-2 bg-white px-2 py-1 rounded border shadow-sm cursor-pointer hover:bg-gray-100">
-                                            <input type="checkbox" className="rounded text-blue-600 focus:ring-blue-500"
+                                        <label key={c.id} className="flex min-h-[2rem] cursor-pointer items-center gap-2 rounded-md border border-neutral-200 bg-white px-2.5 py-1 hover:bg-neutral-100">
+                                            <input type="checkbox"
                                                 checked={selectedClasses.includes(c.id)}
                                                 onChange={(e) => setSelectedClasses(e.target.checked
                                                     ? [...selectedClasses, c.id]
@@ -440,38 +461,40 @@ const GradeScaleManager: React.FC = () => {
                                             <span className="text-sm">{c.class_name}</span>
                                         </label>
                                     ))}
-                                    {availableClasses.length === 0 && <span className="text-sm text-gray-500">No classes found.</span>}
+                                    {availableClasses.length === 0 && <span className="text-sm text-neutral-500">No classes found.</span>}
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 gap-3 xs:grid-cols-2">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Total Marks <span className="text-red-500">*</span></label>
-                                    <input type="number" className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                                    <label htmlFor="gsm-total-marks" className="label label-required">Total Marks</label>
+                                    <input id="gsm-total-marks" type="number" inputMode="decimal" className="input"
                                         value={totalMarks} onChange={e => setTotalMarks(Number(e.target.value))} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Scale for</label>
-                                    <select className="w-full border p-2 rounded" value={scaleFor} onChange={e => setScaleFor(e.target.value)}>
-                                        {Object.entries(SCALE_FOR_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                                    <label htmlFor="gsm-scale-for" className="label">Scale for</label>
+                                    <select id="gsm-scale-for" className="select" value={scaleFor} onChange={e => setScaleFor(e.target.value)}>
+                                        {Object.entries(SCALE_FOR_LABELS)
+                                            .filter(([k]) => k === scaleFor || !TOTAL_CATEGORY[k] || subjectCategories.includes(TOTAL_CATEGORY[k]))
+                                            .map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                                     </select>
                                 </div>
                             </div>
 
                             {scaleFor === 'SUBJECT' && (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Applies to</label>
-                                    <select className="w-full border p-2 rounded mb-2" value={appliesMode}
+                                    <label htmlFor="gsm-applies-to" className="label">Applies to</label>
+                                    <select id="gsm-applies-to" className="select mb-2" value={appliesMode}
                                         onChange={e => setAppliesMode(e.target.value as AppliesMode)}>
                                         <option value="ALL">All subjects (class default)</option>
                                         <option value="SELECTED">Selected subjects only</option>
                                         <option value="GROUP">A whole subject group</option>
                                     </select>
                                     {appliesMode === 'SELECTED' && (
-                                        <div className="border rounded p-2 max-h-32 overflow-y-auto bg-gray-50 flex flex-wrap gap-2">
+                                        <div role="group" aria-label="Subjects" className="flex max-h-40 flex-wrap gap-2 overflow-y-auto rounded-md border border-neutral-200 bg-neutral-50 p-2">
                                             {subjects.map(s => (
-                                                <label key={s.id} className="flex items-center space-x-2 bg-white px-2 py-1 rounded border shadow-sm cursor-pointer hover:bg-gray-100">
-                                                    <input type="checkbox" className="rounded text-blue-600"
+                                                <label key={s.id} className="flex min-h-[2rem] cursor-pointer items-center gap-2 rounded-md border border-neutral-200 bg-white px-2.5 py-1 hover:bg-neutral-100">
+                                                    <input type="checkbox"
                                                         checked={selectedSubjects.includes(s.id)}
                                                         onChange={(e) => setSelectedSubjects(e.target.checked
                                                             ? [...selectedSubjects, s.id]
@@ -479,17 +502,16 @@ const GradeScaleManager: React.FC = () => {
                                                     <span className="text-sm">{s.subject_name}</span>
                                                 </label>
                                             ))}
-                                            {subjects.length === 0 && <span className="text-sm text-gray-500">No subjects found.</span>}
+                                            {subjects.length === 0 && <span className="text-sm text-neutral-500">No subjects found.</span>}
                                         </div>
                                     )}
                                     {appliesMode === 'GROUP' && (
                                         <div>
-                                            <select className="w-full border p-2 rounded" value={groupType} onChange={e => setGroupType(e.target.value)}>
-                                                <option value="Academic">Academic</option>
-                                                <option value="Deeniyath">Deeniyath</option>
-                                                <option value="Non-Scholastic">Non-Scholastic</option>
+                                            <select className="select" aria-label="Subject group" value={groupType} onChange={e => setGroupType(e.target.value)}>
+                                                {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                                                {!subjectCategories.includes(groupType) && <option value={groupType}>{groupType}</option>}
                                             </select>
-                                            <p className="text-xs text-gray-500 mt-1">
+                                            <p className="field-hint">
                                                 Covers the {subjects.filter(s => s.subject_type === groupType).length} {groupType} subject(s) that exist now.
                                                 Subjects added later need the scale edited.
                                             </p>
@@ -499,25 +521,25 @@ const GradeScaleManager: React.FC = () => {
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Scale Description</label>
-                                <textarea className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none h-16 resize-none"
+                                <label htmlFor="gsm-description" className="label">Scale Description</label>
+                                <textarea id="gsm-description" className="textarea h-16 resize-none"
                                     placeholder="Enter Description" value={scaleDescription} onChange={e => setScaleDescription(e.target.value)} />
                             </div>
 
                             {scaleFor === 'SUBJECT' && (
-                                <div className="border rounded p-2 bg-gray-50">
-                                    <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
-                                        <input type="checkbox" className="rounded text-blue-600"
+                                <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3">
+                                    <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700">
+                                        <input type="checkbox"
                                             checked={useForAcademicTotal}
                                             onChange={e => setUseForAcademicTotal(e.target.checked)} />
                                         Use for Academic Total
                                     </label>
-                                    <p className="text-xs text-gray-500 mt-1">
+                                    <p className="field-hint">
                                         The Academic Total percentage (0-100) will be looked up in this scale's ranges.
                                         Only one scale per class can be used for this.
                                     </p>
                                     {useForAcademicTotal && Number(totalMarks) < 100 && (
-                                        <p className="text-xs text-amber-700 mt-1">
+                                        <p className="mt-1 text-xs text-warning-700">
                                             This scale is out of {totalMarks}. A percentage above {totalMarks} will not match any range and the Total will show "-".
                                         </p>
                                     )}
@@ -525,170 +547,183 @@ const GradeScaleManager: React.FC = () => {
                             )}
 
                             {error && (
-                                <div className="p-2 bg-red-50 text-red-600 text-sm rounded flex items-center gap-2">
-                                    <AlertCircle size={14} /> {error}
+                                <div role="alert" className="alert alert-danger items-center gap-2 py-2">
+                                    <AlertCircle size={14} className="shrink-0" aria-hidden="true" /> {error}
                                 </div>
                             )}
-                            {success && <div className="p-2 bg-green-50 text-green-600 text-sm rounded">{success}</div>}
+                            {success && <div role="status" className="alert alert-success py-2">{success}</div>}
 
-                            <div className="flex gap-2 justify-end pt-2">
-                                <button onClick={handleSave} disabled={loading}
-                                    className="bg-[#337ab7] text-white px-4 py-2 rounded text-sm font-medium hover:bg-blue-600 flex items-center gap-2">
-                                    <Save size={16} /> {selectedScaleId ? 'Update' : 'Save'}
+                            <div className="form-actions pt-1">
+                                <button type="button" onClick={handleReset} className="btn btn-secondary">
+                                    <RotateCcw size={16} aria-hidden="true" /> Reset
                                 </button>
-                                <button onClick={handleReset}
-                                    className="bg-gray-100 text-gray-700 px-4 py-2 rounded text-sm font-medium hover:bg-gray-200 border flex items-center gap-2">
-                                    <RotateCcw size={16} /> Reset
+                                <button type="button" onClick={handleSave} disabled={loading} className="btn btn-primary">
+                                    <Save size={16} aria-hidden="true" /> {selectedScaleId ? 'Update' : 'Save'}
                                 </button>
                             </div>
                         </div>
                     </div>
 
                     {/* List */}
-                    <div className="bg-white p-5 rounded shadow border flex-1">
-                        <h3 className="font-semibold text-gray-700 mb-4 pb-2 border-b">Grade Scale List</h3>
-                        <div className="overflow-auto max-h-[400px]">
-                            <table className="w-full text-sm">
-                                <thead className="bg-gray-50 text-gray-600">
-                                    <tr>
-                                        <th className="p-2 text-left">Scale Name</th>
-                                        <th className="p-2 text-left">Classes</th>
-                                        <th className="p-2 text-left">Applies to</th>
-                                        <th className="p-2 text-right">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {scales.length === 0 ? (
-                                        <tr><td colSpan={4} className="p-4 text-center text-gray-500">No scales found.</td></tr>
-                                    ) : (
-                                        scales.map((s: any) => (
-                                            <tr key={s.id} className={`border-b hover:bg-gray-50 ${selectedScaleId === s.id ? 'bg-blue-50' : ''}`}>
-                                                <td className="p-2 font-medium">{s.scale_name}<div className="text-xs text-gray-400">{s.total_marks} marks</div>
-                                                    {s.use_for_academic_total && <span className="text-[10px] bg-green-100 text-green-700 px-1 rounded">Academic Total</span>}
-                                                </td>
-                                                <td className="p-2 text-xs text-gray-600 max-w-[110px]"
-                                                    title={s.classes?.map((c: any) => c.class_name).join(', ')}>
-                                                    {s.classes && s.classes.length > 0
-                                                        ? s.classes.map((c: any) => c.class_name).join(', ')
-                                                        : <span className="text-amber-600" title="Not linked to any class, so reports do not use it">None (unused)</span>}
-                                                </td>
-                                                <td className="p-2 text-xs text-gray-600 max-w-[120px]" title={appliesLabel(s)}>{appliesLabel(s)}</td>
-                                                <td className="p-2 flex justify-end gap-1">
-                                                    <button onClick={() => loadScale(s.id)} className="p-1 bg-blue-100 text-blue-600 rounded hover:bg-blue-200" title="Edit"><Edit size={14} /></button>
-                                                    <button onClick={() => loadScale(s.id, true)} className="p-1 bg-purple-100 text-purple-600 rounded hover:bg-purple-200" title="Duplicate (copy ranges into a new scale)"><Copy size={14} /></button>
-                                                    <button onClick={() => handleDelete(s.id)} className="p-1 bg-red-100 text-red-600 rounded hover:bg-red-200" title="Delete"><Trash2 size={14} /></button>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
+                    <div className="card">
+                        <div className="card-header">
+                            <h3 className="section-title">Grade Scale List</h3>
+                        </div>
+                        <div className="card-body">
+                            <div className="table-wrap sm:max-h-[400px] sm:overflow-y-auto">
+                                <table className="data-table table-compact table-stack">
+                                    <thead>
+                                        <tr>
+                                            <th>Scale Name</th>
+                                            <th>Classes</th>
+                                            <th>Applies to</th>
+                                            <th className="actions">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {scales.length === 0 ? (
+                                            <tr><td colSpan={4}><EmptyState title="No scales found." className="py-6" /></td></tr>
+                                        ) : (
+                                            scales.map((s: any) => (
+                                                <tr key={s.id} className={selectedScaleId === s.id ? '!bg-primary-50' : ''}>
+                                                    <td data-label="Scale Name" data-primary className="font-medium">
+                                                        <div>
+                                                            {s.scale_name}<div className="text-xs font-normal text-neutral-500">{s.total_marks} marks</div>
+                                                            {s.use_for_academic_total && <span className="badge badge-success">Academic Total</span>}
+                                                        </div>
+                                                    </td>
+                                                    <td data-label="Classes" className="text-xs text-neutral-600 sm:max-w-[110px]"
+                                                        title={s.classes?.map((c: any) => c.class_name).join(', ')}>
+                                                        {s.classes && s.classes.length > 0
+                                                            ? s.classes.map((c: any) => c.class_name).join(', ')
+                                                            : <span className="text-warning-700" title="Not linked to any class, so reports do not use it">None (unused)</span>}
+                                                    </td>
+                                                    <td data-label="Applies to" className="text-xs text-neutral-600 sm:max-w-[120px]" title={appliesLabel(s)}>{appliesLabel(s)}</td>
+                                                    <td className="actions">
+                                                        <div className="inline-flex justify-end gap-1">
+                                                            <button type="button" onClick={() => loadScale(s.id)} className="btn-icon text-primary-700" title="Edit" aria-label={`Edit ${s.scale_name}`}><Edit size={16} aria-hidden="true" /></button>
+                                                            <button type="button" onClick={() => loadScale(s.id, true)} className="btn-icon" title="Duplicate (copy ranges into a new scale)" aria-label={`Duplicate ${s.scale_name}`}><Copy size={16} aria-hidden="true" /></button>
+                                                            <button type="button" onClick={() => handleDelete(s.id)} className="btn-icon text-danger-600 hover:bg-danger-50 hover:text-danger-700" title="Delete" aria-label={`Delete ${s.scale_name}`}><Trash2 size={16} aria-hidden="true" /></button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Right Panel */}
-                <div className="w-full md:w-2/3">
-                    <div className="bg-white p-5 rounded shadow border min-h-[500px]">
-                        <div className="flex justify-between items-center mb-4">
-                            <h3 className="font-semibold text-gray-700 flex items-center gap-2">
-                                <span className="w-2 h-6 bg-gray-600 rounded-sm"></span>
-                                {scaleName || 'Grade Scale Details'}
-                                <span className="text-sm text-gray-500 font-normal ml-2">(Total Marks: {totalMarks})</span>
+                <div className="min-w-0 lg:col-span-2">
+                    <div className="card">
+                        <div className="card-header flex-row items-center justify-between">
+                            <h3 className="section-title min-w-0">
+                                <span className="break-words">{scaleName || 'Grade Scale Details'}</span>
+                                <span className="ml-2 whitespace-nowrap text-sm font-normal text-neutral-500">(Total Marks: {totalMarks})</span>
                             </h3>
-                            <button onClick={handleAddDetailRow} className="p-1 text-white rounded bg-purple-600 hover:bg-purple-700" title="Add Row">
-                                <Plus size={20} />
+                            <button type="button" onClick={handleAddDetailRow} className="btn btn-primary btn-sm shrink-0" title="Add Row">
+                                <Plus size={16} aria-hidden="true" /> Add Row
                             </button>
                         </div>
 
-                        {/* Gap check + try-a-mark */}
-                        {details.length > 0 && (
-                            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 text-sm">
-                                {gaps.length === 0 ? (
-                                    <span className="text-green-700 bg-green-50 px-2 py-1 rounded">All marks 0 to {totalMarks} are covered</span>
-                                ) : (
-                                    <span className="text-amber-800 bg-amber-50 px-2 py-1 rounded">
-                                        No grade for marks: {gaps.map(g => (g[0] === g[1] ? `${g[0]}` : `${g[0]}-${g[1]}`)).join(', ')}
-                                    </span>
-                                )}
-                                <label className="flex items-center gap-2">
-                                    <span className="text-gray-600">Try a mark:</span>
-                                    <input type="number" className="border p-1 rounded w-20 text-center" value={tryMark}
-                                        onChange={e => setTryMark(e.target.value)} />
-                                    {tryGrade !== null && <span className="font-bold text-gray-800">Grade: {tryGrade}</span>}
-                                </label>
-                            </div>
-                        )}
-
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="bg-gray-50 text-gray-600 uppercase text-xs">
-                                    <tr>
-                                        <th className="p-3 text-center w-16">S.No</th>
-                                        <th className="p-3 text-center w-24">Grade</th>
-                                        <th className="p-3 text-center w-24">Min</th>
-                                        <th className="p-3 text-center w-24">Maximum</th>
-                                        <th className="p-3 text-left">Description</th>
-                                        <th className="p-3 text-center w-20">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {details.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={6} className="p-8 text-center text-gray-400">
-                                                No grades added yet. Click + to add a range, or edit/duplicate a scale from the list.
-                                            </td>
-                                        </tr>
+                        <div className="card-body">
+                            {/* Gap check + try-a-mark */}
+                            {details.length > 0 && (
+                                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+                                    {gaps.length === 0 ? (
+                                        <span className="rounded-md bg-accent-50 px-2.5 py-1 text-accent-700">All marks 0 to {totalMarks} are covered</span>
                                     ) : (
-                                        details.map((row, idx) => {
-                                            const isEditing = editingRowIndex === idx;
-                                            const currentData = isEditing && tempRowData ? tempRowData : row;
-                                            return (
-                                                <tr key={idx} className={`border-b hover:bg-gray-50 ${isEditing ? 'bg-blue-50' : ''}`}>
-                                                    <td className="p-2 text-center text-gray-500">{idx + 1}</td>
-                                                    <td className="p-2 text-center">
-                                                        {isEditing ? (
-                                                            <input type="text" className="border p-1 rounded w-16 text-center uppercase focus:ring-2 focus:ring-blue-500 outline-none"
-                                                                value={currentData.grade} onChange={e => handleTempChange('grade', e.target.value)} placeholder="A1" />
-                                                        ) : <span className="font-medium text-gray-700">{row.grade}</span>}
-                                                    </td>
-                                                    <td className="p-2 text-center">
-                                                        {isEditing ? (
-                                                            <input type="number" className="border p-1 rounded w-20 text-center focus:ring-2 focus:ring-blue-500 outline-none"
-                                                                value={currentData.min_marks} onChange={e => handleTempChange('min_marks', e.target.value)} />
-                                                        ) : <span className="text-gray-600">{row.min_marks}</span>}
-                                                    </td>
-                                                    <td className="p-2 text-center">
-                                                        {isEditing ? (
-                                                            <input type="number" className="border p-1 rounded w-20 text-center focus:ring-2 focus:ring-blue-500 outline-none"
-                                                                value={currentData.max_marks} onChange={e => handleTempChange('max_marks', e.target.value)} />
-                                                        ) : <span className="text-gray-600">{row.max_marks}</span>}
-                                                    </td>
-                                                    <td className="p-2 text-left">
-                                                        {isEditing ? (
-                                                            <input type="text" className="border p-1 rounded w-full text-left focus:ring-2 focus:ring-blue-500 outline-none"
-                                                                value={currentData.description || ''} onChange={e => handleTempChange('description', e.target.value)} placeholder="Grade Description" />
-                                                        ) : <span className="text-gray-600">{row.description}</span>}
-                                                    </td>
-                                                    <td className="p-2 text-center flex justify-center gap-2">
-                                                        {isEditing ? (
-                                                            <>
-                                                                <button onClick={handleSaveEdit} className="p-1 bg-green-500 text-white rounded hover:bg-green-600" title="Save Changes"><Check size={16} /></button>
-                                                                <button onClick={handleCancelEdit} className="p-1 bg-red-500 text-white rounded hover:bg-red-600" title="Cancel Changes"><X size={16} /></button>
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <button onClick={() => handleStartEdit(idx)} className="p-1 bg-blue-100 text-blue-600 rounded hover:bg-blue-200" title="Edit Row"><Edit size={14} /></button>
-                                                                <button onClick={() => handleRemoveDetailRow(idx)} className="p-1 bg-red-100 text-red-600 rounded hover:bg-red-200" title="Remove Row"><Trash2 size={14} /></button>
-                                                            </>
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
+                                        <span className="rounded-md bg-warning-50 px-2.5 py-1 text-warning-800">
+                                            No grade for marks: {gaps.map(g => (g[0] === g[1] ? `${g[0]}` : `${g[0]}-${g[1]}`)).join(', ')}
+                                        </span>
                                     )}
-                                </tbody>
-                            </table>
+                                    <label className="flex flex-wrap items-center gap-2">
+                                        <span className="text-neutral-600">Try a mark:</span>
+                                        <input type="number" inputMode="decimal" className="input input-sm w-20 text-center" value={tryMark}
+                                            onChange={e => setTryMark(e.target.value)} />
+                                        {tryGrade !== null && <span className="font-semibold text-neutral-900">Grade: {tryGrade}</span>}
+                                    </label>
+                                </div>
+                            )}
+
+                            <div className="table-wrap">
+                                <table className="data-table table-stack">
+                                    <thead>
+                                        <tr>
+                                            <th className="w-16 text-center">S.No</th>
+                                            <th className="w-24 text-center">Grade</th>
+                                            <th className="w-24 text-center">Min</th>
+                                            <th className="w-24 text-center">Maximum</th>
+                                            <th>Description</th>
+                                            <th className="w-24 text-center">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {details.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={6}>
+                                                    <EmptyState
+                                                        title="No grades added yet."
+                                                        description="Click + to add a range, or edit/duplicate a scale from the list."
+                                                    />
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            details.map((row, idx) => {
+                                                const isEditing = editingRowIndex === idx;
+                                                const currentData = isEditing && tempRowData ? tempRowData : row;
+                                                return (
+                                                    <tr key={idx} className={isEditing ? '!bg-primary-50' : ''}>
+                                                        <td data-label="S.No" className="text-neutral-500 sm:text-center">{idx + 1}</td>
+                                                        <td data-label="Grade" className="sm:text-center">
+                                                            {isEditing ? (
+                                                                <input type="text" className="input input-sm inline-block w-20 text-center uppercase" aria-label={`Grade for row ${idx + 1}`}
+                                                                    value={currentData.grade} onChange={e => handleTempChange('grade', e.target.value)} placeholder="A1" />
+                                                            ) : <span className="font-medium text-neutral-800">{row.grade}</span>}
+                                                        </td>
+                                                        <td data-label="Min" className="sm:text-center">
+                                                            {isEditing ? (
+                                                                <input type="number" inputMode="decimal" className="input input-sm inline-block w-20 text-center" aria-label={`Minimum marks for row ${idx + 1}`}
+                                                                    value={currentData.min_marks} onChange={e => handleTempChange('min_marks', e.target.value)} />
+                                                            ) : <span className="text-neutral-600">{row.min_marks}</span>}
+                                                        </td>
+                                                        <td data-label="Maximum" className="sm:text-center">
+                                                            {isEditing ? (
+                                                                <input type="number" inputMode="decimal" className="input input-sm inline-block w-20 text-center" aria-label={`Maximum marks for row ${idx + 1}`}
+                                                                    value={currentData.max_marks} onChange={e => handleTempChange('max_marks', e.target.value)} />
+                                                            ) : <span className="text-neutral-600">{row.max_marks}</span>}
+                                                        </td>
+                                                        <td data-label="Description" className="sm:text-left">
+                                                            {isEditing ? (
+                                                                <input type="text" className="input input-sm w-full min-w-0 text-left sm:min-w-[10rem]" aria-label={`Description for row ${idx + 1}`}
+                                                                    value={currentData.description || ''} onChange={e => handleTempChange('description', e.target.value)} placeholder="Grade Description" />
+                                                            ) : <span className="text-neutral-600">{row.description}</span>}
+                                                        </td>
+                                                        <td className="actions sm:!text-center">
+                                                            <div className="inline-flex justify-center gap-1">
+                                                                {isEditing ? (
+                                                                    <>
+                                                                        <button type="button" onClick={handleSaveEdit} className="btn-icon bg-accent-600 text-white hover:bg-accent-700 hover:text-white" title="Save Changes" aria-label="Save Changes"><Check size={16} aria-hidden="true" /></button>
+                                                                        <button type="button" onClick={handleCancelEdit} className="btn-icon border border-neutral-300 bg-white" title="Cancel Changes" aria-label="Cancel Changes"><X size={16} aria-hidden="true" /></button>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <button type="button" onClick={() => handleStartEdit(idx)} className="btn-icon text-primary-700" title="Edit Row" aria-label={`Edit row ${idx + 1}`}><Edit size={16} aria-hidden="true" /></button>
+                                                                        <button type="button" onClick={() => handleRemoveDetailRow(idx)} className="btn-icon text-danger-600 hover:bg-danger-50 hover:text-danger-700" title="Remove Row" aria-label={`Remove row ${idx + 1}`}><Trash2 size={16} aria-hidden="true" /></button>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import api from '../api';
 import { ImportIcon, DownloadIcon } from './icons';
+import { notify } from '../ui';
 
 interface ImportStudentDataProps {
     onImportSuccess: () => void;
@@ -79,7 +80,7 @@ const ImportStudentData: React.FC<ImportStudentDataProps> = ({ onImportSuccess }
 
         } catch (error) {
             console.error("Error downloading template:", error);
-            alert("Failed to download template. Please check if backend is running.");
+            notify("Failed to download template. Please check if backend is running.", 'error');
         }
     };
 
@@ -98,56 +99,65 @@ const ImportStudentData: React.FC<ImportStudentDataProps> = ({ onImportSuccess }
     ];
 
     return (
-        <div className="p-4 md:p-6 bg-gray-100">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Left Side: Upload Section */}
-                <div className="bg-white rounded-lg shadow-md border">
-                    <div className="p-4 border-b flex items-center space-x-2">
-                        <ImportIcon className="w-6 h-6 text-gray-600" />
-                        <h2 className="text-lg font-semibold text-gray-700">Import Student Data</h2>
-                        <a href="#" className="text-sm text-blue-500 hover:underline">Get Help</a>
+        <div>
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <ImportIcon className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className="text-lg font-semibold text-neutral-900">Import Student Data</h2>
+                        <p className="page-subtitle">
+                            Upload the filled Excel template to add students in bulk.{' '}
+                            <a href="#" className="text-primary-700 hover:underline">Get Help</a>
+                        </p>
                     </div>
-                    <div className="p-6 space-y-4">
-                        <label className="block text-md font-medium text-gray-800">Browse for the excel sheet:</label>
-                        <div className="flex items-center space-x-2">
-                            <label className="cursor-pointer bg-white border border-gray-300 rounded-l-md px-4 py-2 text-gray-700 hover:bg-gray-50 whitespace-nowrap">
+                </div>
+                <button
+                    type="button"
+                    onClick={handleDownloadTemplate}
+                    className="btn btn-secondary w-full sm:w-auto"
+                >
+                    <DownloadIcon className="w-4 h-4" aria-hidden="true" />
+                    <span>Download Excel Template</span>
+                </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-start">
+                {/* Left Side: Upload Section */}
+                <div className="card card-body space-y-3">
+                    <h3 className="section-title">Upload</h3>
+                    <span id="import-student-file-label" className="label">Browse for the excel sheet:</span>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="flex min-w-0 flex-1 items-center">
+                            <label className="btn btn-secondary cursor-pointer rounded-r-none">
                                 Choose File
-                                <input type="file" className="hidden" onChange={handleFileChange} accept=".csv, .xlsx, .xls" />
+                                <input type="file" className="hidden" aria-labelledby="import-student-file-label" onChange={handleFileChange} accept=".csv, .xlsx, .xls" />
                             </label>
                             <input
                                 type="text"
+                                aria-label="Selected file"
                                 value={selectedFile ? selectedFile.name : "No file chosen"}
                                 readOnly
-                                className="w-full px-3 py-2 border border-gray-300 rounded-r-md bg-gray-50 focus:outline-none"
+                                className="input min-w-0 rounded-l-none border-l-0 bg-neutral-50"
                             />
-                            <button onClick={handleUpload} className="bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 whitespace-nowrap">
-                                Upload Excel
-                            </button>
                         </div>
-                        {uploadStatus && <p className={`mt-2 text-sm ${uploadStatus.includes('successfully') ? 'text-green-600' : 'text-red-600'}`}>{uploadStatus}</p>}
+                        <button type="button" onClick={handleUpload} className="btn btn-primary w-full sm:w-auto">
+                            Upload Excel
+                        </button>
                     </div>
+                    {uploadStatus && <p role="status" className={`text-sm font-medium break-words ${uploadStatus.includes('successfully') ? 'text-accent-700' : 'text-danger-600'}`}>{uploadStatus}</p>}
                 </div>
 
                 {/* Right Side: Instructions Section */}
-                <div className="bg-[#fff0f0] rounded-lg shadow-md border-l-4 border-red-500">
-                    <div className="p-6">
-                        <h3 className="text-lg font-bold text-red-700 mb-3">Important Instruction</h3>
-                        <p className="text-sm text-gray-800 mb-4">Note: Please read the following instructions:</p>
-                        <ol className="list-decimal list-inside space-y-2 text-sm text-gray-700">
-                            {instructions.map((inst, index) => (
-                                <li key={index}>{inst}</li>
-                            ))}
-                        </ol>
-                        <div className="mt-6">
-                            <button
-                                onClick={handleDownloadTemplate}
-                                className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 flex items-center space-x-2 shadow-md"
-                            >
-                                <DownloadIcon className="w-5 h-5" />
-                                <span>Download Excel Template</span>
-                            </button>
-                        </div>
-                    </div>
+                <div className="card card-body border-l-4 border-l-warning-500">
+                    <h3 className="section-title mb-1">Important Instruction</h3>
+                    <p className="text-sm text-neutral-600 mb-3">Note: Please read the following instructions:</p>
+                    <ol className="list-decimal space-y-2 pl-5 text-sm text-neutral-700">
+                        {instructions.map((inst, index) => (
+                            <li key={index}>{inst}</li>
+                        ))}
+                    </ol>
                 </div>
             </div>
         </div>

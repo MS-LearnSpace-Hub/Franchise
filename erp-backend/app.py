@@ -53,6 +53,7 @@ from routes.biometric_routes import bp as biometric_bp
 from routes.attendance_sync import attendance_sync_bp
 from routes.staff_attendance_routes import bp as staff_attendance_bp
 from routes.media_routes import bp as media_bp
+from routes.hifz_routes import hifz_bp
 # -----------------------------
 # LOAD ENV
 # -----------------------------
@@ -180,6 +181,7 @@ def create_app():
     app.register_blueprint(biometric_bp, url_prefix="/api/biometric")
     app.register_blueprint(attendance_sync_bp)
     app.register_blueprint(staff_attendance_bp)
+    app.register_blueprint(hifz_bp, url_prefix="/api/hifz")
 
     # -----------------------------
     # SERVE UPLOADS (legacy - kept for backward compatibility)

@@ -1,11 +1,16 @@
 from datetime import datetime, date, time
 from extensions import db, get_now
 from decimal import Decimal
-from sqlalchemy import or_, event
+from sqlalchemy import or_, event, select
 from sqlalchemy.orm import declared_attr
 from sqlalchemy import inspect
 # pyrefly: ignore [missing-import]
 from flask import g, has_request_context, request
+
+
+class ImmutableLedgerError(Exception):
+    """Raised when code attempts to mutate or delete immutable posted ledger records."""
+    pass
 
  
 
@@ -526,7 +531,45 @@ class FeePayment(db.Model, AuditMixin):
     status = db.Column(db.Enum("A", "I"), default="A") # A=Active, I=Inactive (Cancelled)
     cancel_reason = db.Column(db.String(255)) # Reason for cancellation
 
+    # Phase 2 additive linkage & accounting snapshot columns (null-safe for legacy rows)
+    student_fee_id = db.Column(db.Integer, db.ForeignKey("studentfees.id"), nullable=True, index=True)
+    receipt_transaction_id = db.Column(db.BigInteger, db.ForeignKey("fee_receipt_transactions.id"), nullable=True, index=True)
+    txn_concession_amount = db.Column(db.Numeric(10, 2), nullable=True, default=None)
+    pre_applied_concession_snapshot = db.Column(db.Numeric(10, 2), nullable=True, default=None)
+    prior_paid_amount = db.Column(db.Numeric(10, 2), nullable=True, default=None)
+    concession_origin_status = db.Column(
+        db.Enum("EXPLICIT_TXN", "PRE_PHASE2_UNKNOWN", name="fee_concession_origin_status"),
+        nullable=False,
+        default="PRE_PHASE2_UNKNOWN",
+        server_default="PRE_PHASE2_UNKNOWN",
+    )
+
     student = db.relationship("Student")
+    student_fee = db.relationship("StudentFee", foreign_keys=[student_fee_id])
+    receipt_transaction = db.relationship(
+        "FeeReceiptTransaction",
+        back_populates="payments",
+        foreign_keys=[receipt_transaction_id],
+    )
+
+    __table_args__ = (
+        db.Index("idx_fee_payment_student_year_status", "student_id", "academic_year", "status"),
+        db.Index("idx_fee_payment_sf_status", "student_fee_id", "status"),
+    )
+
+    @property
+    def external_transaction_reference(self):
+        return self.TransactionDetails
+
+    @property
+    def external_transaction_description(self):
+        return self.transaction_ref
+
+
+
+# ----------------------------------------------------------
+# BRANCH & ORGANIZATION MANAGEMENT (PHASE 1)
+# ----------------------------------------------------------
 
 
 
@@ -566,6 +609,14 @@ class School(db.Model, AuditMixin):
     domain_name = db.Column(db.String(150), nullable=True)
     subscription_plan = db.Column(db.String(50), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
+
+    # Per-school feature switches (see school_settings.py for defaults)
+    # Hifz Academic + Hifz Rewards are shown only when this is on.
+    hifz_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text('0'))
+    # Comma-separated subject categories this school uses. NULL = default set.
+    subject_categories = db.Column(db.String(500), nullable=True)
+    # Comma-separated admission categories this school uses. NULL = default set.
+    admission_categories = db.Column(db.String(500), nullable=True)
 
     # Relationships
     branches = db.relationship('Branch', backref='school', lazy='dynamic')
@@ -680,6 +731,7 @@ class RemittanceMaster(db.Model, AuditMixin):
     school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True)
     
     business_date = db.Column(db.Date, nullable=False, index=True)
+    academic_year = db.Column(db.String(20), nullable=True, index=True)  # tagged academic year (e.g. 2026-2027)
     cash_in_hand = db.Column(db.Numeric(precision=12, scale=2), nullable=False)
     deposit_amount = db.Column(db.Numeric(precision=12, scale=2), nullable=False)
     remaining_cash = db.Column(db.Numeric(precision=12, scale=2), nullable=False)
@@ -726,6 +778,15 @@ class RemittanceReceipts(db.Model, AuditMixin):
     
     remittance = db.relationship("RemittanceMaster", backref=db.backref("receipts", cascade="all, delete-orphan", lazy=True))
     fee_receipt = db.relationship("FeePayment")
+
+    @property
+    def fee_payment(self):
+        return self.fee_receipt
+
+
+# Singular names used by the fee ledger services.
+RemittanceDenomination = RemittanceDenominations
+RemittanceReceipt = RemittanceReceipts
 
 
 
@@ -902,12 +963,96 @@ class SubjectMaster(db.Model, AuditMixin):
     subject_name = db.Column(db.String(100), nullable=False)
     subject_name_urdu = db.Column(db.String(255), nullable=True)  # New field
 
-    subject_type = db.Column(db.Enum('Deeniyath', 'Academic', 'Non-Scholastic'), default='Academic')
+    # Built-in category or one the school created itself (School.subject_categories)
+    subject_type = db.Column(db.String(50), default='Academic')
     academic_year = db.Column(db.String(20)) # New: Scope to year
     is_active = db.Column(db.Boolean, default=True) # New: Active Status
 
     school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True)
     branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True)
+
+# ----------------------------------------------------------
+#  HIFZ ACADEMIC (only for schools with School.hifz_enabled)
+#  Kept in its own tables so it never collides with Academics.
+# ----------------------------------------------------------
+class HifzProgram(db.Model, AuditMixin):
+    """Target level, e.g. "Hifz" = 30 paras in 24 months. One set per school."""
+    __tablename__ = "hifz_programs"
+    __audit_module__ = "ACADEMICS"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='CASCADE'), nullable=False)
+    program_name = db.Column(db.String(100), nullable=False)
+    total_months = db.Column(db.Integer, nullable=False)
+    total_paras = db.Column(db.Integer, nullable=False)
+    is_active = db.Column(db.Boolean, default=True)
+
+    __table_args__ = (
+        db.Index('ix_hifz_programs_school', 'school_id', 'is_active'),
+    )
+
+
+class StudentHifzProgress(db.Model, AuditMixin):
+    __tablename__ = "student_hifz_progress"
+    __audit_module__ = "ACADEMICS"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("students.student_id"), nullable=False)
+    academic_year = db.Column(db.String(50), nullable=False)
+    test_id = db.Column(db.Integer, db.ForeignKey("testtype.id"), nullable=True)
+    completed_months = db.Column(db.Integer, nullable=False)
+    completed_paras = db.Column(db.Numeric(5, 2), nullable=False)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True)
+
+    student = db.relationship("Student")
+
+    __table_args__ = (
+        db.UniqueConstraint('student_id', 'academic_year', 'test_id', 'completed_months', name='uq_student_hifz_progress'),
+    )
+
+
+class HifzReward(db.Model, AuditMixin):
+    """Reward rule: prize amounts for finishing a para within a day limit.
+    One set per school, shared by all of its branches."""
+    __tablename__ = "hifzrewards_master"
+    __audit_module__ = "ACADEMICS"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='CASCADE'), nullable=False)
+    para_number = db.Column(db.String(100), nullable=False)
+    days_limit = db.Column(db.Integer, nullable=False)
+    excellent_amount = db.Column(db.Numeric(10, 2), nullable=False)
+    very_good_amount = db.Column(db.Numeric(10, 2), nullable=False)
+    good_amount = db.Column(db.Numeric(10, 2), nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint('school_id', 'para_number', 'days_limit', name='uq_hifz_reward_school_para_days'),
+    )
+
+
+class StudentHifzReward(db.Model, AuditMixin):
+    __tablename__ = "student_hifz_rewards"
+    __audit_module__ = "ACADEMICS"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("students.student_id"), nullable=False)
+    reward_rule_id = db.Column(db.Integer, db.ForeignKey("hifzrewards_master.id"), nullable=False)
+    academic_year = db.Column(db.String(20), nullable=False)
+    para_number = db.Column(db.String(100), nullable=False)
+    no_of_days = db.Column(db.Integer, nullable=False)
+    performance_type = db.Column(db.Enum('Excellent', 'Very Good', 'Good'), nullable=False)
+    days_limit_snapshot = db.Column(db.Integer, nullable=False)
+    is_eligible = db.Column(db.Boolean, nullable=False, default=False)
+    reward_amount = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    completed_date = db.Column(db.Date, nullable=False)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey('branches.id', ondelete='SET NULL'), nullable=True)
+
+    student = db.relationship("Student")
+    reward_rule = db.relationship("HifzReward")
+
+    __table_args__ = (
+        db.UniqueConstraint('student_id', 'academic_year', 'para_number', name='uq_student_hifz_reward_year_para'),
+        db.Index('ix_student_hifz_rewards_scope', 'school_id', 'academic_year'),
+    )
+
 
 class ClassSubjectAssignment(db.Model, AuditMixin):
     __tablename__ = "classsubjectassignment"
@@ -1903,6 +2048,422 @@ class OnlineClass(db.Model, AuditMixin):
     )
 
 # ----------------------------------------------------------
+# PHASE 2 UNIFIED FEE ACCOUNTING & RECONCILIATION MODELS
+# ----------------------------------------------------------
+
+class FeeReceiptTransaction(db.Model, AuditMixin):
+    __tablename__ = "fee_receipt_transactions"
+    __audit_module__ = "FEES"
+
+    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True, autoincrement=True)
+    receipt_no = db.Column(db.String(50), unique=True, nullable=True, index=True)
+
+    student_id = db.Column(db.Integer, db.ForeignKey("students.student_id"), nullable=False, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey("branches.id"), nullable=False, index=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True, index=True)
+    academic_year = db.Column(db.String(20), nullable=False)
+
+    idempotency_key = db.Column(db.String(64), nullable=False)
+    request_payload_hash = db.Column(db.String(64), nullable=False)
+    lifecycle_status = db.Column(
+        db.Enum("PENDING", "POSTED", "CANCELLED", name="fee_receipt_lifecycle_status"),
+        nullable=False,
+        default="POSTED",
+        server_default="POSTED",
+    )
+    allocation_count = db.Column(db.Integer, nullable=False)
+
+    total_gross_amount = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    total_txn_concession = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    total_net_payable = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    total_amount_paid = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+
+    payment_mode = db.Column(db.String(50), nullable=True)
+    payment_date = db.Column(db.Date, nullable=True)
+    note = db.Column(db.String(100), nullable=True)
+    external_transaction_reference = db.Column(db.String(100), nullable=True)
+    external_transaction_description = db.Column(db.String(255), nullable=True)
+
+    cheque_no = db.Column(db.String(50), nullable=True)
+    bank_name = db.Column(db.String(100), nullable=True)
+    cheque_date = db.Column(db.Date, nullable=True)
+
+    collected_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True)
+    collected_by_name = db.Column(db.String(100), nullable=True)
+
+    cancelled_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True)
+    cancelled_at = db.Column(db.DateTime, nullable=True)
+    cancel_reason = db.Column(db.String(255), nullable=True)
+
+    student = db.relationship("Student")
+    branch_obj = db.relationship("Branch")
+    payments = db.relationship(
+        "FeePayment",
+        back_populates="receipt_transaction",
+        foreign_keys="FeePayment.receipt_transaction_id",
+        lazy=True,
+    )
+    reversals = db.relationship(
+        "FeePaymentReversal",
+        back_populates="receipt_transaction",
+        foreign_keys="FeePaymentReversal.receipt_transaction_id",
+        lazy=True,
+    )
+
+    __table_args__ = (
+        db.UniqueConstraint("branch_id", "idempotency_key", name="uq_fee_receipt_branch_idempotency"),
+        db.CheckConstraint("allocation_count >= 1", name="chk_fee_receipt_allocation_count"),
+        db.Index("idx_fee_receipt_student_year", "student_id", "academic_year"),
+        db.Index("idx_fee_receipt_branch_status", "branch_id", "lifecycle_status"),
+    )
+
+
+class FeePaymentReversal(db.Model):
+    """Append-only immutable reversal ledger (strictly NO AuditMixin / NO updated_* columns)."""
+    __tablename__ = "fee_payment_reversals"
+    __audit_module__ = "FEES"
+
+    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True, autoincrement=True)
+    original_payment_id = db.Column(
+        db.Integer,
+        db.ForeignKey("fee_payments.payment_id"),
+        nullable=False,
+        unique=True,
+    )
+    receipt_transaction_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("fee_receipt_transactions.id"),
+        nullable=True,
+        index=True,
+    )
+    student_fee_id = db.Column(db.Integer, db.ForeignKey("studentfees.id"), nullable=True, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("students.student_id"), nullable=False, index=True)
+    receipt_no = db.Column(db.String(50), nullable=False, index=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True, index=True)
+
+    reversed_amount_paid = db.Column(db.Numeric(10, 2), nullable=False)
+    reversed_txn_concession = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    preserved_pre_concession = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+
+    reason = db.Column(db.String(255), nullable=False)
+    reversed_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True)
+    reversed_at = db.Column(db.DateTime, nullable=False, default=get_now)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=get_now)
+
+    original_payment = db.relationship("FeePayment", foreign_keys=[original_payment_id])
+    receipt_transaction = db.relationship(
+        "FeeReceiptTransaction",
+        back_populates="reversals",
+        foreign_keys=[receipt_transaction_id],
+    )
+    student_fee = db.relationship("StudentFee", foreign_keys=[student_fee_id])
+    student = db.relationship("Student", foreign_keys=[student_id])
+
+    __table_args__ = (
+        db.UniqueConstraint("original_payment_id", name="uq_fee_payment_reversal_original"),
+    )
+
+    def __init__(self, **kwargs):
+        super().__init__()
+        for k, v in kwargs.items():
+            if not hasattr(type(self), k):
+                raise TypeError(f"{k!r} is an invalid keyword argument for {type(self).__name__}")
+            setattr(self, k, v)
+
+
+class StudentFeeAdjustment(db.Model):
+    """Gate 2D maker-checker ledger for resolving legacy StudentFee discrepancies."""
+    __tablename__ = "student_fee_adjustments"
+    __audit_module__ = "FEES"
+
+    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True, autoincrement=True)
+    student_fee_id = db.Column(db.Integer, db.ForeignKey("studentfees.id"), nullable=False, index=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("students.student_id"), nullable=False, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey("branches.id"), nullable=False, index=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True, index=True)
+    academic_year = db.Column(db.String(20), nullable=False)
+
+    adjustment_scope = db.Column(
+        db.Enum("PAID_BALANCE", "CONCESSION", "BOTH", name="student_fee_adjustment_scope"),
+        nullable=False,
+    )
+    delta_paid_amount = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+    delta_concession = db.Column(db.Numeric(10, 2), nullable=False, default=Decimal("0.00"))
+
+    old_paid_amount = db.Column(db.Numeric(10, 2), nullable=True)
+    new_paid_amount = db.Column(db.Numeric(10, 2), nullable=True)
+    old_concession = db.Column(db.Numeric(10, 2), nullable=True)
+    new_concession = db.Column(db.Numeric(10, 2), nullable=True)
+    old_due_amount = db.Column(db.Numeric(10, 2), nullable=True)
+    new_due_amount = db.Column(db.Numeric(10, 2), nullable=True)
+
+    reason = db.Column(db.String(500), nullable=False)
+    evidence_reference = db.Column(db.String(255), nullable=False)
+
+    approval_status = db.Column(
+        db.Enum("PROPOSED", "APPROVED", "REJECTED", name="student_fee_adjustment_status"),
+        nullable=False,
+        default="PROPOSED",
+        server_default="PROPOSED",
+    )
+    proposed_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
+    proposed_at = db.Column(db.DateTime, nullable=False, default=get_now)
+    approved_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
+    rejection_reason = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=get_now)
+
+    student_fee = db.relationship("StudentFee", foreign_keys=[student_fee_id])
+    student = db.relationship("Student", foreign_keys=[student_id])
+    branch_obj = db.relationship("Branch", foreign_keys=[branch_id])
+
+    __table_args__ = (
+        db.CheckConstraint(
+            "approved_by IS NULL OR approved_by <> proposed_by",
+            name="chk_sfa_maker_checker_distinct",
+        ),
+        db.Index("idx_sfa_sf_status", "student_fee_id", "approval_status"),
+    )
+
+    def __init__(self, **kwargs):
+        super().__init__()
+        for k, v in kwargs.items():
+            if not hasattr(type(self), k):
+                raise TypeError(f"{k!r} is an invalid keyword argument for {type(self).__name__}")
+            setattr(self, k, v)
+
+
+class ConcessionRequest(db.Model, AuditMixin):
+    """Student-level concession request workflow: Accountant requests, Admin/Director approves."""
+    __tablename__ = "concession_requests"
+    __audit_module__ = "FEES"
+
+    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True, autoincrement=True)
+    student_id = db.Column(db.Integer, db.ForeignKey("students.student_id"), nullable=False, index=True)
+    student_fee_id = db.Column(db.Integer, db.ForeignKey("studentfees.id"), nullable=False, index=True)
+    branch_id = db.Column(db.Integer, db.ForeignKey("branches.id"), nullable=True, index=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='SET NULL'), nullable=True, index=True)
+    branch = db.Column(db.String(50), nullable=False)
+    academic_year = db.Column(db.String(20), nullable=False, index=True)
+
+    concession_title = db.Column(db.String(100), nullable=False)
+    requested_amount = db.Column(db.Numeric(10, 2), nullable=False)
+    approved_amount = db.Column(db.Numeric(10, 2), nullable=True)
+
+    status = db.Column(
+        db.Enum("Pending", "Approved", "Rejected", "Cancelled", name="concession_request_status"),
+        nullable=False,
+        default="Pending",
+        server_default="Pending",
+    )
+    remarks = db.Column(db.String(500), nullable=True)
+    rejection_reason = db.Column(db.String(500), nullable=True)
+
+    requested_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=False)
+    requested_by_name = db.Column(db.String(100), nullable=True)
+    requested_at = db.Column(db.DateTime, nullable=False, default=get_now)
+
+    approved_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True)
+    approved_by_name = db.Column(db.String(100), nullable=True)
+    approved_at = db.Column(db.DateTime, nullable=True)
+
+    # Cancel (revoke) of an approved concession: the fee goes back to what it was.
+    cancelled_by = db.Column(db.Integer, db.ForeignKey("users.user_id"), nullable=True)
+    cancelled_by_name = db.Column(db.String(100), nullable=True)
+    cancelled_at = db.Column(db.DateTime, nullable=True)
+    cancel_reason = db.Column(db.String(500), nullable=True)
+    # True for history rows created from concessions that existed before the approval workflow.
+    is_legacy = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text("0"))
+
+    student_document_id = db.Column(
+        db.Integer,
+        db.ForeignKey("student_documents.id"),
+        nullable=True,
+        index=True,
+    )
+    document_type_name = db.Column(db.String(100), nullable=True)
+    document_file_name = db.Column(db.String(255), nullable=True)
+
+    student = db.relationship("Student", foreign_keys=[student_id])
+    student_fee = db.relationship("StudentFee", foreign_keys=[student_fee_id])
+    branch_obj = db.relationship("Branch", foreign_keys=[branch_id])
+    student_document = db.relationship("StudentDocument", foreign_keys=[student_document_id])
+
+    __table_args__ = (
+        db.CheckConstraint("requested_amount > 0", name="chk_cr_requested_positive"),
+        db.Index("idx_cr_status_branch_year", "status", "branch_id", "academic_year"),
+        db.Index("idx_cr_sf_status", "student_fee_id", "status"),
+    )
+
+
+# ----------------------------------------------------------
+# PHASE 2 ORM IMMUTABILITY LISTENERS
+# ----------------------------------------------------------
+
+_FROZEN_FEE_PAYMENT_FIELDS = (
+    "gross_amount",
+    "concession_amount",
+    "txn_concession_amount",
+    "pre_applied_concession_snapshot",
+    "net_payable",
+    "prior_paid_amount",
+    "amount_paid",
+    "due_amount",
+    "student_id",
+    "student_fee_id",
+    "receipt_no",
+    "receipt_transaction_id",
+    "concession_origin_status",
+)
+
+_FROZEN_FEE_RECEIPT_FIELDS = (
+    "receipt_no",
+    "student_id",
+    "branch_id",
+    "academic_year",
+    "idempotency_key",
+    "request_payload_hash",
+    "allocation_count",
+    "total_gross_amount",
+    "total_txn_concession",
+    "total_net_payable",
+    "total_amount_paid",
+)
+
+_FROZEN_ADJUSTMENT_PROPOSAL_FIELDS = (
+    "student_fee_id",
+    "student_id",
+    "branch_id",
+    "academic_year",
+    "adjustment_scope",
+    "delta_paid_amount",
+    "delta_concession",
+    "reason",
+    "evidence_reference",
+    "proposed_by",
+    "proposed_at",
+    "created_at",
+)
+
+
+def _attr_value_changed(state, field_name):
+    if field_name not in state.attrs:
+        return False
+    history = state.attrs[field_name].history
+    if not history.has_changes():
+        return False
+    old_vals = history.deleted
+    new_vals = history.added
+    if old_vals and new_vals and old_vals[0] == new_vals[0]:
+        return False
+    return True
+
+
+def _get_status_transition(state, connection, pk_col, status_col, field_name):
+    """Return (old_status, new_status), falling back to DB when history.deleted is empty."""
+    history = state.attrs[field_name].history
+    old_status = history.deleted[0] if history.deleted else None
+    new_status = history.added[0] if history.added else getattr(state.object, field_name)
+    if not history.deleted:
+        pk_val = getattr(state.object, pk_col.key)
+        if pk_val is not None:
+            old_status = connection.execute(
+                select(status_col).where(pk_col == pk_val)
+            ).scalar_one_or_none()
+    return old_status, new_status
+
+
+@event.listens_for(FeePaymentReversal, "before_update")
+def _prevent_reversal_update(mapper, connection, target):
+    raise ImmutableLedgerError("fee_payment_reversals is append-only and cannot be updated.")
+
+
+@event.listens_for(FeePaymentReversal, "before_delete")
+def _prevent_reversal_delete(mapper, connection, target):
+    raise ImmutableLedgerError("fee_payment_reversals is append-only and cannot be deleted.")
+
+
+@event.listens_for(FeePayment, "before_delete")
+def _prevent_fee_payment_delete(mapper, connection, target):
+    raise ImmutableLedgerError("fee_payments rows cannot be deleted; use controlled cancellation.")
+
+
+@event.listens_for(FeePayment, "before_update")
+def _enforce_fee_payment_immutability(mapper, connection, target):
+    state = inspect(target)
+    for field_name in _FROZEN_FEE_PAYMENT_FIELDS:
+        if _attr_value_changed(state, field_name):
+            raise ImmutableLedgerError(
+                f"FeePayment.{field_name} is immutable after creation."
+            )
+    if _attr_value_changed(state, "status"):
+        old_status, new_status = _get_status_transition(
+            state, connection, FeePayment.id, FeePayment.status, "status"
+        )
+        if old_status == "I" and new_status != "I":
+            raise ImmutableLedgerError(
+                "Cancelled FeePayment (status='I') cannot be re-activated."
+            )
+
+
+@event.listens_for(FeeReceiptTransaction, "before_delete")
+def _prevent_fee_receipt_delete(mapper, connection, target):
+    raise ImmutableLedgerError("fee_receipt_transactions rows cannot be deleted.")
+
+
+@event.listens_for(FeeReceiptTransaction, "before_update")
+def _enforce_fee_receipt_immutability(mapper, connection, target):
+    state = inspect(target)
+    for field_name in _FROZEN_FEE_RECEIPT_FIELDS:
+        if _attr_value_changed(state, field_name):
+            raise ImmutableLedgerError(
+                f"FeeReceiptTransaction.{field_name} is immutable after creation."
+            )
+    if _attr_value_changed(state, "lifecycle_status"):
+        old_status, new_status = _get_status_transition(
+            state,
+            connection,
+            FeeReceiptTransaction.id,
+            FeeReceiptTransaction.lifecycle_status,
+            "lifecycle_status",
+        )
+        if old_status == "CANCELLED" and new_status != "CANCELLED":
+            raise ImmutableLedgerError(
+                "Cancelled FeeReceiptTransaction cannot transition back to POSTED or PENDING."
+            )
+        if old_status == "POSTED" and new_status == "PENDING":
+            raise ImmutableLedgerError(
+                "Posted FeeReceiptTransaction cannot transition back to PENDING."
+            )
+
+
+@event.listens_for(StudentFeeAdjustment, "before_delete")
+def _prevent_adjustment_delete(mapper, connection, target):
+    raise ImmutableLedgerError("student_fee_adjustments rows cannot be deleted.")
+
+
+@event.listens_for(StudentFeeAdjustment, "before_update")
+def _enforce_adjustment_immutability(mapper, connection, target):
+    state = inspect(target)
+    status_hist = state.attrs["approval_status"].history
+    prior_status = (
+        status_hist.deleted[0]
+        if status_hist.has_changes() and status_hist.deleted
+        else target.approval_status
+    )
+    if prior_status in ("APPROVED", "REJECTED"):
+        raise ImmutableLedgerError(
+            f"Finalized StudentFeeAdjustment ({prior_status}) is permanently immutable."
+        )
+    for field_name in _FROZEN_ADJUSTMENT_PROPOSAL_FIELDS:
+        if _attr_value_changed(state, field_name):
+            raise ImmutableLedgerError(
+                f"StudentFeeAdjustment.{field_name} is immutable once proposed."
+            )
+
+
+# ----------------------------------------------------------
 # GLOBAL AUDIT EVENT LISTENERS
 # ----------------------------------------------------------
 
@@ -2235,3 +2796,34 @@ def before_compile_scoping(query):
         g._in_scoping = False
        
     return query
+
+class LegacyImportRun(db.Model):
+    """One finished import of an older system's backup into one school."""
+    __tablename__ = "legacy_import_runs"
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id', ondelete='CASCADE'), nullable=False)
+    source = db.Column(db.String(50), nullable=False)
+    file_name = db.Column(db.String(255))
+    file_sha256 = db.Column(db.String(64))
+    skipped_branches = db.Column(db.String(500))
+    summary = db.Column(db.Text)
+    imported_by = db.Column(db.Integer)
+    started_at = db.Column(db.DateTime)
+    finished_at = db.Column(db.DateTime)
+    __table_args__ = (
+        db.UniqueConstraint('school_id', 'source', name='uq_legacy_import_run_school_source'),
+    )
+
+
+class LegacyImportMap(db.Model):
+    """Old id -> new id of an imported row (masters and transactions)."""
+    __tablename__ = "legacy_import_map"
+    id = db.Column(db.BigInteger().with_variant(db.Integer, "sqlite"), primary_key=True, autoincrement=True)
+    run_id = db.Column(db.Integer, db.ForeignKey('legacy_import_runs.id', ondelete='CASCADE'), nullable=False)
+    table_name = db.Column(db.String(64), nullable=False)
+    old_id = db.Column(db.BigInteger, nullable=False)
+    new_id = db.Column(db.BigInteger, nullable=False)
+    __table_args__ = (
+        db.UniqueConstraint('run_id', 'table_name', 'old_id', name='uq_legacy_import_map_old'),
+        db.Index('ix_legacy_import_map_new', 'table_name', 'new_id'),
+    )

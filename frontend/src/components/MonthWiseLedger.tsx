@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { API_URL } from '../config';
 import { FileSpreadsheet } from 'lucide-react';
+import { EmptyState, LoadingState } from '../ui';
 
 interface LedgerRow {
     particulars: string;
@@ -101,93 +102,100 @@ const MonthWiseLedger: React.FC<MonthWiseLedgerProps> = ({ onMonthClick }) => {
     }, [ledgerData]);
 
     return (
-        <div className="p-4 bg-gray-50 min-h-screen space-y-6">
-            <h2 className="text-xl font-semibold text-blue-700 mb-4">
-                Month wise cash ledger
-            </h2>
-            <div className="bg-white rounded shadow p-4">
-                <div className="flex flex-wrap items-center justify-between mb-6 pb-2 border-b">
-                    <div className="flex items-center gap-2">
-                        <span className="text-blue-600 font-medium">📅 Month wise cash ledger</span>
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2">
-                            <span className="font-medium text-sm text-gray-700">Branch:</span>
-                            <select
-                                className="border rounded px-2 py-1 text-sm"
-                                value={selectedBranch}
-                                onChange={(e) => setSelectedBranch(e.target.value)}
-                            >
-                                {branches.map(b => <option key={b.id} value={b.id}>{b.branch_name}</option>)}
-                            </select>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <span className="font-medium text-sm text-gray-700">FY:</span>
-                            <select
-                                className="border rounded px-2 py-1 text-sm"
-                                value={academicYear}
-                                onChange={(e) => setAcademicYear(e.target.value)}
-                            >
-                                <option value="2025-2026">2025-2026</option>
-                                <option value="2026-2027">2026-2027</option>
-                                <option value="2027-2028">2027-2028</option>
-                            </select>
-                        </div>
-                        <button className="flex items-center gap-1 text-sm bg-green-50 text-green-700 px-3 py-1.5 rounded hover:bg-green-100 border border-green-200">
-                            <FileSpreadsheet size={16} /> Excel
-                        </button>
-                    </div>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">
+                        Month wise cash ledger
+                    </h2>
+                    <p className="page-subtitle">Monthly allocation, spend and cash in hand</p>
                 </div>
+                <button className="btn btn-secondary w-full sm:w-auto">
+                    <FileSpreadsheet size={16} aria-hidden="true" /> Excel
+                </button>
+            </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                        <thead className="bg-gray-100">
-                            <tr>
-                                <th className="p-3 border font-semibold text-gray-700">Particulars</th>
-                                <th className="p-3 border font-semibold text-gray-700 text-right">Debit (Allocated)</th>
-                                <th className="p-3 border font-semibold text-gray-700 text-right">Credit (Spent)</th>
-                                <th className="p-3 border font-semibold text-gray-700 text-right">Cash in hand</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {activeLedgerData.length === 0 && !loading && (
-                                <tr>
-                                    <td colSpan={4} className="text-center p-6 text-gray-500">No data available for the selected branch and FY.</td>
-                                </tr>
-                            )}
-                            {loading && (
-                                <tr>
-                                    <td colSpan={4} className="text-center p-6 text-gray-500">Loading ledger data...</td>
-                                </tr>
-                            )}
-                            {activeLedgerData.map((row, idx) => (
-                                <tr key={idx} className={row.is_opening ? 'bg-blue-50 font-medium' : 'hover:bg-gray-50'}>
-                                    <td className="p-3 border">
-                                        {onMonthClick && !row.is_opening ? (
-                                            <button
-                                                className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
-                                                onClick={() => onMonthClick(row.particulars)}
-                                            >
-                                                {row.particulars}
-                                            </button>
-                                        ) : (
-                                            row.particulars
-                                        )}
-                                    </td>
-                                    <td className="p-3 border text-right text-emerald-600">
-                                        {row.debit > 0 ? `₹ ${row.debit.toFixed(2)}` : '-'}
-                                    </td>
-                                    <td className="p-3 border text-right text-rose-600">
-                                        {row.credit > 0 ? `₹ ${row.credit.toFixed(2)}` : '-'}
-                                    </td>
-                                    <td className={`p-3 border text-right font-semibold ${row.cash_in_hand < 0 ? 'text-red-600' : 'text-blue-700'}`}>
-                                        ₹ {row.cash_in_hand.toFixed(2)}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+            <div className="card card-body">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-xl">
+                    <div>
+                        <label className="label" htmlFor="month-ledger-branch">Branch</label>
+                        <select
+                            id="month-ledger-branch"
+                            className="select"
+                            value={selectedBranch}
+                            onChange={(e) => setSelectedBranch(e.target.value)}
+                        >
+                            {branches.map(b => <option key={b.id} value={b.id}>{b.branch_name}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="label" htmlFor="month-ledger-fy">FY</label>
+                        <select
+                            id="month-ledger-fy"
+                            className="select"
+                            value={academicYear}
+                            onChange={(e) => setAcademicYear(e.target.value)}
+                        >
+                            <option value="2025-2026">2025-2026</option>
+                            <option value="2026-2027">2026-2027</option>
+                            <option value="2027-2028">2027-2028</option>
+                        </select>
+                    </div>
                 </div>
+            </div>
+
+            <div className="table-wrap">
+                <table className="data-table">
+                    <thead>
+                        <tr>
+                            <th>Particulars</th>
+                            <th className="num">Debit (Allocated)</th>
+                            <th className="num">Credit (Spent)</th>
+                            <th className="num">Cash in hand</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {activeLedgerData.length === 0 && !loading && (
+                            <tr>
+                                <td colSpan={4}>
+                                    <EmptyState title="No data available for the selected branch and FY." className="!py-8" />
+                                </td>
+                            </tr>
+                        )}
+                        {loading && (
+                            <tr>
+                                <td colSpan={4}>
+                                    <LoadingState label="Loading ledger data..." className="!py-8" />
+                                </td>
+                            </tr>
+                        )}
+                        {activeLedgerData.map((row, idx) => (
+                            <tr key={idx} className={row.is_opening ? 'font-medium [&>td]:bg-primary-50' : ''}>
+                                <td className="whitespace-nowrap">
+                                    {onMonthClick && !row.is_opening ? (
+                                        <button
+                                            className="font-medium text-primary-700 hover:text-primary-800 hover:underline"
+                                            onClick={() => onMonthClick(row.particulars)}
+                                        >
+                                            {row.particulars}
+                                        </button>
+                                    ) : (
+                                        row.particulars
+                                    )}
+                                </td>
+                                <td className="num whitespace-nowrap text-accent-700">
+                                    {row.debit > 0 ? `₹ ${row.debit.toFixed(2)}` : '-'}
+                                </td>
+                                <td className="num whitespace-nowrap text-danger-600">
+                                    {row.credit > 0 ? `₹ ${row.credit.toFixed(2)}` : '-'}
+                                </td>
+                                <td className={`num whitespace-nowrap font-semibold ${row.cash_in_hand < 0 ? 'text-danger-600' : 'text-primary-700'}`}>
+                                    ₹ {row.cash_in_hand.toFixed(2)}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
             </div>
         </div>
     );

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
 import { Student } from '../types';
+import { EmptyState, LoadingState, confirmDialog, notify } from '../ui';
 
 interface PromoteStudentsProps {
     onBack?: () => void;
@@ -112,7 +113,7 @@ const PromoteStudents: React.FC<PromoteStudentsProps> = ({ onBack }) => {
             .then(res => setSourceStudents(res.data.students || []))
             .catch(err => {
                 console.error(err);
-                alert("Error fetching source students: " + (err.response?.data?.error || err.message));
+                notify("Error fetching source students: " + (err.response?.data?.error || err.message), 'error');
             })
             .finally(() => setLoadingSource(false));
     }, [sourceYear, sourceClass, sourceSection, sourceSearch]);
@@ -159,11 +160,11 @@ const PromoteStudents: React.FC<PromoteStudentsProps> = ({ onBack }) => {
     };
 
     const handleUpgrade = async () => {
-        if (selectedStudentIds.length === 0) return alert("Select students to upgrade");
-        if (!targetYear || !targetClass) return alert("Select Target Year and Class");
-        if (sourceYear === targetYear) return alert("Source and Target Year cannot be same");
+        if (selectedStudentIds.length === 0) { notify("Select students to upgrade", 'warning'); return; }
+        if (!targetYear || !targetClass) { notify("Select Target Year and Class", 'warning'); return; }
+        if (sourceYear === targetYear) { notify("Source and Target Year cannot be same", 'warning'); return; }
 
-        if (!confirm(`Promote ${selectedStudentIds.length} students to Class ${targetClass} (${targetYear})?`)) return;
+        if (!(await confirmDialog(`Promote ${selectedStudentIds.length} students to Class ${targetClass} (${targetYear})?`))) return;
 
         setProcessing(true);
         try {
@@ -173,7 +174,7 @@ const PromoteStudents: React.FC<PromoteStudentsProps> = ({ onBack }) => {
                 target_class: targetClass,
                 target_section: targetSection
             });
-            alert("Students Promoted Successfully!");
+            notify("Students Promoted Successfully!", 'success');
             // Refresh
             setSourceStudents(prev =>
                 prev.filter(s => s.student_id === undefined || !selectedStudentIds.includes(s.student_id))
@@ -190,70 +191,92 @@ const PromoteStudents: React.FC<PromoteStudentsProps> = ({ onBack }) => {
 
         } catch (error) {
             console.error(error);
-            alert("Failed to promote students Please Check If students are already in targeted class and Academic Year");
+            notify("Failed to promote students Please Check If students are already in targeted class and Academic Year", 'error');
         } finally {
             setProcessing(false);
         }
     };
 
     return (
-        <div className="p-4 bg-gray-100 min-h-screen">
-            <div className="flex justify-between items-center mb-4">
-                <h2 className="text-xl font-bold">Bulk Student Upgrade</h2>
-                {onBack && <button onClick={onBack} className="text-sm bg-gray-200 px-3 py-1 rounded">Back</button>}
+        <div className="space-y-4">
+            <div className="page-header mb-0 sm:mb-0">
+                <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-neutral-900">Bulk Student Upgrade</h2>
+                    <p className="page-subtitle">Select students in the source class, then promote them to the target year and class.</p>
+                </div>
+                {onBack && <button type="button" onClick={onBack} className="btn btn-secondary w-full sm:w-auto">Back</button>}
             </div>
 
-            <div className="flex gap-4 h-[80vh]">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] xl:items-start">
                 {/* ----------------- SOURCE PANEL ----------------- */}
-                <div className="flex-1 bg-white rounded shadow flex flex-col">
-                    <div className="p-3 border-b bg-indigo-50 rounded-t">
-                        <h3 className="font-semibold text-indigo-700">Source (Current State)</h3>
-                        <div className="flex gap-2 mt-2">
-                            <select value={sourceYear} onChange={e => setSourceYear(e.target.value)} className="border p-1 rounded text-sm w-1/3">
-                                {years.map(y => <option key={y} value={y}>{y}</option>)}
-                            </select>
-                            <select value={sourceClass} onChange={e => setSourceClass(e.target.value)} className="border p-1 rounded text-sm w-1/3">
-                                <option value="">Select Class</option>
-                                {classes.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                            </select>
-                            <select value={sourceSection} onChange={e => setSourceSection(e.target.value)} className="border p-1 rounded text-sm w-1/4">
-                                <option value="">All Sec</option>
-                                {sourceSections.map(section => <option key={section} value={section}>{section}</option>)}
-                            </select>
+                <div className="card flex min-w-0 flex-col overflow-hidden">
+                    <div className="space-y-3 border-b border-neutral-200 p-3 sm:p-4">
+                        <h3 className="section-title">Source (Current State)</h3>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div>
+                                <label htmlFor="promote-source-year" className="label">Academic year</label>
+                                <select id="promote-source-year" value={sourceYear} onChange={e => setSourceYear(e.target.value)} className="select">
+                                    {years.map(y => <option key={y} value={y}>{y}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="promote-source-class" className="label">Class</label>
+                                <select id="promote-source-class" value={sourceClass} onChange={e => setSourceClass(e.target.value)} className="select">
+                                    <option value="">Select Class</option>
+                                    {classes.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="promote-source-section" className="label">Section</label>
+                                <select id="promote-source-section" value={sourceSection} onChange={e => setSourceSection(e.target.value)} className="select">
+                                    <option value="">All Sec</option>
+                                    {sourceSections.map(section => <option key={section} value={section}>{section}</option>)}
+                                </select>
+                            </div>
                         </div>
                         <input
+                            aria-label="Search source students"
                             placeholder="Search Source Students..."
-                            className="w-full border p-1 rounded text-sm mt-2"
+                            className="input"
                             value={sourceSearch}
                             onChange={e => setSourceSearch(e.target.value)}
                         />
                     </div>
 
-                    <div className="flex-1 overflow-auto p-2">
-                        <h4 className="text-sm font-bold mb-2">{sourceStudents.length} Students Found</h4>
-                        <table className="w-full text-sm border-collapse">
+                    <div className="flex items-center justify-between gap-3 border-b border-neutral-200 bg-neutral-50 px-3 py-2 sm:px-4">
+                        <h4 className="text-sm font-semibold text-neutral-900">{sourceStudents.length} Students Found</h4>
+                        {/* Select-all for the phone card layout, where the table header is hidden */}
+                        <label className="flex items-center gap-2 text-sm text-neutral-700 sm:hidden">
+                            <input type="checkbox" onChange={handleSelectAll} checked={eligibleStudents.length > 0 && selectedStudentIds.length === eligibleStudents.length} />
+                            Select all
+                        </label>
+                    </div>
+
+                    <div className="max-h-[60vh] overflow-auto bg-neutral-50 p-2 sm:bg-white sm:p-0">
+                        <table className="data-table table-stack table-sticky">
                             <thead>
-                                <tr className="bg-gray-100 text-left">
-                                    <th className="p-2 border"><input type="checkbox" onChange={handleSelectAll} checked={eligibleStudents.length > 0 && selectedStudentIds.length === eligibleStudents.length} /></th>
-                                    <th className="p-2 border">Adm No</th>
-                                    <th className="p-2 border">Name</th>
-                                    <th className="p-2 border">Class</th>
-                                    <th className="p-2 border text-right">Total Due</th>
+                                <tr>
+                                    <th className="w-10"><input type="checkbox" aria-label="Select all eligible students" onChange={handleSelectAll} checked={eligibleStudents.length > 0 && selectedStudentIds.length === eligibleStudents.length} /></th>
+                                    <th>Adm No</th>
+                                    <th>Name</th>
+                                    <th>Class</th>
+                                    <th className="num">Total Due</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {loadingSource ? <tr><td colSpan={5} className="p-4 text-center">Loading...</td></tr> :
+                                {loadingSource ? <tr><td colSpan={5}><LoadingState className="py-6" /></td></tr> :
                                     sourceStudents.map((s) => {
                                         const hasDue = s.total_due && s.total_due > 0;
                                         return (
-                                            <tr key={s.student_id} className="hover:bg-indigo-50">
-                                                <td className="p-2 border">
+                                            <tr key={s.student_id}>
+                                                <td data-label="Select">
                                                     <input
                                                         type="checkbox"
+                                                        aria-label={`Select ${s.first_name || s.name} ${s.last_name || ''}`}
                                                         checked={s.student_id ? selectedStudentIds.includes(s.student_id) : false}
                                                         onChange={() => {
                                                             if (hasDue) {
-                                                                alert(`Cannot select student. Pending due: ₹${s.total_due}`);
+                                                                notify(`Cannot select student. Pending due: ₹${s.total_due}`, 'warning');
                                                                 return;
                                                             }
                                                             handleSelectOne(s.student_id);
@@ -262,10 +285,10 @@ const PromoteStudents: React.FC<PromoteStudentsProps> = ({ onBack }) => {
                                                         title={hasDue ? 'Clear dues to promote' : undefined}
                                                     />
                                                 </td>
-                                                <td className="p-2 border">{s.admNo}</td>
-                                                <td className="p-2 border">{s.first_name || s.name} {s.last_name || ''}</td>
-                                                <td className="p-2 border">{s.class} {s.section}</td>
-                                                <td className={`p-2 border text-right ${hasDue ? 'text-red-600 font-semibold' : 'text-green-600'}`}>
+                                                <td data-label="Adm No">{s.admNo}</td>
+                                                <td data-label="Name" className="font-medium">{s.first_name || s.name} {s.last_name || ''}</td>
+                                                <td data-label="Class">{s.class} {s.section}</td>
+                                                <td data-label="Total Due" className={`num ${hasDue ? 'text-danger-600 font-semibold' : 'text-accent-700'}`}>
                                                     ₹{s.total_due || 0}
                                                 </td>
                                             </tr>
@@ -277,61 +300,72 @@ const PromoteStudents: React.FC<PromoteStudentsProps> = ({ onBack }) => {
                 </div>
 
                 {/* ----------------- ACTION CENTER ----------------- */}
-                <div className="flex flex-col justify-center items-center gap-4 w-32">
+                <div className="flex flex-col items-stretch justify-center gap-2 xl:w-32 xl:self-center">
                     <button
+                        type="button"
                         onClick={handleUpgrade}
                         disabled={selectedStudentIds.length === 0 || processing}
-                        className={`px-4 py-8 rounded font-bold shadow-lg transform transition-all 
-                            ${selectedStudentIds.length > 0 && !processing ? 'bg-indigo-600 text-white hover:scale-105 hover:bg-indigo-700' : 'bg-gray-300 text-gray-500 cursor-not-allowed'}
-                        `}
+                        className="btn btn-primary btn-lg w-full"
                     >
                         {processing ? '...' : 'Upgrade >>'}
                     </button>
-                    <div className="text-xs text-center text-gray-500">
+                    <div className="text-xs text-center text-neutral-500" role="status">
                         {selectedStudentIds.length} Selected
                     </div>
                 </div>
 
                 {/* ----------------- TARGET PANEL ----------------- */}
-                <div className="flex-1 bg-white rounded shadow flex flex-col">
-                    <div className="p-3 border-b bg-green-50 rounded-t">
-                        <h3 className="font-semibold text-green-700">Target (Promote To)</h3>
-                        <div className="flex gap-2 mt-2">
-                            <select value={targetYear} onChange={e => setTargetYear(e.target.value)} className="border p-1 rounded text-sm w-1/2">
-                                {years.map(y => <option key={y} value={y}>{y}</option>)}
-                            </select>
-                            <select value={targetClass} onChange={e => setTargetClass(e.target.value)} className="border p-1 rounded text-sm w-1/3">
-                                <option value="">Select Class</option>
-                                {classes.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                            </select>
-                            <select value={targetSection} onChange={e => setTargetSection(e.target.value)} className="border p-1 rounded text-sm w-1/4">
-                                <option value="">All Sec</option>
-                                {targetSections.map(section => <option key={section} value={section}>{section}</option>)}
-                            </select>
+                <div className="card flex min-w-0 flex-col overflow-hidden">
+                    <div className="space-y-3 border-b border-neutral-200 p-3 sm:p-4">
+                        <h3 className="section-title">Target (Promote To)</h3>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div>
+                                <label htmlFor="promote-target-year" className="label">Academic year</label>
+                                <select id="promote-target-year" value={targetYear} onChange={e => setTargetYear(e.target.value)} className="select">
+                                    {years.map(y => <option key={y} value={y}>{y}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="promote-target-class" className="label">Class</label>
+                                <select id="promote-target-class" value={targetClass} onChange={e => setTargetClass(e.target.value)} className="select">
+                                    <option value="">Select Class</option>
+                                    {classes.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="promote-target-section" className="label">Section</label>
+                                <select id="promote-target-section" value={targetSection} onChange={e => setTargetSection(e.target.value)} className="select">
+                                    <option value="">All Sec</option>
+                                    {targetSections.map(section => <option key={section} value={section}>{section}</option>)}
+                                </select>
+                            </div>
                         </div>
                     </div>
 
-                    <div className="flex-1 overflow-auto p-2">
-                        <h4 className="text-sm font-bold mb-2">{targetStudents.length} Students Already in Target</h4>
-                        <table className="w-full text-sm border-collapse">
+                    <div className="border-b border-neutral-200 bg-neutral-50 px-3 py-2 sm:px-4">
+                        <h4 className="text-sm font-semibold text-neutral-900">{targetStudents.length} Students Already in Target</h4>
+                    </div>
+
+                    <div className="max-h-[60vh] overflow-auto">
+                        <table className="data-table table-sticky">
                             <thead>
-                                <tr className="bg-gray-100 text-left">
-                                    <th className="p-2 border">Adm No</th>
-                                    <th className="p-2 border">Name</th>
-                                    <th className="p-2 border">Status</th>
+                                <tr>
+                                    <th>Adm No</th>
+                                    <th>Name</th>
+                                    <th>Status</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {loadingTarget ? <tr><td colSpan={3} className="p-4 text-center">Loading...</td></tr> :
+                                {loadingTarget ? <tr><td colSpan={3}><LoadingState className="py-6" /></td></tr> :
                                     targetStudents.map((s) => (
                                         <tr key={s.student_id}>
-                                            <td className="p-2 border">{s.admNo}</td>
-                                            <td className="p-2 border">{s.first_name || s.name}</td>
-                                            <td className="p-2 border text-green-600">Promoted</td>
+                                            <td>{s.admNo}</td>
+                                            <td>{s.first_name || s.name}</td>
+                                            <td><span className="badge badge-success">Promoted</span></td>
                                         </tr>
                                     ))}
                                 {targetStudents.length === 0 && !loadingTarget && (
-                                    <tr><td colSpan={3} className="p-4 text-center text-red-400">No Records Found</td></tr>
+                                    <tr><td colSpan={3}><EmptyState className="py-6" title="No Records Found" /></td></tr>
                                 )}
                             </tbody>
                         </table>

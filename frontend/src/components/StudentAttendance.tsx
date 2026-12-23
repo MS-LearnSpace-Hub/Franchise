@@ -5,6 +5,7 @@ import { Student } from '../types';
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import api from '../api';
+import { notify, confirmDialog, EmptyState } from '../ui';
 
 const getNormalizedBranch = (): string => {
     const b = localStorage.getItem('currentBranch') || 'All';
@@ -31,27 +32,24 @@ interface AttendanceHeaderProps {
 
 const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({ activeTab, onTabChange, onAction, navigateTo }) => {
     const [openDropdown, setOpenDropdown] = useState<string | null>(null);
-    const buttonStyle = "px-3 py-1.5 text-sm border border-gray-300 bg-white text-gray-700 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-violet-500 font-medium transition-colors";
-    const activeButtonStyle = "px-3 py-1.5 text-sm border border-transparent bg-sky-600 text-white rounded-md font-medium shadow-sm";
-    const deleteActiveStyle = "px-3 py-1.5 text-sm border border-transparent bg-red-600 text-white rounded-md font-semibold shadow-sm";
-    const deleteButtonStyle = "px-3 py-1.5 text-sm border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 rounded-md font-semibold transition-colors";
-
     const Dropdown: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => {
         const isOpen = openDropdown === title;
         return (
             <div className="relative inline-block text-left">
                 <button
                     type="button"
-                    className={`${buttonStyle} flex items-center`}
+                    className="btn btn-secondary"
+                    aria-haspopup="menu"
+                    aria-expanded={isOpen}
                     onClick={() => setOpenDropdown(isOpen ? null : title)}
                     onBlur={() => setTimeout(() => setOpenDropdown(null), 200)}
                 >
                     {title}
-                    <ChevronDownIcon className="w-4 h-4 ml-1" />
+                    <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
                 {isOpen && (
-                    <div className="origin-top-right absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-10">
-                        <div className="py-1" role="menu" aria-orientation="vertical">
+                    <div className="menu absolute left-0 top-full mt-1.5 w-64 max-w-[calc(100vw-2rem)] sm:left-auto sm:right-0">
+                        <div role="menu" aria-orientation="vertical">
                             {children}
                         </div>
                     </div>
@@ -63,7 +61,7 @@ const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({ activeTab, onTabCha
     const DropdownItem: React.FC<{ children: React.ReactNode, action?: string }> = ({ children, action }) => (
         <a
             href="#"
-            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            className="menu-item"
             role="menuitem"
             onClick={(e) => {
                 e.preventDefault();
@@ -75,30 +73,37 @@ const AttendanceHeader: React.FC<AttendanceHeaderProps> = ({ activeTab, onTabCha
     );
 
     return (
-        <div className="bg-white p-3 border-b">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 className="text-lg font-semibold text-gray-700">
-                        STUDENT ATTENDANCE
-                        <span className="text-gray-400 mx-2">/</span>
-                        <span className="text-sm bg-gray-200 text-gray-600 font-medium px-2 py-1 rounded">Non Biometric</span>
-                    </h2>
+        <>
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h1 className="page-title">Student Attendance</h1>
+                    <p className="page-subtitle">
+                        <span className="badge badge-neutral">Non Biometric</span>
+                    </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <button className={buttonStyle} onClick={() => navigateTo?.('student-administration')}>Student Directory</button>
-                    <button className={activeTab === 'take' ? activeButtonStyle : buttonStyle} onClick={() => onTabChange('take')}>Take Attendance</button>
-                    <button className={activeTab === 'register' ? activeButtonStyle : buttonStyle} onClick={() => onTabChange('register')}>Register View</button>
-                    <button className={activeTab === 'delete' ? deleteActiveStyle : deleteButtonStyle} onClick={() => onTabChange('delete')}>
-                        Delete Attendance
-                    </button>
                     <Dropdown title="Reports">
                         <DropdownItem action="Absent Report">Absent Report</DropdownItem>
                         <DropdownItem action="SMS">Send SMS To All Present Students</DropdownItem>
                         <DropdownItem action="Month Report">Month Report</DropdownItem>
                     </Dropdown>
+                    <button type="button" className="btn btn-secondary" onClick={() => navigateTo?.('student-administration')}>Student Directory</button>
                 </div>
             </div>
-        </div>
+            <div className="tabs mb-4" role="tablist" aria-label="Attendance views">
+                <button type="button" role="tab" aria-selected={activeTab === 'take'} className="tab" onClick={() => onTabChange('take')}>Take Attendance</button>
+                <button type="button" role="tab" aria-selected={activeTab === 'register'} className="tab" onClick={() => onTabChange('register')}>Register View</button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'delete'}
+                    className={`tab ${activeTab === 'delete' ? '!border-danger-600 !text-danger-700' : 'text-danger-600 hover:text-danger-700'}`}
+                    onClick={() => onTabChange('delete')}
+                >
+                    Delete Attendance
+                </button>
+            </div>
+        </>
     );
 };
 
@@ -151,7 +156,7 @@ const TakeAttendanceForm: React.FC = () => {
 
     const handleGetStudents = async () => {
         if (!selectedClass) {
-            alert("Please select a class");
+            notify("Please select a class", 'warning');
             return;
         }
         setLoading(true);
@@ -209,7 +214,7 @@ const TakeAttendanceForm: React.FC = () => {
 
         } catch (error) {
             console.error("Error fetching students:", error);
-            alert("Failed to fetch students");
+            notify("Failed to fetch students", 'error');
         } finally {
             setLoading(false);
         }
@@ -234,7 +239,7 @@ const TakeAttendanceForm: React.FC = () => {
 
     const handleDeleteDateAttendance = async () => {
         if (!selectedClass || !attendanceDate) return;
-        if (!window.confirm(`Are you sure you want to delete ALL attendance records for Class ${selectedClass}${selectedSection ? ` (Section ${selectedSection})` : ''} on ${attendanceDate}?\nThis will remove attendance for all students on this date.`)) {
+        if (!(await confirmDialog(`Are you sure you want to delete ALL attendance records for Class ${selectedClass}${selectedSection ? ` (Section ${selectedSection})` : ''} on ${attendanceDate}?\nThis will remove attendance for all students on this date.`))) {
             return;
         }
         setLoading(true);
@@ -248,11 +253,11 @@ const TakeAttendanceForm: React.FC = () => {
                     academic_year: academicYear
                 }
             });
-            alert(res.data?.message || "Attendance deleted successfully for this date.");
+            notify(res.data?.message || "Attendance deleted successfully for this date.");
             handleGetStudents();
         } catch (error: any) {
             console.error("Delete attendance error", error);
-            alert(`Failed to delete attendance: ${error.response?.data?.error || error.message}`);
+            notify(`Failed to delete attendance: ${error.response?.data?.error || error.message}`, 'error');
         } finally {
             setLoading(false);
         }
@@ -306,102 +311,106 @@ const TakeAttendanceForm: React.FC = () => {
             };
 
             await api.post('/attendance', payload);
-            alert("Attendance saved successfully!");
+            notify("Attendance saved successfully!", 'success');
             handleGetStudents();
         } catch (error) {
             console.error("Error saving attendance:", error);
-            alert("Failed to save attendance");
+            notify("Failed to save attendance", 'error');
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="p-4">
-            <div className="bg-white rounded-lg shadow-md border">
-                <div className="bg-sky-600 text-white font-semibold p-3 rounded-t-lg">
-                    TAKE ATTENDANCE
-                </div>
-                <div className="p-4 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Attendance Date</label>
-                            <input
-                                type="date"
-                                value={attendanceDate}
-                                onChange={(e) => setAttendanceDate(e.target.value)}
-                                max={new Date().toISOString().split('T')[0]}
-                                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Class</label>
-                            <select
-                                value={selectedClass}
-                                onChange={e => setSelectedClass(e.target.value)}
-                                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                            >
-                                <option value="">--Select Class--</option>
-                                {classOptions.map(c => (
-                                    <option key={c.id} value={c.class_name}>{c.class_name}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Section</label>
-                            <select
-                                value={selectedSection}
-                                onChange={e => setSelectedSection(e.target.value)}
-                                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-violet-500 focus:border-violet-500 text-sm"
-                            >
-                                <option value="">--All Sections--</option>
-                                {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
-                            </select>
-                        </div>
-                        <button onClick={handleGetStudents} disabled={loading} className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 text-sm disabled:bg-gray-400">
-                            {loading ? 'Loading...' : 'Get Students'}
-                        </button>
+        <section className="card">
+            <header className="card-header">
+                <h2 className="section-title">Take Attendance</h2>
+            </header>
+            <div className="card-body space-y-4">
+                <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <label htmlFor="att-take-date" className="label">Attendance Date</label>
+                        <input
+                            id="att-take-date"
+                            type="date"
+                            value={attendanceDate}
+                            onChange={(e) => setAttendanceDate(e.target.value)}
+                            max={new Date().toISOString().split('T')[0]}
+                            className="input"
+                        />
                     </div>
+                    <div>
+                        <label htmlFor="att-take-class" className="label">Class</label>
+                        <select
+                            id="att-take-class"
+                            value={selectedClass}
+                            onChange={e => setSelectedClass(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">--Select Class--</option>
+                            {classOptions.map(c => (
+                                <option key={c.id} value={c.class_name}>{c.class_name}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="att-take-section" className="label">Section</label>
+                        <select
+                            id="att-take-section"
+                            value={selectedSection}
+                            onChange={e => setSelectedSection(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">--All Sections--</option>
+                            {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
+                        </select>
+                    </div>
+                    <button type="button" onClick={handleGetStudents} disabled={loading} className="btn btn-primary w-full">
+                        {loading ? 'Loading...' : 'Get Students'}
+                    </button>
+                </div>
 
-                    {dateBlocked.blocked && (
-                        <div className="mt-4 p-4 bg-red-50 border border-red-300 rounded-lg flex items-center gap-3">
-                            <span className="text-red-600 text-2xl">🚫</span>
-                            <div>
-                                <p className="font-semibold text-red-700">Attendance Blocked</p>
-                                <p className="text-red-600 text-sm">{dateBlocked.reason} — Attendance cannot be taken on this date.</p>
-                            </div>
+                {dateBlocked.blocked && (
+                    <div className="alert alert-danger" role="alert">
+                        <span className="text-xl leading-none" aria-hidden="true">🚫</span>
+                        <div className="min-w-0">
+                            <p className="font-semibold">Attendance Blocked</p>
+                            <p>{dateBlocked.reason} — Attendance cannot be taken on this date.</p>
                         </div>
-                    )}
+                    </div>
+                )}
 
-                    {students.length > 0 && (
-                        <div className="overflow-x-auto border rounded-lg">
-                            <div className="p-2 bg-gray-50 border-b flex flex-wrap items-center gap-2">
-                                <button onClick={() => markAll('Present')} className="text-xs bg-green-100 text-green-700 px-2.5 py-1 rounded border border-green-200 hover:bg-green-200 font-medium">Mark All Present</button>
-                                <button onClick={() => markAll('Absent')} className="text-xs bg-red-100 text-red-700 px-2.5 py-1 rounded border border-red-200 hover:bg-red-200 font-medium">Mark All Absent</button>
-                                <button onClick={() => markAll('')} className="text-xs bg-gray-100 text-gray-700 px-2.5 py-1 rounded border border-gray-200 hover:bg-gray-200 font-medium">Clear All</button>
-                                {isUpdateMode && (
-                                    <button
-                                        onClick={handleDeleteDateAttendance}
-                                        disabled={loading}
-                                        className="text-xs bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded font-semibold ml-auto transition-colors shadow-sm"
-                                    >
-                                        Delete Attendance for {attendanceDate}
-                                    </button>
-                                )}
-                            </div>
-                            <table className="min-w-full divide-y divide-gray-200 text-m">
-                                <thead className="bg-gray-50">
+                {students.length > 0 && (
+                    <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" onClick={() => markAll('Present')} className="btn btn-sm btn-secondary text-accent-700">Mark All Present</button>
+                            <button type="button" onClick={() => markAll('Absent')} className="btn btn-sm btn-danger-outline">Mark All Absent</button>
+                            <button type="button" onClick={() => markAll('')} className="btn btn-sm btn-ghost">Clear All</button>
+                            {isUpdateMode && (
+                                <button
+                                    type="button"
+                                    onClick={handleDeleteDateAttendance}
+                                    disabled={loading}
+                                    className="btn btn-sm btn-danger w-full sm:ml-auto sm:w-auto"
+                                >
+                                    Delete Attendance for {attendanceDate}
+                                </button>
+                            )}
+                        </div>
+                        <div className="table-wrap">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
                                         {/* <th className="px-4 py-2 w-8"></th> */}
-                                        <th className="px-4 py-2 text-left font-medium text-gray-500">Roll No.</th>
-                                        <th className="px-4 py-2 text-left font-medium text-gray-500">Adm No.</th>
-                                        <th className="px-4 py-2 text-left font-medium text-gray-500">Student Name</th>
-                                        <th className="px-4 py-2 text-left font-medium text-gray-500">Father Name</th>
-                                        <th className="px-4 py-2 text-left font-medium text-gray-500">Phone</th>
-                                        <th className="px-4 py-2 text-left font-medium text-gray-500">Status</th>
+                                        <th>Roll No.</th>
+                                        <th>Adm No.</th>
+                                        <th>Student Name</th>
+                                        <th>Father Name</th>
+                                        <th>Phone</th>
+                                        <th>Status</th>
                                     </tr>
                                 </thead>
-                                <tbody className="bg-white divide-y divide-gray-200">
+                                <tbody>
                                     {students.map(student => (
                                         <tr key={student.student_id}>
                                             {/* <td className="px-4 py-2">
@@ -416,31 +425,36 @@ const TakeAttendanceForm: React.FC = () => {
                                                     <span className="block w-4" />
                                                 )}
                                             </td> */}
-                                            <td className="px-4 py-2 whitespace-nowrap">{student.rollNo}</td>
-                                            <td className="px-4 py-2 whitespace-nowrap">{student.admNo}</td>
-                                            <td className="px-4 py-2 whitespace-nowrap font-medium text-gray-900">{student.name}</td>
-                                            <td className="px-4 py-2 whitespace-nowrap text-gray-500">{student.father}</td>
-                                            <td className="px-4 py-2 whitespace-nowrap text-gray-500">{student.smsNo || student.fatherMobile}</td>
-                                            <td className="px-4 py-2 whitespace-nowrap">
-                                                <div className="flex items-center space-x-5">
+                                            <td data-label="Roll No." className="sm:whitespace-nowrap">{student.rollNo}</td>
+                                            <td data-label="Adm No." className="sm:whitespace-nowrap">{student.admNo}</td>
+                                            <td data-label="Student Name" data-primary className="font-medium text-neutral-900 sm:whitespace-nowrap">{student.name}</td>
+                                            <td data-label="Father Name" className="text-neutral-500 sm:whitespace-nowrap">{student.father}</td>
+                                            <td data-label="Phone" className="text-neutral-500 sm:whitespace-nowrap">{student.smsNo || student.fatherMobile}</td>
+                                            <td data-label="Status" className="sm:whitespace-nowrap">
+                                                <div className="flex items-center gap-2" role="radiogroup" aria-label={`Attendance status for ${student.name}`}>
                                                     {[
                                                         { val: 'Present', label: 'P', color: 'green' },
                                                         { val: 'Absent', label: 'A', color: 'red' },
                                                     ].map(opt => {
-                                                        const colorMap: { [key: string]: { text: string; ring: string; label: string } } = {
-                                                            green: { text: 'text-green-600', ring: 'focus:ring-green-500', label: 'text-green-700' },
-                                                            red: { text: 'text-red-600', ring: 'focus:ring-red-500', label: 'text-red-700' },
+                                                        const colorMap: { [key: string]: { text: string; ring: string; label: string; selected: string } } = {
+                                                            green: { text: 'text-green-600', ring: 'focus:ring-green-500', label: 'text-green-700', selected: 'border-accent-300 bg-accent-50' },
+                                                            red: { text: 'text-red-600', ring: 'focus:ring-red-500', label: 'text-red-700', selected: 'border-danger-300 bg-danger-50' },
                                                         };
                                                         const classes = colorMap[opt.color];
                                                         return (
-                                                            <label key={opt.val} className="flex items-center cursor-pointer">
+                                                            <label
+                                                                key={opt.val}
+                                                                title={opt.val}
+                                                                className={`inline-flex h-10 min-w-[3.5rem] cursor-pointer items-center justify-center gap-1.5 rounded-md border px-3 ${attendance[student.student_id!] === opt.val ? classes.selected : 'border-neutral-200 bg-white'}`}
+                                                            >
                                                                 <input
                                                                     type="radio"
                                                                     name={`status-${student.student_id}`}
+                                                                    aria-label={opt.val}
                                                                     checked={attendance[student.student_id!] === opt.val}
                                                                     onChange={() => {
                                                                         if ((student as any).is_locked) {
-                                                                            alert("This student record is locked for this academic year.");
+                                                                            notify("This student record is locked for this academic year.", 'warning');
                                                                         } else {
                                                                             handleStatusChange(student.student_id!, opt.val);
                                                                         }
@@ -449,7 +463,7 @@ const TakeAttendanceForm: React.FC = () => {
                                                                     className={`h-5 w-5 ${classes.text} border-gray-300 ${classes.ring} ${(student as any).is_locked ? 'cursor-not-allowed opacity-50' : ''}`}
                                                                     title={(student as any).is_locked ? 'Record locked (Promoted)' : ''}
                                                                 />
-                                                                <span className={`ml-1 ${classes.label} font-medium`}>{opt.label}</span>
+                                                                <span className={`${classes.label} font-semibold`}>{opt.label}</span>
                                                             </label>
                                                         );
                                                     })}
@@ -459,30 +473,29 @@ const TakeAttendanceForm: React.FC = () => {
                                     ))}
                                 </tbody>
                             </table>
-                            <div className="p-4 bg-gray-50 border-t flex justify-end">
-                                <div className="flex flex-col items-end gap-1">
-                                    <button
-                                        onClick={handleSave}
-                                        disabled={loading}
-                                        className={`${isUpdateMode ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700"} text-white px-6 py-2 rounded-md text-sm font-semibold disabled:bg-gray-400`}
-                                    >
-                                        {loading
-                                            ? (isUpdateMode ? "Updating..." : "Saving...")
-                                            : (isUpdateMode ? `Update Attendance (Updates: ${updateCount})` : "Save Attendance")
-                                        }
-                                    </button>
-                                    {isUpdateMode && lastModified && (
-                                        <div className="text-xs text-gray-500">
-                                            Last Modified: {new Date(lastModified).toLocaleString()}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
                         </div>
-                    )}
-                </div>
+                        <div className="flex flex-col items-stretch gap-1 sm:items-end">
+                            <button
+                                type="button"
+                                onClick={handleSave}
+                                disabled={loading}
+                                className={`btn ${isUpdateMode ? "btn-primary" : "btn-success"} w-full sm:w-auto`}
+                            >
+                                {loading
+                                    ? (isUpdateMode ? "Updating..." : "Saving...")
+                                    : (isUpdateMode ? `Update Attendance (Updates: ${updateCount})` : "Save Attendance")
+                                }
+                            </button>
+                            {isUpdateMode && lastModified && (
+                                <div className="text-xs text-neutral-500 sm:text-right">
+                                    Last Modified: {new Date(lastModified).toLocaleString()}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
             </div>
-        </div>
+        </section>
     )
 };
 
@@ -528,7 +541,7 @@ const RegisterViewTab: React.FC = () => {
 
     const handleGetReport = async () => {
         if (!selectedClass) {
-            alert("Please select a class");
+            notify("Please select a class", 'warning');
             return;
         }
         setLoading(true);
@@ -561,7 +574,7 @@ const RegisterViewTab: React.FC = () => {
             }
         } catch (error) {
             console.error("Error fetching report:", error);
-            alert("Failed to fetch report");
+            notify("Failed to fetch report", 'error');
         } finally {
             setLoading(false);
         }
@@ -681,7 +694,7 @@ const RegisterViewTab: React.FC = () => {
 
     const handleDeleteStudentMonth = async (student: any) => {
         const monthName = new Date(0, selectedMonth - 1).toLocaleString('default', { month: 'long' });
-        if (!window.confirm(`Are you sure you want to delete ALL attendance records for ${student.name} (${student.admNo || ''}) for ${monthName} ${selectedYear}?\n\nThis will remove their attendance for this entire month.`)) {
+        if (!(await confirmDialog(`Are you sure you want to delete ALL attendance records for ${student.name} (${student.admNo || ''}) for ${monthName} ${selectedYear}?\n\nThis will remove their attendance for this entire month.`))) {
             return;
         }
         setLoading(true);
@@ -693,187 +706,190 @@ const RegisterViewTab: React.FC = () => {
                     year: selectedYear
                 }
             });
-            alert(res.data?.message || `Attendance deleted for ${student.name} for ${monthName}.`);
+            notify(res.data?.message || `Attendance deleted for ${student.name} for ${monthName}.`);
             handleGetReport();
         } catch (error: any) {
             console.error("Failed to delete month attendance", error);
-            alert(`Failed to delete attendance: ${error.response?.data?.error || error.message}`);
+            notify(`Failed to delete attendance: ${error.response?.data?.error || error.message}`, 'error');
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="p-4">
-            <div className="bg-white rounded-lg shadow-md border">
-                <div className="bg-sky-600 text-white font-semibold p-3 rounded-t-lg">
-                    ATTENDANCE REGISTER
-                </div>
-                <div className="p-4 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Class</label>
-                            <select value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                                <option value="">--Select Class--</option>
-                                {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Section</label>
-                            <select value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                                <option value="">--All Sections--</option>
-                                {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Month</label>
-                            <select value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                                {Array.from({ length: 12 }, (_, i) => i + 1)
-                                    .filter(m => {
-                                        const now = new Date();
-                                        if (selectedYear > now.getFullYear()) return false;
-                                        if (selectedYear === now.getFullYear() && m > (now.getMonth() + 1)) return false;
-                                        return true;
-                                    })
-                                    .map(m => (
-                                        <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
-                                    ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Year</label>
-                            <input
-                                type="number"
-                                value={selectedYear}
-                                max={new Date().getFullYear()}
-                                onChange={e => setSelectedYear(parseInt(e.target.value))}
-                                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
-                            />
-                        </div>
-                        <button onClick={handleGetReport} disabled={loading} className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 text-sm disabled:bg-gray-400">
-                            {loading ? 'Loading...' : 'Get Register'}
-                        </button>
-
+        <section className="card">
+            <header className="card-header">
+                <h2 className="section-title">Attendance Register</h2>
+                {reportData && (
+                    <button type="button" onClick={handleExportExcel} disabled={!reportData} className="btn btn-secondary btn-sm w-full sm:w-auto">
+                        Export Excel
+                    </button>
+                )}
+            </header>
+            <div className="card-body space-y-4">
+                <div className="grid grid-cols-2 items-end gap-4 lg:grid-cols-5">
+                    <div>
+                        <label htmlFor="att-reg-class" className="label">Class</label>
+                        <select id="att-reg-class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="select">
+                            <option value="">--Select Class--</option>
+                            {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                        </select>
                     </div>
+                    <div>
+                        <label htmlFor="att-reg-section" className="label">Section</label>
+                        <select id="att-reg-section" value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="select">
+                            <option value="">--All Sections--</option>
+                            {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="att-reg-month" className="label">Month</label>
+                        <select id="att-reg-month" value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="select">
+                            {Array.from({ length: 12 }, (_, i) => i + 1)
+                                .filter(m => {
+                                    const now = new Date();
+                                    if (selectedYear > now.getFullYear()) return false;
+                                    if (selectedYear === now.getFullYear() && m > (now.getMonth() + 1)) return false;
+                                    return true;
+                                })
+                                .map(m => (
+                                    <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
+                                ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="att-reg-year" className="label">Year</label>
+                        <input
+                            id="att-reg-year"
+                            type="number"
+                            inputMode="numeric"
+                            value={selectedYear}
+                            max={new Date().getFullYear()}
+                            onChange={e => setSelectedYear(parseInt(e.target.value))}
+                            className="input"
+                        />
+                    </div>
+                    <button type="button" onClick={handleGetReport} disabled={loading} className="btn btn-primary col-span-2 w-full lg:col-span-1">
+                        {loading ? 'Loading...' : 'Get Register'}
+                    </button>
 
-                    {reportData && (
-                        <div className="overflow-x-auto border rounded-lg mt-4">
-                            <table className="min-w-full divide-y divide-gray-200 text-xs">
-                                <thead className="bg-gray-50">
-                                    <tr>
-                                        <th className="px-2 py-2 text-left font-medium text-gray-500 sticky left-0 bg-gray-50 z-10 w-48">Student</th>
-                                        <th className="px-2 py-2 text-center font-medium text-gray-500 bg-gray-50 border-1 border-gray-100">Roll No</th>
-                                        {daysArray.map(d => {
-                                            const date = new Date(selectedYear, selectedMonth - 1, d);
-                                            const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-                                            const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                                            const isBlocked = !!blockedDates[dateStr];
-                                            return (
-                                                <th key={d} className={`px-1 py-2 text-center font-medium w-8 border-l border-gray-100 ${isBlocked ? 'bg-gray-300 text-gray-600' : 'text-gray-500'}`}
-                                                    title={isBlocked ? blockedDates[dateStr] : undefined}
-                                                >
-                                                    <div className="flex flex-col items-center justify-center leading-tight">
-                                                        <span>{d}</span>
-                                                        <span className="text-[10px] font-normal">{isBlocked ? 'H' : dayName}</span>
-                                                    </div>
+                </div>
 
-                                                </th>
-
-                                            );
-                                        })}
-                                        <th className="px-2 py-2 text-center font-medium text-gray-700 bg-blue-50 border-l border-blue-100">Present</th>
-                                        <th className="px-2 py-2 text-center font-medium text-gray-700 bg-blue-50">Absent</th>
-                                        <th className="px-2 py-2 text-center font-medium text-gray-700 bg-blue-50">Total Working Days</th>
-                                        <th className="px-2 py-2 text-center font-medium text-gray-700 bg-blue-50">Attendance %</th>
-                                        <th className="px-2 py-2 text-center font-medium text-red-700 bg-red-50 border-l border-red-100">Action</th>
-                                    </tr>
-
-                                </thead>
-
-                                <tbody className="bg-white divide-y divide-gray-200">
-                                    {reportData.students.map((student: any) => {
-                                        const studentAttendance = reportData.attendance[student.student_id] || {};
-
-                                        // Calculate Stats
-                                        let presentCount = 0;
-                                        let absentCount = 0;
-
-                                        daysArray.forEach(d => {
-                                            const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                                            if (blockedDates[dateStr]) return; // Skip blocked dates
-                                            const status = studentAttendance[dateStr];
-                                            if (status === 'Present') presentCount++;
-                                            if (status === 'Absent') absentCount++;
-                                        });
-
-                                        const blockedCount = Object.keys(blockedDates).filter(dateStr => {
-                                            const [year, month] = dateStr.split('-').map(Number);
-                                            return year === selectedYear && month === selectedMonth;
-                                        }).length;
-                                        const workingDays = daysInMonth - blockedCount;
-                                        const percentage = workingDays > 0 ? ((presentCount / workingDays) * 100).toFixed(1) : '0.0';
-
+                {reportData && (
+                    <div className="table-wrap max-h-[70vh]">
+                        <table className="data-table table-sticky table-compact text-xs">
+                            <thead>
+                                <tr>
+                                    <th className="left-0 !z-20 shadow-[1px_0_0_0_rgba(0,0,0,0.1)]">Student</th>
+                                    <th className="!text-center">Roll No</th>
+                                    {daysArray.map(d => {
+                                        const date = new Date(selectedYear, selectedMonth - 1, d);
+                                        const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+                                        const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                                        const isBlocked = !!blockedDates[dateStr];
                                         return (
-                                            <tr key={student.student_id} className="hover:bg-gray-50 transition-colors">
-                                                <td className="px-2 py-1 whitespace-nowrap font-medium text-gray-900 sticky left-0 bg-white z-10 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
-                                                    <div>{student.name}</div>
-                                                    <div className="text-[10px] text-gray-500">{student.admNo}</div>
-                                                </td>
-                                                <td className="px-2 py-1 text-center font-medium text-gray-700 bg-white border-l border-gray-100">
-                                                    {student.rollNo || "-"}
-                                                </td>
+                                            <th key={d} className={`!px-1 !text-center min-w-[2rem] border-l border-neutral-100 ${isBlocked ? '!bg-neutral-300 !text-neutral-600' : ''}`}
+                                                title={isBlocked ? blockedDates[dateStr] : undefined}
+                                            >
+                                                <div className="flex flex-col items-center justify-center leading-tight">
+                                                    <span>{d}</span>
+                                                    <span className="text-[11px] font-normal normal-case tracking-normal">{isBlocked ? 'H' : dayName}</span>
+                                                </div>
 
-                                                {daysArray.map(d => {
-                                                    const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                                                    const isBlocked = !!blockedDates[dateStr];
-
-                                                    if (isBlocked) {
-                                                        return (
-                                                            <td key={d} className="px-1 py-1 text-center border-l border-gray-100 bg-gray-200 text-gray-500"
-                                                                title={blockedDates[dateStr]}
-                                                            >
-                                                                H
-                                                            </td>
-                                                        );
-                                                    }
-
-                                                    const status = studentAttendance[dateStr];
-                                                    return (
-                                                        <td key={d} className={`px-1 py-1 text-center border-l border-gray-100 ${getStatusColor(status)}`}>
-                                                            {getStatusShort(status)}
-                                                        </td>
-                                                    );
-                                                })}
-
-                                                <td className="px-2 py-1 text-center font-bold text-green-700 bg-blue-50 border-l border-blue-100">{presentCount}</td>
-                                                <td className="px-2 py-1 text-center font-bold text-red-700 bg-blue-50">{absentCount}</td>
-                                                <td className="px-2 py-1 text-center font-semibold text-gray-700 bg-blue-50">{workingDays}</td>
-                                                <td className="px-2 py-1 text-center font-bold text-blue-700 bg-blue-50">{percentage}%</td>
-                                                <td className="px-2 py-1 text-center bg-white border-l border-gray-100">
-                                                    <button
-                                                        onClick={() => handleDeleteStudentMonth(student)}
-                                                        title={`Delete all attendance for ${student.name} in ${new Date(0, selectedMonth - 1).toLocaleString('default', { month: 'long' })}`}
-                                                        className="text-[11px] bg-red-50 hover:bg-red-100 text-red-600 hover:text-red-800 border border-red-200 px-2 py-0.5 rounded font-medium transition-colors"
-                                                    >
-                                                        Clear Month
-                                                    </button>
-                                                </td>
-                                            </tr>
+                                            </th>
 
                                         );
-
                                     })}
+                                    <th className="!text-center !bg-primary-50 border-l border-primary-100">Present</th>
+                                    <th className="!text-center !bg-primary-50">Absent</th>
+                                    <th className="!text-center !bg-primary-50">Total Working Days</th>
+                                    <th className="!text-center !bg-primary-50">Attendance %</th>
+                                    <th className="!text-center !bg-danger-50 !text-danger-700 border-l border-danger-100">Action</th>
+                                </tr>
 
-                                </tbody>
-                            </table>
-                            <div className="right p-2 mt-2">
-                                <button onClick={handleExportExcel} disabled={!reportData} className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 text-sm disabled:bg-gray-400">
-                                    Export Excel</button> </div>
-                        </div>
-                    )}
-                </div>
+                            </thead>
+
+                            <tbody>
+                                {reportData.students.map((student: any) => {
+                                    const studentAttendance = reportData.attendance[student.student_id] || {};
+
+                                    // Calculate Stats
+                                    let presentCount = 0;
+                                    let absentCount = 0;
+
+                                    daysArray.forEach(d => {
+                                        const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                                        if (blockedDates[dateStr]) return; // Skip blocked dates
+                                        const status = studentAttendance[dateStr];
+                                        if (status === 'Present') presentCount++;
+                                        if (status === 'Absent') absentCount++;
+                                    });
+
+                                    const blockedCount = Object.keys(blockedDates).filter(dateStr => {
+                                        const [year, month] = dateStr.split('-').map(Number);
+                                        return year === selectedYear && month === selectedMonth;
+                                    }).length;
+                                    const workingDays = daysInMonth - blockedCount;
+                                    const percentage = workingDays > 0 ? ((presentCount / workingDays) * 100).toFixed(1) : '0.0';
+
+                                    return (
+                                        <tr key={student.student_id}>
+                                            <td className="sticky left-0 z-[5] max-w-[9rem] bg-white font-medium text-neutral-900 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] sm:max-w-none sm:whitespace-nowrap">
+                                                <div>{student.name}</div>
+                                                <div className="text-[11px] font-normal text-neutral-500">{student.admNo}</div>
+                                            </td>
+                                            <td className="text-center font-medium text-neutral-700">
+                                                {student.rollNo || "-"}
+                                            </td>
+
+                                            {daysArray.map(d => {
+                                                const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                                                const isBlocked = !!blockedDates[dateStr];
+
+                                                if (isBlocked) {
+                                                    return (
+                                                        <td key={d} className="!px-1 text-center border-l border-neutral-100 bg-neutral-200 text-neutral-500"
+                                                            title={blockedDates[dateStr]}
+                                                        >
+                                                            H
+                                                        </td>
+                                                    );
+                                                }
+
+                                                const status = studentAttendance[dateStr];
+                                                return (
+                                                    <td key={d} className={`!px-1 text-center border-l border-neutral-100 ${getStatusColor(status)}`}>
+                                                        {getStatusShort(status)}
+                                                    </td>
+                                                );
+                                            })}
+
+                                            <td className="text-center font-bold tabular-nums text-accent-700 bg-primary-50 border-l border-primary-100">{presentCount}</td>
+                                            <td className="text-center font-bold tabular-nums text-danger-700 bg-primary-50">{absentCount}</td>
+                                            <td className="text-center font-semibold tabular-nums text-neutral-700 bg-primary-50">{workingDays}</td>
+                                            <td className="text-center font-bold tabular-nums text-primary-700 bg-primary-50">{percentage}%</td>
+                                            <td className="text-center border-l border-neutral-100">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteStudentMonth(student)}
+                                                    title={`Delete all attendance for ${student.name} in ${new Date(0, selectedMonth - 1).toLocaleString('default', { month: 'long' })}`}
+                                                    className="btn btn-sm btn-danger-outline"
+                                                >
+                                                    Clear Month
+                                                </button>
+                                            </td>
+                                        </tr>
+
+                                    );
+
+                                })}
+
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
-        </div >
+        </section>
     );
 };
 
@@ -922,7 +938,7 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
 
     const handleGetStudents = async () => {
         if (!selectedClass) {
-            alert("Please select a class");
+            notify("Please select a class", 'warning');
             return;
         }
         setLoading(true);
@@ -971,7 +987,7 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
 
         } catch (error) {
             console.error("Error fetching data:", error);
-            alert("Failed to fetch data");
+            notify("Failed to fetch data", 'error');
         } finally {
             setLoading(false);
         }
@@ -985,7 +1001,7 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
 
         // Block toggling on holiday/weekoff dates
         if (blockedDates[dateStr]) {
-            alert(`Cannot mark attendance: ${blockedDates[dateStr]}`);
+            notify(`Cannot mark attendance: ${blockedDates[dateStr]}`, 'warning');
             return;
         }
 
@@ -1006,7 +1022,7 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
 
     const handleClearStudentMonth = async (student: any) => {
         const monthName = new Date(0, selectedMonth - 1).toLocaleString('default', { month: 'long' });
-        if (!window.confirm(`Are you sure you want to delete ALL attendance records for ${student.name} (${student.admNo || ''}) for ${monthName} ${selectedYear}?\n\nThis will remove their attendance records for this entire month.`)) {
+        if (!(await confirmDialog(`Are you sure you want to delete ALL attendance records for ${student.name} (${student.admNo || ''}) for ${monthName} ${selectedYear}?\n\nThis will remove their attendance records for this entire month.`))) {
             return;
         }
         setSaving(true);
@@ -1018,24 +1034,24 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
                     year: selectedYear
                 }
             });
-            alert(res.data?.message || `Attendance deleted for ${student.name}.`);
+            notify(res.data?.message || `Attendance deleted for ${student.name}.`);
             handleGetStudents();
         } catch (error: any) {
             console.error("Failed to clear student month", error);
-            alert(`Failed to delete attendance: ${error.response?.data?.error || error.message}`);
+            notify(`Failed to delete attendance: ${error.response?.data?.error || error.message}`, 'error');
         } finally {
             setSaving(false);
         }
     };
 
-    const handleReset = () => {
-        if (window.confirm("Are you sure you want to discard all unsaved changes?")) {
+    const handleReset = async () => {
+        if (await confirmDialog("Are you sure you want to discard all unsaved changes?")) {
             setAttendanceData({ ...originalData });
         }
     };
 
     const handleDownloadTemplate = async () => {
-        if (!selectedClass) return alert("Select a class first");
+        if (!selectedClass) { notify("Select a class first", 'warning'); return; }
 
         try {
             const globalBranch = getNormalizedBranch();
@@ -1067,7 +1083,7 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
 
         } catch (error) {
             console.error("Download failed", error);
-            alert("Failed to download template");
+            notify("Failed to download template", 'error');
         }
     };
 
@@ -1085,11 +1101,11 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
             await api.post('/attendance/upload', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
-            alert("Upload Successful!");
+            notify("Upload Successful!", 'success');
             handleGetStudents(); // Refresh data
         } catch (error: any) {
             console.error("Upload failed", error);
-            alert(`Upload failed: ${error.response?.data?.error || error.message}`);
+            notify(`Upload failed: ${error.response?.data?.error || error.message}`, 'error');
         } finally {
             setLoading(false);
             // Reset input
@@ -1129,7 +1145,7 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
 
             // Fallback: If attendanceList is empty, do nothing
             if (attendanceList.length === 0) {
-                alert("No changes allowed to save.");
+                notify("No changes allowed to save.");
                 setSaving(false);
                 return;
             }
@@ -1148,9 +1164,9 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
                 if (res.data.stats.skipped > 0 && res.data.stats.skip_details) {
                     msg += `\nReasons: ${res.data.stats.skip_details.join(", ")}`;
                 }
-                alert(msg);
+                notify(msg, 'success');
             } else {
-                alert("Monthly attendance saved successfully!");
+                notify("Monthly attendance saved successfully!", 'success');
             }
 
             handleGetStudents(); // Refresh data
@@ -1158,9 +1174,9 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
         } catch (error: any) {
             console.error("Error saving attendance:", error);
             if (error.response && error.response.data) {
-                alert(`Failed to save attendance: ${JSON.stringify(error.response.data)}`);
+                notify(`Failed to save attendance: ${JSON.stringify(error.response.data)}`, 'error');
             } else {
-                alert(`Failed to save attendance: ${error.message}`);
+                notify(`Failed to save attendance: ${error.message}`, 'error');
             }
         } finally {
             setSaving(false);
@@ -1179,188 +1195,188 @@ const MonthlyAttendanceEntryTab: React.FC = () => {
     };
 
     return (
-        <div className="p-4">
-            <div className="bg-white rounded-lg shadow-md border">
-                <div className="bg-sky-600 text-white font-semibold p-3 rounded-t-lg">
-                    MONTHLY ATTENDANCE ENTRY
+        <section className="card">
+            <header className="card-header">
+                <h2 className="section-title">Monthly Attendance Entry</h2>
+            </header>
+            <div className="card-body space-y-4">
+                <div className="grid grid-cols-2 items-end gap-4 lg:grid-cols-5">
+                    <div>
+                        <label htmlFor="att-entry-class" className="label">Class</label>
+                        <select id="att-entry-class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="select">
+                            <option value="">--Select Class--</option>
+                            {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="att-entry-section" className="label">Section</label>
+                        <select id="att-entry-section" value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="select">
+                            <option value="">--All Sections--</option>
+                            {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="att-entry-month" className="label">Month</label>
+                        <select id="att-entry-month" value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="select">
+                            {Array.from({ length: 12 }, (_, i) => i + 1)
+                                .filter(m => {
+                                    const now = new Date();
+                                    if (selectedYear > now.getFullYear()) return false;
+                                    if (selectedYear === now.getFullYear() && m > (now.getMonth() + 1)) return false;
+                                    return true;
+                                })
+                                .map(m => (
+                                    <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
+                                ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="att-entry-year" className="label">Year</label>
+                        <input
+                            id="att-entry-year"
+                            type="number"
+                            inputMode="numeric"
+                            value={selectedYear}
+                            max={new Date().getFullYear()}
+                            onChange={e => setSelectedYear(parseInt(e.target.value))}
+                            className="input"
+                        />
+                    </div>
+                    <button type="button" onClick={handleGetStudents} disabled={loading} className="btn btn-primary col-span-2 w-full lg:col-span-1">
+                        {loading ? 'Loading...' : 'Get Register'}
+                    </button>
                 </div>
-                <div className="p-4 space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Class</label>
-                            <select value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                                <option value="">--Select Class--</option>
-                                {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Section</label>
-                            <select value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                                <option value="">--All Sections--</option>
-                                {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Month</label>
-                            <select value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
-                                {Array.from({ length: 12 }, (_, i) => i + 1)
-                                    .filter(m => {
-                                        const now = new Date();
-                                        if (selectedYear > now.getFullYear()) return false;
-                                        if (selectedYear === now.getFullYear() && m > (now.getMonth() + 1)) return false;
-                                        return true;
-                                    })
-                                    .map(m => (
-                                        <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
-                                    ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700">Year</label>
-                            <input
-                                type="number"
-                                value={selectedYear}
-                                max={new Date().getFullYear()}
-                                onChange={e => setSelectedYear(parseInt(e.target.value))}
-                                className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
-                            />
-                        </div>
-                        <button onClick={handleGetStudents} disabled={loading} className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 text-sm disabled:bg-gray-400">
-                            {loading ? 'Loading...' : 'Get Register'}
-                        </button>
-                    </div>
-                    {/*
-                    <div className="flex justify-end gap-2">
-                        <button
-                            onClick={handleDownloadTemplate}
-                            disabled={loading || students.length === 0}
-                            className="bg-gray-100 text-gray-700 border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-200 text-sm flex items-center gap-2"
+                {/*
+                <div className="flex justify-end gap-2">
+                    <button
+                        onClick={handleDownloadTemplate}
+                        disabled={loading || students.length === 0}
+                        className="bg-gray-100 text-gray-700 border border-gray-300 px-3 py-1.5 rounded-md hover:bg-gray-200 text-sm flex items-center gap-2"
+                    >
+                        <span>Download Template</span>
+                    </button>
+                    <div className="relative">
+                        <input
+                            type="file"
+                            accept=".xlsx, .xls"
+                            onChange={handleUpload}
+                            className="hidden"
+                            id="excel-upload"
+                            disabled={loading}
+                        />
+                        <label
+                            htmlFor="excel-upload"
+                            className={`cursor-pointer bg-blue-100 text-blue-700 border border-blue-300 px-3 py-1.5 rounded-md hover:bg-blue-200 text-sm flex items-center gap-2 ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
                         >
-                            <span>Download Template</span>
-                        </button>
-                        <div className="relative">
-                            <input
-                                type="file"
-                                accept=".xlsx, .xls"
-                                onChange={handleUpload}
-                                className="hidden"
-                                id="excel-upload"
-                                disabled={loading}
-                            />
-                            <label
-                                htmlFor="excel-upload"
-                                className={`cursor-pointer bg-blue-100 text-blue-700 border border-blue-300 px-3 py-1.5 rounded-md hover:bg-blue-200 text-sm flex items-center gap-2 ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
-                            >
-                                <span>Upload Excel</span>
-                            </label>
-                        </div>
+                            <span>Upload Excel</span>
+                        </label>
                     </div>
-                    */}
-                    {students.length > 0 && (
-                        <div className="mt-4">
-                            <div className="flex justify-between items-center mb-2">
-                                <span className="text-sm text-gray-500">Click on a cell to toggle Present/Absent</span>
-                                <div className="flex flex-col items-end gap-1">
-                                    <div className="flex gap-2">
-                                        <button
-                                            onClick={handleReset}
-                                            disabled={loading || Object.keys(attendanceData).length === 0}
-                                            className="bg-gray-500 hover:bg-gray-600 text-white px-6 py-2 rounded-md text-sm font-semibold disabled:bg-gray-400"
-                                        >
-                                            Reset Changes
-                                        </button>
-                                        <button
-                                            onClick={handleSave}
-                                            disabled={loading || students.every((s: any) => s.is_locked)}
-                                            className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-md text-sm font-semibold disabled:bg-gray-400 disabled:opacity-50"
-                                        >
-                                            {saving ? "Saving..." : "Save All Changes"}
-                                        </button>
-                                    </div>
-                                </div>
+                </div>
+                */}
+                {students.length > 0 && (
+                    <div className="space-y-3">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <span className="text-sm text-neutral-500">Click on a cell to toggle Present/Absent</span>
+                            <div className="grid grid-cols-2 gap-2 sm:flex">
+                                <button
+                                    type="button"
+                                    onClick={handleReset}
+                                    disabled={loading || Object.keys(attendanceData).length === 0}
+                                    className="btn btn-secondary"
+                                >
+                                    Reset Changes
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleSave}
+                                    disabled={loading || students.every((s: any) => s.is_locked)}
+                                    className="btn btn-primary"
+                                >
+                                    {saving ? "Saving..." : "Save All Changes"}
+                                </button>
                             </div>
-                            <div className="overflow-x-auto border rounded-lg max-h-[70vh]">
-                                <table className="min-w-full divide-y divide-gray-200 text-xs relative">
-                                    <thead className="bg-gray-50 sticky top-0 z-20">
-                                        <tr>
-                                            <th className="px-2 py-2 text-center font-medium text-gray-500 sticky left-0 bg-gray-50 z-30 w-16 shadow-[1px_0_0_0_rgba(0,0,0,0.1)]">Roll No</th>
-                                            <th className="px-2 py-2 text-center font-medium text-gray-500 sticky left-16 bg-gray-50 z-30 w-24 shadow-[1px_0_0_0_rgba(0,0,0,0.1)]">Adm No</th>
-                                            <th className="px-2 py-2 text-left font-medium text-gray-500 sticky left-40 bg-gray-50 z-30 w-48 shadow-[1px_0_0_0_rgba(0,0,0,0.1)]">Student Name</th>
+                        </div>
+                        <div className="table-wrap max-h-[70vh]">
+                            <table className="data-table table-sticky table-compact text-xs">
+                                <thead>
+                                    <tr>
+                                        <th className="!text-center min-w-[4rem] w-16 sm:left-0 sm:!z-30 sm:shadow-[1px_0_0_0_rgba(0,0,0,0.1)]">Roll No</th>
+                                        <th className="!text-center min-w-[6rem] w-24 sm:left-16 sm:!z-30 sm:shadow-[1px_0_0_0_rgba(0,0,0,0.1)]">Adm No</th>
+                                        <th className="left-0 !z-30 shadow-[1px_0_0_0_rgba(0,0,0,0.1)] sm:left-40">Student Name</th>
+                                        {daysArray.map(d => {
+                                            const date = new Date(selectedYear, selectedMonth - 1, d);
+                                            const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+                                            const isSunday = date.getDay() === 0;
+                                            return (
+                                                <th key={d} className={`!px-1 !text-center min-w-[2.25rem] border-l border-neutral-100 ${isSunday ? '!bg-danger-50 !text-danger-600' : ''}`}>
+                                                    <div className="flex flex-col items-center justify-center leading-tight">
+                                                        <span>{d}</span>
+                                                        <span className="text-[11px] font-normal normal-case tracking-normal">{dayName}</span>
+                                                    </div>
+                                                </th>
+                                            );
+                                        })}
+                                        <th className="!text-center !bg-danger-50 !text-danger-700 border-l border-danger-200">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {students.map((student: any) => (
+                                        <tr key={student.student_id}>
+                                            <td className="text-center whitespace-nowrap text-neutral-700 bg-white sm:sticky sm:left-0 sm:z-[5] sm:shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
+                                                {student.rollNo || "-"}
+                                            </td>
+                                            <td className="text-center whitespace-nowrap text-neutral-500 bg-white sm:sticky sm:left-16 sm:z-[5] sm:shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
+                                                {student.admNo}
+                                            </td>
+                                            <td className="sticky left-0 z-[5] max-w-[9rem] bg-white font-medium text-neutral-900 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] sm:left-40 sm:max-w-none sm:whitespace-nowrap">
+                                                {student.name}
+                                            </td>
                                             {daysArray.map(d => {
-                                                const date = new Date(selectedYear, selectedMonth - 1, d);
-                                                const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
-                                                const isSunday = date.getDay() === 0;
-                                                return (
-                                                    <th key={d} className={`px-1 py-1 text-center font-medium w-8 border-l border-gray-100 ${isSunday ? 'bg-red-50 text-red-600' : 'text-gray-500'}`}>
-                                                        <div className="flex flex-col items-center justify-center leading-tight">
-                                                            <span>{d}</span>
-                                                            <span className="text-[10px] font-normal">{dayName}</span>
-                                                        </div>
-                                                    </th>
-                                                );
-                                            })}
-                                            <th className="px-2 py-1 text-center font-medium text-red-700 bg-red-50 border-l border-red-200">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="bg-white divide-y divide-gray-200">
-                                        {students.map((student: any) => (
-                                            <tr key={student.student_id} className="hover:bg-gray-50">
-                                                <td className="px-2 py-1 text-center whitespace-nowrap text-gray-700 sticky left-0 bg-white z-10 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
-                                                    {student.rollNo || "-"}
-                                                </td>
-                                                <td className="px-2 py-1 text-center whitespace-nowrap text-gray-500 sticky left-16 bg-white z-10 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
-                                                    {student.admNo}
-                                                </td>
-                                                <td className="px-2 py-1 whitespace-nowrap font-medium text-gray-900 sticky left-40 bg-white z-10 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
-                                                    {student.name}
-                                                </td>
-                                                {daysArray.map(d => {
-                                                    const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                                                    const isBlocked = !!blockedDates[dateStr];
-                                                    const status = attendanceData[`${student.student_id}_${dateStr}`];
+                                                const dateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                                                const isBlocked = !!blockedDates[dateStr];
+                                                const status = attendanceData[`${student.student_id}_${dateStr}`];
 
-                                                    if (isBlocked) {
-                                                        return (
-                                                            <td
-                                                                key={d}
-                                                                title={blockedDates[dateStr]}
-                                                                className="px-1 py-1 text-center border-l border-gray-100 bg-gray-200 text-gray-500 cursor-not-allowed"
-                                                            >
-                                                                H
-                                                            </td>
-                                                        );
-                                                    }
-
+                                                if (isBlocked) {
                                                     return (
                                                         <td
                                                             key={d}
-                                                            onClick={() => toggleStatus(student.student_id, d)}
-                                                            className={`px-1 py-1 text-center border-l border-gray-100 cursor-pointer ${getStatusColor(status)}`}
+                                                            title={blockedDates[dateStr]}
+                                                            className="!px-1 h-9 text-center border-l border-neutral-100 bg-neutral-200 text-neutral-500 cursor-not-allowed"
                                                         >
-                                                            {status ? status.charAt(0) : '-'}
+                                                            H
                                                         </td>
                                                     );
-                                                })}
-                                                <td className="px-2 py-1 text-center border-l border-gray-200">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleClearStudentMonth(student)}
-                                                        className="text-[11px] bg-red-50 hover:bg-red-100 text-red-600 hover:text-red-800 border border-red-200 px-2 py-0.5 rounded font-medium transition-colors whitespace-nowrap"
-                                                        title={`Delete all attendance records for ${student.name} in this month`}
+                                                }
+
+                                                return (
+                                                    <td
+                                                        key={d}
+                                                        onClick={() => toggleStatus(student.student_id, d)}
+                                                        className={`!px-1 h-9 select-none text-center font-semibold border-l border-neutral-100 cursor-pointer ${getStatusColor(status)}`}
                                                     >
-                                                        Clear Month
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
+                                                        {status ? status.charAt(0) : '-'}
+                                                    </td>
+                                                );
+                                            })}
+                                            <td className="text-center border-l border-neutral-200">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleClearStudentMonth(student)}
+                                                    className="btn btn-sm btn-danger-outline"
+                                                    title={`Delete all attendance records for ${student.name} in this month`}
+                                                >
+                                                    Clear Month
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
                         </div>
-                    )}
-                </div>
+                    </div>
+                )}
             </div>
-        </div>
+        </section>
     );
 };
 
@@ -1370,21 +1386,23 @@ const RegisterView: React.FC = () => {
     return (
         <div className="space-y-4">
             {/* Sub Tabs */}
-            <div className="flex justify-center bg-gray-100 p-2 rounded-lg mx-4 mt-2">
-                <div className="bg-white p-1 rounded-md shadow-sm flex space-x-1">
-                    <button
-                        onClick={() => setSubTab('view')}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${subTab === 'view' ? 'bg-sky-100 text-sky-700' : 'text-gray-600 hover:bg-gray-50'}`}
-                    >
-                        Attendance Register Query
-                    </button>
-                    <button
-                        onClick={() => setSubTab('entry')}
-                        className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${subTab === 'entry' ? 'bg-sky-100 text-sky-700' : 'text-gray-600 hover:bg-gray-50'}`}
-                    >
-                        Monthly Attendance Entry
-                    </button>
-                </div>
+            <div className="segmented flex w-full sm:inline-flex sm:w-auto" role="group" aria-label="Register mode">
+                <button
+                    type="button"
+                    aria-pressed={subTab === 'view'}
+                    onClick={() => setSubTab('view')}
+                    className="segmented-item flex-1 sm:flex-none"
+                >
+                    Attendance Register Query
+                </button>
+                <button
+                    type="button"
+                    aria-pressed={subTab === 'entry'}
+                    onClick={() => setSubTab('entry')}
+                    className="segmented-item flex-1 sm:flex-none"
+                >
+                    Monthly Attendance Entry
+                </button>
             </div>
 
             {subTab === 'view' ? <RegisterViewTab /> : <MonthlyAttendanceEntryTab />}
@@ -1468,7 +1486,7 @@ const AbsentReport: React.FC = () => {
 
     const handleSearchStudent = async () => {
         if (!searchQuery) {
-            alert("Please enter a search term");
+            notify("Please enter a search term", 'warning');
             return;
         }
         setLoading(true);
@@ -1478,7 +1496,7 @@ const AbsentReport: React.FC = () => {
             const res = await api.get('/students', { params: { search: searchQuery, branch: branchParam } });
             const students = res.data.students || [];
             if (students.length === 0) {
-                alert("No students found");
+                notify("No students found", 'warning');
                 setSearchResults([]);
             } else if (students.length === 1) {
                 setSearchResults([]);
@@ -1489,7 +1507,7 @@ const AbsentReport: React.FC = () => {
             }
         } catch (error) {
             console.error("Error searching students:", error);
-            alert("Failed to search students");
+            notify("Failed to search students", 'error');
         } finally {
             setLoading(false);
         }
@@ -1516,7 +1534,7 @@ const AbsentReport: React.FC = () => {
             setResults(records);
         } catch (error) {
             console.error("Error fetching report:", error);
-            alert("Failed to fetch report");
+            notify("Failed to fetch report", 'error');
         } finally {
             setLoading(false);
         }
@@ -1548,363 +1566,370 @@ const AbsentReport: React.FC = () => {
             // setSmsResult(null);
         } catch (error) {
             console.error("Error fetching report:", error);
-            alert("Failed to fetch report");
+            notify("Failed to fetch report", 'error');
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="p-4">
-            <div className="bg-white rounded-lg shadow-md border">
-                <div className="bg-sky-600 text-white font-semibold p-3 rounded-t-lg flex justify-between items-center">
-                    <span>ABSENT REPORT</span>
-                    <div className="flex space-x-2">
-                        <button
-                            onClick={() => { setReportType('today'); setResults([]); setSelectedStudent(null); }}
-                            className={`px-3 py-1 text-xs rounded ${reportType === 'today' ? 'bg-white text-sky-600' : 'bg-sky-700 text-white'}`}
-                        >
-                            Today's Absentees
-                        </button>
-                        <button
-                            onClick={() => { setReportType('student'); setResults([]); }}
-                            className={`px-3 py-1 text-xs rounded ${reportType === 'student' ? 'bg-white text-sky-600' : 'bg-sky-700 text-white'}`}
-                        >
-                            Student Report
-                        </button>
-                    </div>
+        <section className="card">
+            <header className="card-header">
+                <h2 className="section-title">Absent Report</h2>
+                <div className="segmented flex w-full sm:inline-flex sm:w-auto" role="group" aria-label="Report type">
+                    <button
+                        type="button"
+                        aria-pressed={reportType === 'today'}
+                        onClick={() => { setReportType('today'); setResults([]); setSelectedStudent(null); }}
+                        className="segmented-item flex-1 sm:flex-none"
+                    >
+                        Today's Absentees
+                    </button>
+                    <button
+                        type="button"
+                        aria-pressed={reportType === 'student'}
+                        onClick={() => { setReportType('student'); setResults([]); }}
+                        className="segmented-item flex-1 sm:flex-none"
+                    >
+                        Student Report
+                    </button>
                 </div>
-                <div className="p-4 space-y-4">
-                    <div className="flex flex-wrap gap-4 items-end">
-                        {reportType === 'today' ? (
-                            <>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Date</label>
-                                    <input type="date" value={date} onChange={e => setDate(e.target.value)} className="mt-1 px-3 py-2 border border-gray-300 rounded-md text-sm" />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Class (Optional)</label>
-                                    <select value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="mt-1 px-3 py-2 border border-gray-300 rounded-md text-sm w-40">
-                                        <option value="">All Classes</option>
-                                        {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                                    </select>
-                                </div>
-                                <button onClick={handleGetTodayReport} disabled={loading} className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 text-sm disabled:bg-gray-400">
-                                    {loading ? 'Searching...' : 'Search'}
-                                </button>
-                            </>
-                        ) : (
-                            <div className="w-full space-y-4">
-                                <div className="bg-gray-50 p-3 rounded-md border">
-                                    <h4 className="text-sm font-medium text-gray-700 mb-2">Find Student by Class & Section</h4>
-                                    <div className="flex flex-wrap gap-4 items-end">
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700">Class</label>
-                                            <select
-                                                value={selectedClass}
-                                                onChange={e => {
-                                                    setSelectedClass(e.target.value);
-                                                    // Trigger search if section is already selected or just fetch all class students
-                                                    // For now, let's wait for explicit "Get Students" or just use the existing search logic adapted
-                                                }}
-                                                className="mt-1 w-40 px-3 py-2 border border-gray-300 rounded-md text-sm"
-                                            >
-                                                <option value="">--Select--</option>
-                                                {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700">Section</label>
-                                            <select
-                                                value={selectedSection}
-                                                onChange={e => setSelectedSection(e.target.value)}
-                                                className="mt-1 w-40 px-3 py-2 border border-gray-300 rounded-md text-sm"
-                                            >
-                                                <option value="">--Select--</option>
-                                                {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
-                                            </select>
-                                        </div>
-                                        <button
-                                            onClick={async () => {
-                                                if (!selectedClass) {
-                                                    alert("Please select a class");
-                                                    return;
-                                                }
-                                                setLoading(true);
-                                                try {
-                                                    const globalBranch = getNormalizedBranch();
-                                                    const branchParam = globalBranch === "All Branches" || globalBranch === "All" ? "All" : globalBranch;
-                                                    const params: any = { class: selectedClass, branch: branchParam };
-                                                    if (selectedSection) params.section = selectedSection;
-                                                    const res = await api.get('/students', { params });
-                                                    setSearchResults(res.data.students || []);
-                                                    setSelectedStudent(null);
-                                                } catch (e) {
-                                                    console.error(e);
-                                                    alert("Error fetching students");
-                                                } finally {
-                                                    setLoading(false);
-                                                }
+            </header>
+            <div className="card-body space-y-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+                    {reportType === 'today' ? (
+                        <>
+                            <div className="w-full sm:w-44">
+                                <label htmlFor="att-absent-date" className="label">Date</label>
+                                <input id="att-absent-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="input" />
+                            </div>
+                            <div className="w-full sm:w-44">
+                                <label htmlFor="att-absent-class" className="label">Class (Optional)</label>
+                                <select id="att-absent-class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="select">
+                                    <option value="">All Classes</option>
+                                    {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                </select>
+                            </div>
+                            <button type="button" onClick={handleGetTodayReport} disabled={loading} className="btn btn-primary w-full sm:w-auto">
+                                {loading ? 'Searching...' : 'Search'}
+                            </button>
+                        </>
+                    ) : (
+                        <div className="w-full space-y-4">
+                            <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:p-4">
+                                <h3 className="mb-3 text-sm font-semibold text-neutral-800">Find Student by Class & Section</h3>
+                                <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+                                    <div className="w-full sm:w-44">
+                                        <label htmlFor="att-absent-find-class" className="label">Class</label>
+                                        <select
+                                            id="att-absent-find-class"
+                                            value={selectedClass}
+                                            onChange={e => {
+                                                setSelectedClass(e.target.value);
+                                                // Trigger search if section is already selected or just fetch all class students
+                                                // For now, let's wait for explicit "Get Students" or just use the existing search logic adapted
                                             }}
-                                            disabled={loading}
-                                            className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 text-sm disabled:bg-gray-400"
+                                            className="select"
                                         >
-                                            Get Students
+                                            <option value="">--Select--</option>
+                                            {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="w-full sm:w-44">
+                                        <label htmlFor="att-absent-find-section" className="label">Section</label>
+                                        <select
+                                            id="att-absent-find-section"
+                                            value={selectedSection}
+                                            onChange={e => setSelectedSection(e.target.value)}
+                                            className="select"
+                                        >
+                                            <option value="">--Select--</option>
+                                            {sectionOptions.map(section => <option key={section} value={section}>{section}</option>)}
+                                        </select>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            if (!selectedClass) {
+                                                notify("Please select a class", 'warning');
+                                                return;
+                                            }
+                                            setLoading(true);
+                                            try {
+                                                const globalBranch = getNormalizedBranch();
+                                                const branchParam = globalBranch === "All Branches" || globalBranch === "All" ? "All" : globalBranch;
+                                                const params: any = { class: selectedClass, branch: branchParam };
+                                                if (selectedSection) params.section = selectedSection;
+                                                const res = await api.get('/students', { params });
+                                                setSearchResults(res.data.students || []);
+                                                setSelectedStudent(null);
+                                            } catch (e) {
+                                                console.error(e);
+                                                notify("Error fetching students", 'error');
+                                            } finally {
+                                                setLoading(false);
+                                            }
+                                        }}
+                                        disabled={loading}
+                                        className="btn btn-primary w-full sm:w-auto"
+                                    >
+                                        Get Students
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-3" aria-hidden="true">
+                                <div className="divider flex-1"></div>
+                                <span className="shrink-0 text-xs font-medium text-neutral-400">OR SEARCH BY DETAILS</span>
+                                <div className="divider flex-1"></div>
+                            </div>
+
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                                <div className="min-w-0 flex-1">
+                                    <label htmlFor="att-absent-search" className="label">Search Student (Name, Adm No, Phone)</label>
+                                    <input
+                                        id="att-absent-search"
+                                        type="text"
+                                        value={searchQuery}
+                                        onChange={e => setSearchQuery(e.target.value)}
+                                        placeholder="Enter Name, Admission No, or Phone"
+                                        className="input"
+                                        onKeyDown={(e) => e.key === 'Enter' && handleSearchStudent()}
+                                    />
+                                </div>
+                                <button type="button" onClick={handleSearchStudent} disabled={loading} className="btn btn-primary w-full sm:w-auto">
+                                    Find
+                                </button>
+                            </div>
+
+                            {searchResults.length > 0 && (
+                                <div className="max-h-56 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200 bg-white">
+                                    {searchResults.map(s => (
+                                        <button
+                                            type="button"
+                                            key={s.student_id}
+                                            onClick={() => handleSelectStudent(s)}
+                                            className="block w-full px-3 py-2.5 text-left text-sm hover:bg-primary-50"
+                                        >
+                                            <span className="font-semibold text-neutral-900">{s.first_name} {s.last_name}</span>
+                                            <span className="ml-2 text-neutral-500">({s.admission_no}) - Class {s.class} {s.section ? `- Sec ${s.section}` : ''}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+
+                            {selectedStudent && (
+                                <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
+                                    <div className="flex items-center justify-between gap-3 border-b border-neutral-200 bg-neutral-50 px-4 py-3">
+                                        <h3 className="section-title">Student Profile</h3>
+                                        <button type="button" onClick={() => setSelectedStudent(null)} className="btn btn-link text-sm">
+                                            Change Student
                                         </button>
                                     </div>
-                                </div>
-
-                                <div className="relative flex items-center py-2">
-                                    <div className="flex-grow border-t border-gray-300"></div>
-                                    <span className="flex-shrink-0 mx-4 text-gray-400 text-xs">OR SEARCH BY DETAILS</span>
-                                    <div className="flex-grow border-t border-gray-300"></div>
-                                </div>
-
-                                <div className="flex gap-2 items-end">
-                                    <div className="flex-grow">
-                                        <label className="block text-sm font-medium text-gray-700">Search Student (Name, Adm No, Phone)</label>
-                                        <input
-                                            type="text"
-                                            value={searchQuery}
-                                            onChange={e => setSearchQuery(e.target.value)}
-                                            placeholder="Enter Name, Admission No, or Phone"
-                                            className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
-                                            onKeyDown={(e) => e.key === 'Enter' && handleSearchStudent()}
-                                        />
-                                    </div>
-                                    <button onClick={handleSearchStudent} disabled={loading} className="bg-violet-600 text-white px-4 py-2 rounded-md hover:bg-violet-700 text-sm disabled:bg-gray-400">
-                                        Find
-                                    </button>
-                                </div>
-
-                                {searchResults.length > 0 && (
-                                    <div className="mt-2 border rounded-md max-h-40 overflow-y-auto bg-gray-50">
-                                        {searchResults.map(s => (
-                                            <div
-                                                key={s.student_id}
-                                                onClick={() => handleSelectStudent(s)}
-                                                className="p-2 hover:bg-violet-100 cursor-pointer border-b last:border-b-0 text-sm"
-                                            >
-                                                <span className="font-semibold">{s.first_name} {s.last_name}</span>
-                                                <span className="text-gray-500 ml-2">({s.admission_no}) - Class {s.class} {s.section ? `- Sec ${s.section}` : ''}</span>
+                                    <div className="grid grid-cols-1 gap-6 p-4 md:grid-cols-4">
+                                        {/* Photo & Basic Info */}
+                                        <div className="flex flex-col items-center text-center md:col-span-1">
+                                            <div className="mb-3 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-neutral-100">
+                                                {selectedStudent.photo ? (
+                                                    <img src={selectedStudent.photo} alt={selectedStudent.name} className="h-full w-full object-cover" />
+                                                ) : (
+                                                    <span className="text-3xl text-neutral-400" aria-hidden="true">👤</span>
+                                                )}
                                             </div>
-                                        ))}
+                                            <h2 className="text-lg font-semibold text-neutral-900">{selectedStudent.name}</h2>
+                                            <p className="text-sm text-neutral-500">{selectedStudent.admNo}</p>
+                                            <div className="badge badge-success mt-2">
+                                                Active
+                                            </div>
+                                        </div>
+
+                                        {/* Detailed Info */}
+                                        <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 md:col-span-3">
+                                            <div>
+                                                <h4 className="eyebrow mb-2">Academic Details</h4>
+                                                <div className="space-y-1">
+                                                    <div className="flex justify-between gap-3 border-b border-neutral-100 py-1">
+                                                        <span className="text-neutral-600">Class & Section:</span>
+                                                        <span className="text-right font-medium text-neutral-900">{selectedStudent.class} - {selectedStudent.section || 'N/A'}</span>
+                                                    </div>
+                                                    <div className="flex justify-between gap-3 border-b border-neutral-100 py-1">
+                                                        <span className="text-neutral-600">Roll Number:</span>
+                                                        <span className="text-right font-medium text-neutral-900">{selectedStudent.rollNo || '-'}</span>
+                                                    </div>
+                                                    <div className="flex justify-between gap-3 border-b border-neutral-100 py-1">
+                                                        <span className="text-neutral-600">Admission Date:</span>
+                                                        <span className="text-right font-medium text-neutral-900">{selectedStudent.admission_date || '-'}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <h4 className="eyebrow mb-2">Personal Details</h4>
+                                                <div className="space-y-1">
+                                                    <div className="flex justify-between gap-3 border-b border-neutral-100 py-1">
+                                                        <span className="text-neutral-600">Father Name:</span>
+                                                        <span className="text-right font-medium text-neutral-900">{selectedStudent.father || '-'}</span>
+                                                    </div>
+                                                    <div className="flex justify-between gap-3 border-b border-neutral-100 py-1">
+                                                        <span className="text-neutral-600">Mobile:</span>
+                                                        <span className="text-right font-medium text-neutral-900">{selectedStudent.smsNo || selectedStudent.fatherMobile || '-'}</span>
+                                                    </div>
+                                                    <div className="flex justify-between gap-3 border-b border-neutral-100 py-1">
+                                                        <span className="text-neutral-600">DOB:</span>
+                                                        <span className="text-right font-medium text-neutral-900">{selectedStudent.dob || '-'}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="sm:col-span-2">
+                                                <h4 className="eyebrow mb-1">Address</h4>
+                                                <p className="rounded-md border border-neutral-100 bg-neutral-50 p-2 text-neutral-700">
+                                                    {selectedStudent.address || 'No address provided'}
+                                                </p>
+                                            </div>
+                                        </div>
                                     </div>
+
+                                    {/* Attendance Stats */}
+                                    {results.length > 0 && (
+                                        <div className="grid grid-cols-2 gap-3 border-t border-neutral-200 bg-neutral-50 p-4 text-center sm:grid-cols-5">
+                                            <div className="rounded-lg border border-neutral-200 bg-white p-2">
+                                                <div className="text-xs font-semibold uppercase text-neutral-500">Total Days</div>
+                                                <div className="text-xl font-semibold tabular-nums text-neutral-900">{results.length}</div>
+                                            </div>
+                                            <div className="rounded-lg border border-neutral-200 bg-white p-2">
+                                                <div className="text-xs font-semibold uppercase text-accent-600">Present</div>
+                                                <div className="text-xl font-semibold tabular-nums text-accent-700">{results.filter(r => r.status === 'Present').length}</div>
+                                            </div>
+                                            <div className="rounded-lg border border-neutral-200 bg-white p-2">
+                                                <div className="text-xs font-semibold uppercase text-danger-600">Absent</div>
+                                                <div className="text-xl font-semibold tabular-nums text-danger-700">{results.filter(r => r.status === 'Absent').length}</div>
+                                            </div>
+                                            <div className="rounded-lg border border-neutral-200 bg-white p-2">
+                                                <div className="text-xs font-semibold uppercase text-warning-600">Leave</div>
+                                                <div className="text-xl font-semibold tabular-nums text-warning-700">{results.filter(r => r.status === 'Leave').length}</div>
+                                            </div>
+                                            <div className="col-span-2 rounded-lg border border-neutral-200 bg-white p-2 sm:col-span-1">
+                                                <div className="text-xs font-semibold uppercase text-primary-600">Percentage</div>
+                                                <div className="text-xl font-semibold tabular-nums text-primary-700">
+                                                    {results.length > 0
+                                                        ? Math.round((results.filter(r => r.status === 'Present').length / results.length) * 100)
+                                                        : 0}%
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {results.length > 0 ? (
+                    <div className="table-wrap">
+                        {/* {reportType === 'today' && (
+                            <div className="p-2 bg-gray-50 border-b flex items-center gap-3 flex-wrap">
+                                <label className="flex items-center gap-1.5 cursor-pointer text-xs text-gray-600 select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={results.length > 0 && smsSelected.size === results.length}
+                                        ref={el => { if (el) el.indeterminate = smsSelected.size > 0 && smsSelected.size < results.length; }}
+                                        onChange={e => toggleSelectAll(e.target.checked)}
+                                        className="h-3.5 w-3.5 accent-violet-600"
+                                    />
+                                    Select all
+                                </label>
+                                {smsSelected.size > 0 && (
+                                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
+                                        {smsSelected.size} selected
+                                    </span>
                                 )}
-
-                                {selectedStudent && (
-                                    <div className="mt-6 bg-white border rounded-lg shadow-sm overflow-hidden">
-                                        <div className="bg-violet-50 px-4 py-3 border-b border-violet-100 flex justify-between items-center">
-                                            <h3 className="text-lg font-semibold text-violet-800">Student Profile</h3>
-                                            <button onClick={() => setSelectedStudent(null)} className="text-sm text-violet-600 hover:text-violet-800 hover:underline">
-                                                Change Student
-                                            </button>
-                                        </div>
-                                        <div className="p-4 grid grid-cols-1 md:grid-cols-4 gap-6">
-                                            {/* Photo & Basic Info */}
-                                            <div className="md:col-span-1 flex flex-col items-center text-center">
-                                                <div className="w-24 h-24 bg-gray-200 rounded-full mb-3 flex items-center justify-center overflow-hidden border-2 border-white shadow-md">
-                                                    {selectedStudent.photo ? (
-                                                        <img src={selectedStudent.photo} alt={selectedStudent.name} className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        <span className="text-3xl text-gray-400">👤</span>
-                                                    )}
-                                                </div>
-                                                <h2 className="text-xl font-bold text-gray-800">{selectedStudent.name}</h2>
-                                                <p className="text-sm text-gray-500">{selectedStudent.admNo}</p>
-                                                <div className="mt-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                    Active
-                                                </div>
-                                            </div>
-
-                                            {/* Detailed Info */}
-                                            <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                                                <div>
-                                                    <h4 className="font-semibold text-gray-500 mb-2 uppercase text-xs tracking-wider">Academic Details</h4>
-                                                    <div className="space-y-1">
-                                                        <div className="flex justify-between border-b border-gray-100 py-1">
-                                                            <span className="text-gray-600">Class & Section:</span>
-                                                            <span className="font-medium text-gray-900">{selectedStudent.class} - {selectedStudent.section || 'N/A'}</span>
-                                                        </div>
-                                                        <div className="flex justify-between border-b border-gray-100 py-1">
-                                                            <span className="text-gray-600">Roll Number:</span>
-                                                            <span className="font-medium text-gray-900">{selectedStudent.rollNo || '-'}</span>
-                                                        </div>
-                                                        <div className="flex justify-between border-b border-gray-100 py-1">
-                                                            <span className="text-gray-600">Admission Date:</span>
-                                                            <span className="font-medium text-gray-900">{selectedStudent.admission_date || '-'}</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div>
-                                                    <h4 className="font-semibold text-gray-500 mb-2 uppercase text-xs tracking-wider">Personal Details</h4>
-                                                    <div className="space-y-1">
-                                                        <div className="flex justify-between border-b border-gray-100 py-1">
-                                                            <span className="text-gray-600">Father Name:</span>
-                                                            <span className="font-medium text-gray-900">{selectedStudent.father || '-'}</span>
-                                                        </div>
-                                                        <div className="flex justify-between border-b border-gray-100 py-1">
-                                                            <span className="text-gray-600">Mobile:</span>
-                                                            <span className="font-medium text-gray-900">{selectedStudent.smsNo || selectedStudent.fatherMobile || '-'}</span>
-                                                        </div>
-                                                        <div className="flex justify-between border-b border-gray-100 py-1">
-                                                            <span className="text-gray-600">DOB:</span>
-                                                            <span className="font-medium text-gray-900">{selectedStudent.dob || '-'}</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-
-                                                <div className="sm:col-span-2 mt-2">
-                                                    <h4 className="font-semibold text-gray-500 mb-1 uppercase text-xs tracking-wider">Address</h4>
-                                                    <p className="text-gray-700 bg-gray-50 p-2 rounded border border-gray-100">
-                                                        {selectedStudent.address || 'No address provided'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Attendance Stats */}
-                                        {results.length > 0 && (
-                                            <div className="bg-gray-50 border-t px-4 py-3 grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
-                                                <div className="bg-white p-2 rounded border shadow-sm">
-                                                    <div className="text-xs text-gray-500 uppercase font-semibold">Total Days</div>
-                                                    <div className="text-xl font-bold text-gray-800">{results.length}</div>
-                                                </div>
-                                                <div className="bg-white p-2 rounded border shadow-sm">
-                                                    <div className="text-xs text-green-600 uppercase font-semibold">Present</div>
-                                                    <div className="text-xl font-bold text-green-700">{results.filter(r => r.status === 'Present').length}</div>
-                                                </div>
-                                                <div className="bg-white p-2 rounded border shadow-sm">
-                                                    <div className="text-xs text-red-600 uppercase font-semibold">Absent</div>
-                                                    <div className="text-xl font-bold text-red-700">{results.filter(r => r.status === 'Absent').length}</div>
-                                                </div>
-                                                <div className="bg-white p-2 rounded border shadow-sm">
-                                                    <div className="text-xs text-yellow-600 uppercase font-semibold">Leave</div>
-                                                    <div className="text-xl font-bold text-yellow-700">{results.filter(r => r.status === 'Leave').length}</div>
-                                                </div>
-                                                <div className="bg-white p-2 rounded border shadow-sm">
-                                                    <div className="text-xs text-blue-600 uppercase font-semibold">Percentage</div>
-                                                    <div className="text-xl font-bold text-blue-700">
-                                                        {results.length > 0
-                                                            ? Math.round((results.filter(r => r.status === 'Present').length / results.length) * 100)
-                                                            : 0}%
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
+                                <button
+                                    onClick={handleSendSms}
+                                    disabled={smsSelected.size === 0 || sendingSms}
+                                    className="ml-auto text-xs bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white px-3 py-1 rounded font-medium flex items-center gap-1"
+                                >
+                                    {sendingSms ? 'Sending…' : `📱 Send SMS (${smsSelected.size})`}
+                                </button>
+                                {smsResult && (
+                                    <span className="text-xs text-gray-500">
+                                        ✅ {smsResult.sent} sent · ⏭ {smsResult.skipped} skipped
+                                        {smsResult.failed > 0 && <> · ❌ {smsResult.failed} failed</>}
+                                    </span>
                                 )}
                             </div>
-                        )}
-                    </div>
-
-                    {results.length > 0 ? (
-                        <div className="overflow-x-auto border rounded-lg mt-4">
-                            {/* {reportType === 'today' && (
-                                <div className="p-2 bg-gray-50 border-b flex items-center gap-3 flex-wrap">
-                                    <label className="flex items-center gap-1.5 cursor-pointer text-xs text-gray-600 select-none">
-                                        <input
-                                            type="checkbox"
-                                            checked={results.length > 0 && smsSelected.size === results.length}
-                                            ref={el => { if (el) el.indeterminate = smsSelected.size > 0 && smsSelected.size < results.length; }}
-                                            onChange={e => toggleSelectAll(e.target.checked)}
-                                            className="h-3.5 w-3.5 accent-violet-600"
-                                        />
-                                        Select all
-                                    </label>
-                                    {smsSelected.size > 0 && (
-                                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
-                                            {smsSelected.size} selected
-                                        </span>
+                        )} */}
+                        <table className="data-table table-stack">
+                            <thead>
+                                <tr>
+                                    {reportType === 'today' ? (
+                                        <>
+                                            {/* <th className="px-4 py-2 w-8"></th> */}
+                                            <th>Class</th>
+                                            <th>Roll No</th>
+                                            <th>Adm No</th>
+                                            <th>Name</th>
+                                            <th>Father Name</th>
+                                            <th>Phone</th>
+                                            <th>Status</th>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <th>Date</th>
+                                            <th>Status</th>
+                                        </>
                                     )}
-                                    <button
-                                        onClick={handleSendSms}
-                                        disabled={smsSelected.size === 0 || sendingSms}
-                                        className="ml-auto text-xs bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white px-3 py-1 rounded font-medium flex items-center gap-1"
-                                    >
-                                        {sendingSms ? 'Sending…' : `📱 Send SMS (${smsSelected.size})`}
-                                    </button>
-                                    {smsResult && (
-                                        <span className="text-xs text-gray-500">
-                                            ✅ {smsResult.sent} sent · ⏭ {smsResult.skipped} skipped
-                                            {smsResult.failed > 0 && <> · ❌ {smsResult.failed} failed</>}
-                                        </span>
-                                    )}
-                                </div>
-                            )} */}
-                            <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                <thead className="bg-gray-50">
-                                    <tr>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {results.map((item, idx) => (
+                                    <tr key={idx}>
                                         {reportType === 'today' ? (
                                             <>
-                                                {/* <th className="px-4 py-2 w-8"></th> */}
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Class</th>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Roll No</th>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Adm No</th>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Name</th>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Father Name</th>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Phone</th>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Status</th>
+                                                {/* <td className="px-4 py-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={smsSelected.has(item.student_id)}
+                                                        onChange={() => toggleSmsSelect(item.student_id)}
+                                                        className="h-4 w-4 accent-violet-600 cursor-pointer"
+                                                    />
+                                                </td> */}
+                                                <td data-label="Class" className="sm:whitespace-nowrap">{item.class}</td>
+                                                <td data-label="Roll No" className="sm:whitespace-nowrap">{item.rollNo}</td>
+                                                <td data-label="Adm No" className="sm:whitespace-nowrap">{item.admNo}</td>
+                                                <td data-label="Name" data-primary className="font-medium sm:whitespace-nowrap">{item.name}</td>
+                                                <td data-label="Father Name" className="text-neutral-500 sm:whitespace-nowrap">{item.father}</td>
+                                                <td data-label="Phone" className="text-neutral-500 sm:whitespace-nowrap">{item.smsNo || item.fatherMobile}</td>
+                                                <td data-label="Status" className="sm:whitespace-nowrap">
+                                                    <span className={`badge badge-dot ${item.status === 'Absent' ? 'badge-danger' : 'badge-warning'}`}>
+                                                        {item.status}
+                                                    </span>
+                                                </td>
                                             </>
                                         ) : (
                                             <>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Date</th>
-                                                <th className="px-4 py-2 text-left font-medium text-gray-500">Status</th>
+                                                <td data-label="Date" data-primary className="sm:whitespace-nowrap">{item.date}</td>
+                                                <td data-label="Status" className="sm:whitespace-nowrap">
+                                                    <span className={`badge badge-dot ${item.status === 'Present' ? 'badge-success' :
+                                                        item.status === 'Absent' ? 'badge-danger' :
+                                                            item.status === 'Leave' ? 'badge-warning' :
+                                                                'badge-neutral'
+                                                        }`}>
+                                                        {item.status}
+                                                    </span>
+                                                </td>
                                             </>
                                         )}
                                     </tr>
-                                </thead>
-                                <tbody className="bg-white divide-y divide-gray-200">
-                                    {results.map((item, idx) => (
-                                        <tr key={idx}>
-                                            {reportType === 'today' ? (
-                                                <>
-                                                    {/* <td className="px-4 py-2">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={smsSelected.has(item.student_id)}
-                                                            onChange={() => toggleSmsSelect(item.student_id)}
-                                                            className="h-4 w-4 accent-violet-600 cursor-pointer"
-                                                        />
-                                                    </td> */}
-                                                    <td className="px-4 py-2 whitespace-nowrap">{item.class}</td>
-                                                    <td className="px-4 py-2 whitespace-nowrap">{item.rollNo}</td>
-                                                    <td className="px-4 py-2 whitespace-nowrap">{item.admNo}</td>
-                                                    <td className="px-4 py-2 whitespace-nowrap font-medium">{item.name}</td>
-                                                    <td className="px-4 py-2 whitespace-nowrap text-gray-500">{item.father}</td>
-                                                    <td className="px-4 py-2 whitespace-nowrap text-gray-500">{item.smsNo || item.fatherMobile}</td>
-                                                    <td className="px-4 py-2 whitespace-nowrap">
-                                                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${item.status === 'Absent' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                                                            {item.status}
-                                                        </span>
-                                                    </td>
-                                                </>
-                                            ) : (
-                                                <>
-                                                    <td className="px-4 py-2 whitespace-nowrap">{item.date}</td>
-                                                    <td className="px-4 py-2 whitespace-nowrap">
-                                                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${item.status === 'Present' ? 'bg-green-100 text-green-800' :
-                                                            item.status === 'Absent' ? 'bg-red-100 text-red-800' :
-                                                                item.status === 'Leave' ? 'bg-yellow-100 text-yellow-800' :
-                                                                    'bg-gray-100 text-gray-800'
-                                                            }`}>
-                                                            {item.status}
-                                                        </span>
-                                                    </td>
-                                                </>
-                                            )}
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    ) : (
-                        !loading && (reportType === 'today' || selectedStudent) && <div className="text-center text-gray-500 mt-4">No records found</div>
-                    )}
-                </div>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    !loading && (reportType === 'today' || selectedStudent) && <EmptyState title="No records found" />
+                )}
             </div>
-        </div>
+        </section>
     );
 };
 
@@ -1958,7 +1983,7 @@ const DeleteAttendanceTab: React.FC = () => {
 
     const handleSearchStudent = async () => {
         if (!searchQuery) {
-            alert("Please enter a student name or admission number");
+            notify("Please enter a student name or admission number", 'warning');
             return;
         }
         setLoading(true);
@@ -1967,7 +1992,7 @@ const DeleteAttendanceTab: React.FC = () => {
             const res = await api.get('/students', { params: { search: searchQuery, branch } });
             setSearchResults(res.data.students || []);
         } catch (e: any) {
-            alert("Error searching students: " + (e.response?.data?.error || e.message));
+            notify("Error searching students: " + (e.response?.data?.error || e.message), 'error');
         } finally {
             setLoading(false);
         }
@@ -1979,10 +2004,10 @@ const DeleteAttendanceTab: React.FC = () => {
 
         if (deleteType === 'date') {
             if (!selectedClass || !date) {
-                alert("Please select both Class and Date.");
+                notify("Please select both Class and Date.", 'warning');
                 return;
             }
-            if (!window.confirm(`Are you sure you want to delete ALL attendance records for Class ${selectedClass}${selectedSection ? ` (Section ${selectedSection})` : ''} on ${date}?`)) {
+            if (!(await confirmDialog(`Are you sure you want to delete ALL attendance records for Class ${selectedClass}${selectedSection ? ` (Section ${selectedSection})` : ''} on ${date}?`))) {
                 return;
             }
             setLoading(true);
@@ -2003,11 +2028,11 @@ const DeleteAttendanceTab: React.FC = () => {
             }
         } else if (deleteType === 'month') {
             if (!selectedClass || !selectedMonth || !selectedYear) {
-                alert("Please select Class, Month, and Year.");
+                notify("Please select Class, Month, and Year.", 'warning');
                 return;
             }
             const monthName = new Date(0, selectedMonth - 1).toLocaleString('default', { month: 'long' });
-            if (!window.confirm(`Are you sure you want to delete ALL attendance records for Class ${selectedClass}${selectedSection ? ` (Section ${selectedSection})` : ''} for ${monthName} ${selectedYear}?`)) {
+            if (!(await confirmDialog(`Are you sure you want to delete ALL attendance records for Class ${selectedClass}${selectedSection ? ` (Section ${selectedSection})` : ''} for ${monthName} ${selectedYear}?`))) {
                 return;
             }
             setLoading(true);
@@ -2029,11 +2054,11 @@ const DeleteAttendanceTab: React.FC = () => {
             }
         } else if (deleteType === 'holiday') {
             if (!selectedMonth || !selectedYear) {
-                alert("Please select Month and Year.");
+                notify("Please select Month and Year.", 'warning');
                 return;
             }
             const monthName = new Date(0, selectedMonth - 1).toLocaleString('default', { month: 'long' });
-            if (!window.confirm(`Are you sure you want to clean up attendance records on all holidays/weekly-offs for ${selectedClass ? `Class ${selectedClass} in ` : ''}${monthName} ${selectedYear}?`)) {
+            if (!(await confirmDialog(`Are you sure you want to clean up attendance records on all holidays/weekly-offs for ${selectedClass ? `Class ${selectedClass} in ` : ''}${monthName} ${selectedYear}?`))) {
                 return;
             }
             setLoading(true);
@@ -2054,24 +2079,24 @@ const DeleteAttendanceTab: React.FC = () => {
             }
         } else if (deleteType === 'student') {
             if (!selectedStudent) {
-                alert("Please select a student.");
+                notify("Please select a student.", 'warning');
                 return;
             }
             const sName = `${selectedStudent.first_name || ''} ${selectedStudent.last_name || ''}`.trim() || selectedStudent.name;
             const payload: any = { student_id: selectedStudent.student_id, academic_year: academicYear };
 
             if (studentScope === 'date') {
-                if (!date) { alert("Please select date."); return; }
-                if (!window.confirm(`Delete attendance record for ${sName} on ${date}?`)) return;
+                if (!date) { notify("Please select date."); return; }
+                if (!(await confirmDialog(`Delete attendance record for ${sName} on ${date}?`))) return;
                 payload.date = date;
             } else if (studentScope === 'month') {
                 const monthName = new Date(0, selectedMonth - 1).toLocaleString('default', { month: 'long' });
-                if (!window.confirm(`Delete ALL attendance records for ${sName} for ${monthName} ${selectedYear}?`)) return;
+                if (!(await confirmDialog(`Delete ALL attendance records for ${sName} for ${monthName} ${selectedYear}?`))) return;
                 payload.month = selectedMonth;
                 payload.year = selectedYear;
             } else if (studentScope === 'range') {
-                if (!fromDate || !toDate) { alert("Please select both From and To dates."); return; }
-                if (!window.confirm(`Delete attendance records for ${sName} from ${fromDate} to ${toDate}?`)) return;
+                if (!fromDate || !toDate) { notify("Please select both From and To dates."); return; }
+                if (!(await confirmDialog(`Delete attendance records for ${sName} from ${fromDate} to ${toDate}?`))) return;
                 payload.from_date = fromDate;
                 payload.to_date = toDate;
             }
@@ -2089,258 +2114,275 @@ const DeleteAttendanceTab: React.FC = () => {
     };
 
     return (
-        <div className="p-4">
-            <div className="bg-white rounded-lg shadow-md border max-w-4xl mx-auto">
-                <div className="bg-red-600 text-white font-semibold p-3 rounded-t-lg flex justify-between items-center">
-                    <span>DELETE ATTENDANCE RECORDS</span>
+        <section className="card mx-auto max-w-4xl">
+            <header className="card-header">
+                <h2 className="section-title text-danger-700">Delete Attendance Records</h2>
+            </header>
+            <div className="card-body space-y-5">
+                {/* Mode selector */}
+                <div className="tabs" role="tablist" aria-label="Delete mode">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={deleteType === 'date'}
+                        onClick={() => { setDeleteType('date'); setResultMessage(null); }}
+                        className="tab"
+                    >
+                        <span aria-hidden="true">📅</span> Delete by Date
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={deleteType === 'month'}
+                        onClick={() => { setDeleteType('month'); setResultMessage(null); }}
+                        className="tab"
+                    >
+                        <span aria-hidden="true">🗓️</span> Delete by Month (Class)
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={deleteType === 'holiday'}
+                        onClick={() => { setDeleteType('holiday'); setResultMessage(null); }}
+                        className="tab"
+                    >
+                        <span aria-hidden="true">🧹</span> Clean Up Holidays / Weekoffs
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={deleteType === 'student'}
+                        onClick={() => { setDeleteType('student'); setResultMessage(null); }}
+                        className="tab"
+                    >
+                        <span aria-hidden="true">👤</span> Delete for Specific Student
+                    </button>
                 </div>
-                <div className="p-5 space-y-5">
-                    {/* Mode selector pills */}
-                    <div className="flex flex-wrap gap-2 border-b pb-3">
-                        <button
-                            type="button"
-                            onClick={() => { setDeleteType('date'); setResultMessage(null); }}
-                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${deleteType === 'date' ? 'bg-red-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-                        >
-                            📅 Delete by Date
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => { setDeleteType('month'); setResultMessage(null); }}
-                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${deleteType === 'month' ? 'bg-red-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-                        >
-                            🗓️ Delete by Month (Class)
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => { setDeleteType('holiday'); setResultMessage(null); }}
-                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${deleteType === 'holiday' ? 'bg-red-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-                        >
-                            🧹 Clean Up Holidays / Weekoffs
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => { setDeleteType('student'); setResultMessage(null); }}
-                            className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${deleteType === 'student' ? 'bg-red-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
-                        >
-                            👤 Delete for Specific Student
-                        </button>
+
+                {/* Feedback Alert */}
+                {resultMessage && (
+                    <div
+                        role={resultMessage.type === 'success' ? 'status' : 'alert'}
+                        className={`alert font-medium ${resultMessage.type === 'success' ? 'alert-success' : 'alert-danger'}`}
+                    >
+                        {resultMessage.text}
                     </div>
+                )}
 
-                    {/* Feedback Alert */}
-                    {resultMessage && (
-                        <div className={`p-4 rounded-md border text-sm font-medium ${resultMessage.type === 'success' ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
-                            {resultMessage.text}
+                {/* Mode 1: Date */}
+                {deleteType === 'date' && (
+                    <div className="space-y-4">
+                        <div>
+                            <h3 className="text-sm font-semibold text-neutral-800">Delete Entire Class Attendance for a Date</h3>
+                            <p className="mt-0.5 text-xs text-neutral-500">Removes all student attendance records for the selected class and section on this day.</p>
                         </div>
-                    )}
-
-                    {/* Mode 1: Date */}
-                    {deleteType === 'date' && (
-                        <div className="space-y-4 bg-gray-50 p-4 rounded-lg border">
-                            <h3 className="font-semibold text-gray-700 text-sm">Delete Entire Class Attendance for a Date</h3>
-                            <p className="text-xs text-gray-500">Removes all student attendance records for the selected class and section on this day.</p>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Class *</label>
-                                    <select value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        <option value="">--Select Class--</option>
-                                        {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Section (Optional)</label>
-                                    <select value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        <option value="">--All Sections--</option>
-                                        {sectionOptions.map(s => <option key={s} value={s}>{s}</option>)}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Attendance Date *</label>
-                                    <input type="date" value={date} onChange={e => setDate(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-md text-sm" />
-                                </div>
+                        <div className="form-grid">
+                            <div>
+                                <label htmlFor="att-del-date-class" className="label label-required">Class</label>
+                                <select id="att-del-date-class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="select">
+                                    <option value="">--Select Class--</option>
+                                    {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="att-del-date-section" className="label">Section (Optional)</label>
+                                <select id="att-del-date-section" value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="select">
+                                    <option value="">--All Sections--</option>
+                                    {sectionOptions.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="att-del-date-date" className="label label-required">Attendance Date</label>
+                                <input id="att-del-date-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="input" />
                             </div>
                         </div>
-                    )}
+                    </div>
+                )}
 
-                    {/* Mode 2: Month */}
-                    {deleteType === 'month' && (
-                        <div className="space-y-4 bg-gray-50 p-4 rounded-lg border">
-                            <h3 className="font-semibold text-gray-700 text-sm">Delete Class Attendance for an Entire Month</h3>
-                            <p className="text-xs text-gray-500">Deletes attendance for all students in the selected class across the selected month and year.</p>
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Class *</label>
-                                    <select value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        <option value="">--Select Class--</option>
-                                        {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Section (Optional)</label>
-                                    <select value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        <option value="">--All Sections--</option>
-                                        {sectionOptions.map(s => <option key={s} value={s}>{s}</option>)}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Month *</label>
-                                    <select value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                                            <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Year *</label>
-                                    <input type="number" value={selectedYear} onChange={e => setSelectedYear(parseInt(e.target.value))} className="mt-1 w-full px-3 py-2 border rounded-md text-sm" />
-                                </div>
-                            </div>
+                {/* Mode 2: Month */}
+                {deleteType === 'month' && (
+                    <div className="space-y-4">
+                        <div>
+                            <h3 className="text-sm font-semibold text-neutral-800">Delete Class Attendance for an Entire Month</h3>
+                            <p className="mt-0.5 text-xs text-neutral-500">Deletes attendance for all students in the selected class across the selected month and year.</p>
                         </div>
-                    )}
-
-                    {/* Mode 3: Holiday Cleanup */}
-                    {deleteType === 'holiday' && (
-                        <div className="space-y-4 bg-gray-50 p-4 rounded-lg border">
-                            <h3 className="font-semibold text-gray-700 text-sm">Clean Up Attendance on Holidays & Weekly Offs</h3>
-                            <p className="text-xs text-gray-500">Scans and removes any attendance records that were marked on dates declared as holidays or weekly offs in the system calendar.</p>
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Class (Optional)</label>
-                                    <select value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        <option value="">--All Classes--</option>
-                                        {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Section (Optional)</label>
-                                    <select value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        <option value="">--All Sections--</option>
-                                        {sectionOptions.map(s => <option key={s} value={s}>{s}</option>)}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Month *</label>
-                                    <select value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="mt-1 w-full px-3 py-2 border rounded-md text-sm">
-                                        {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                                            <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700">Year *</label>
-                                    <input type="number" value={selectedYear} onChange={e => setSelectedYear(parseInt(e.target.value))} className="mt-1 w-full px-3 py-2 border rounded-md text-sm" />
-                                </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div>
+                                <label htmlFor="att-del-month-class" className="label label-required">Class</label>
+                                <select id="att-del-month-class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="select">
+                                    <option value="">--Select Class--</option>
+                                    {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                </select>
                             </div>
-                        </div>
-                    )}
-
-                    {/* Mode 4: Student */}
-                    {deleteType === 'student' && (
-                        <div className="space-y-4 bg-gray-50 p-4 rounded-lg border">
-                            <h3 className="font-semibold text-gray-700 text-sm">Delete Attendance for a Single Student</h3>
-                            <div className="flex gap-2 items-end">
-                                <div className="flex-grow">
-                                    <label className="block text-sm font-medium text-gray-700">Find Student</label>
-                                    <input
-                                        type="text"
-                                        placeholder="Enter Name or Admission No..."
-                                        value={searchQuery}
-                                        onChange={e => setSearchQuery(e.target.value)}
-                                        onKeyDown={e => e.key === 'Enter' && handleSearchStudent()}
-                                        className="mt-1 w-full px-3 py-2 border rounded-md text-sm"
-                                    />
-                                </div>
-                                <button type="button" onClick={handleSearchStudent} disabled={loading} className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 rounded-md text-sm font-medium">
-                                    Search
-                                </button>
+                            <div>
+                                <label htmlFor="att-del-month-section" className="label">Section (Optional)</label>
+                                <select id="att-del-month-section" value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="select">
+                                    <option value="">--All Sections--</option>
+                                    {sectionOptions.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
                             </div>
-
-                            {searchResults.length > 0 && (
-                                <div className="border rounded-md max-h-40 overflow-y-auto bg-white divide-y">
-                                    {searchResults.map(s => (
-                                        <div
-                                            key={s.student_id}
-                                            onClick={() => { setSelectedStudent(s); setSearchResults([]); }}
-                                            className={`p-2 hover:bg-violet-50 cursor-pointer text-sm flex justify-between ${selectedStudent?.student_id === s.student_id ? 'bg-violet-100 font-bold' : ''}`}
-                                        >
-                                            <span>{s.first_name} {s.last_name} ({s.admission_no})</span>
-                                            <span className="text-gray-500">Class {s.class} {s.section || ''}</span>
-                                        </div>
+                            <div>
+                                <label htmlFor="att-del-month-month" className="label label-required">Month</label>
+                                <select id="att-del-month-month" value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="select">
+                                    {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                                        <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
                                     ))}
-                                </div>
-                            )}
-
-                            {selectedStudent && (
-                                <div className="p-3 bg-white border border-violet-200 rounded-md">
-                                    <div className="flex justify-between items-center mb-3">
-                                        <span className="font-semibold text-violet-800 text-sm">
-                                            Selected: {selectedStudent.first_name} {selectedStudent.last_name} ({selectedStudent.admission_no}) — Class {selectedStudent.class}
-                                        </span>
-                                        <button type="button" onClick={() => setSelectedStudent(null)} className="text-xs text-red-600 hover:underline">Change</button>
-                                    </div>
-                                    <div className="flex gap-4 mb-3 text-sm">
-                                        <label className="flex items-center gap-1 cursor-pointer">
-                                            <input type="radio" checked={studentScope === 'date'} onChange={() => setStudentScope('date')} /> Single Date
-                                        </label>
-                                        <label className="flex items-center gap-1 cursor-pointer">
-                                            <input type="radio" checked={studentScope === 'month'} onChange={() => setStudentScope('month')} /> Entire Month
-                                        </label>
-                                        <label className="flex items-center gap-1 cursor-pointer">
-                                            <input type="radio" checked={studentScope === 'range'} onChange={() => setStudentScope('range')} /> Date Range
-                                        </label>
-                                    </div>
-                                    {studentScope === 'date' && (
-                                        <div>
-                                            <label className="block text-xs font-medium text-gray-700 mb-1">Date</label>
-                                            <input type="date" value={date} onChange={e => setDate(e.target.value)} className="px-3 py-1.5 border rounded-md text-sm w-48" />
-                                        </div>
-                                    )}
-                                    {studentScope === 'month' && (
-                                        <div className="flex gap-3">
-                                            <div>
-                                                <label className="block text-xs font-medium text-gray-700 mb-1">Month</label>
-                                                <select value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="px-3 py-1.5 border rounded-md text-sm">
-                                                    {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                                                        <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-medium text-gray-700 mb-1">Year</label>
-                                                <input type="number" value={selectedYear} onChange={e => setSelectedYear(parseInt(e.target.value))} className="px-3 py-1.5 border rounded-md text-sm w-28" />
-                                            </div>
-                                        </div>
-                                    )}
-                                    {studentScope === 'range' && (
-                                        <div className="flex gap-3">
-                                            <div>
-                                                <label className="block text-xs font-medium text-gray-700 mb-1">From Date</label>
-                                                <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} className="px-3 py-1.5 border rounded-md text-sm" />
-                                            </div>
-                                            <div>
-                                                <label className="block text-xs font-medium text-gray-700 mb-1">To Date</label>
-                                                <input type="date" value={toDate} onChange={e => setToDate(e.target.value)} className="px-3 py-1.5 border rounded-md text-sm" />
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="att-del-month-year" className="label label-required">Year</label>
+                                <input id="att-del-month-year" type="number" inputMode="numeric" value={selectedYear} onChange={e => setSelectedYear(parseInt(e.target.value))} className="input" />
+                            </div>
                         </div>
-                    )}
-
-                    <div className="flex justify-end pt-2">
-                        <button
-                            type="button"
-                            onClick={handleDelete}
-                            disabled={loading}
-                            className="bg-red-600 hover:bg-red-700 text-white font-semibold px-6 py-2 rounded-md text-sm shadow-sm disabled:bg-gray-400 transition-colors flex items-center gap-2"
-                        >
-                            {loading ? 'Processing...' : '⚠️ Confirm Delete Attendance'}
-                        </button>
                     </div>
+                )}
+
+                {/* Mode 3: Holiday Cleanup */}
+                {deleteType === 'holiday' && (
+                    <div className="space-y-4">
+                        <div>
+                            <h3 className="text-sm font-semibold text-neutral-800">Clean Up Attendance on Holidays & Weekly Offs</h3>
+                            <p className="mt-0.5 text-xs text-neutral-500">Scans and removes any attendance records that were marked on dates declared as holidays or weekly offs in the system calendar.</p>
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div>
+                                <label htmlFor="att-del-hol-class" className="label">Class (Optional)</label>
+                                <select id="att-del-hol-class" value={selectedClass} onChange={e => setSelectedClass(e.target.value)} className="select">
+                                    <option value="">--All Classes--</option>
+                                    {classOptions.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="att-del-hol-section" className="label">Section (Optional)</label>
+                                <select id="att-del-hol-section" value={selectedSection} onChange={e => setSelectedSection(e.target.value)} className="select">
+                                    <option value="">--All Sections--</option>
+                                    {sectionOptions.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="att-del-hol-month" className="label label-required">Month</label>
+                                <select id="att-del-hol-month" value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="select">
+                                    {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                                        <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="att-del-hol-year" className="label label-required">Year</label>
+                                <input id="att-del-hol-year" type="number" inputMode="numeric" value={selectedYear} onChange={e => setSelectedYear(parseInt(e.target.value))} className="input" />
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {/* Mode 4: Student */}
+                {deleteType === 'student' && (
+                    <div className="space-y-4">
+                        <h3 className="text-sm font-semibold text-neutral-800">Delete Attendance for a Single Student</h3>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                            <div className="min-w-0 flex-1">
+                                <label htmlFor="att-del-stu-search" className="label">Find Student</label>
+                                <input
+                                    id="att-del-stu-search"
+                                    type="text"
+                                    placeholder="Enter Name or Admission No..."
+                                    value={searchQuery}
+                                    onChange={e => setSearchQuery(e.target.value)}
+                                    onKeyDown={e => e.key === 'Enter' && handleSearchStudent()}
+                                    className="input"
+                                />
+                            </div>
+                            <button type="button" onClick={handleSearchStudent} disabled={loading} className="btn btn-primary w-full sm:w-auto">
+                                Search
+                            </button>
+                        </div>
+
+                        {searchResults.length > 0 && (
+                            <div className="max-h-56 divide-y divide-neutral-100 overflow-y-auto rounded-lg border border-neutral-200 bg-white">
+                                {searchResults.map(s => (
+                                    <button
+                                        type="button"
+                                        key={s.student_id}
+                                        onClick={() => { setSelectedStudent(s); setSearchResults([]); }}
+                                        className={`flex w-full flex-wrap justify-between gap-x-3 px-3 py-2.5 text-left text-sm hover:bg-primary-50 ${selectedStudent?.student_id === s.student_id ? 'bg-primary-100 font-bold' : ''}`}
+                                    >
+                                        <span>{s.first_name} {s.last_name} ({s.admission_no})</span>
+                                        <span className="text-neutral-500">Class {s.class} {s.section || ''}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
+                        {selectedStudent && (
+                            <div className="rounded-lg border border-primary-200 bg-primary-50/40 p-3 sm:p-4">
+                                <div className="mb-3 flex items-start justify-between gap-3">
+                                    <span className="min-w-0 text-sm font-semibold text-primary-800">
+                                        Selected: {selectedStudent.first_name} {selectedStudent.last_name} ({selectedStudent.admission_no}) — Class {selectedStudent.class}
+                                    </span>
+                                    <button type="button" onClick={() => setSelectedStudent(null)} className="btn btn-link shrink-0 text-xs text-danger-600">Change</button>
+                                </div>
+                                <div className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" role="radiogroup" aria-label="Delete scope">
+                                    <label className="flex min-h-[2.25rem] cursor-pointer items-center gap-2">
+                                        <input type="radio" checked={studentScope === 'date'} onChange={() => setStudentScope('date')} /> Single Date
+                                    </label>
+                                    <label className="flex min-h-[2.25rem] cursor-pointer items-center gap-2">
+                                        <input type="radio" checked={studentScope === 'month'} onChange={() => setStudentScope('month')} /> Entire Month
+                                    </label>
+                                    <label className="flex min-h-[2.25rem] cursor-pointer items-center gap-2">
+                                        <input type="radio" checked={studentScope === 'range'} onChange={() => setStudentScope('range')} /> Date Range
+                                    </label>
+                                </div>
+                                {studentScope === 'date' && (
+                                    <div className="w-full sm:w-48">
+                                        <label htmlFor="att-del-stu-date" className="label">Date</label>
+                                        <input id="att-del-stu-date" type="date" value={date} onChange={e => setDate(e.target.value)} className="input" />
+                                    </div>
+                                )}
+                                {studentScope === 'month' && (
+                                    <div className="grid grid-cols-2 gap-3 sm:flex">
+                                        <div className="sm:w-44">
+                                            <label htmlFor="att-del-stu-month" className="label">Month</label>
+                                            <select id="att-del-stu-month" value={selectedMonth} onChange={e => setSelectedMonth(parseInt(e.target.value))} className="select">
+                                                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
+                                                    <option key={m} value={m}>{new Date(0, m - 1).toLocaleString('default', { month: 'long' })}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div className="sm:w-28">
+                                            <label htmlFor="att-del-stu-year" className="label">Year</label>
+                                            <input id="att-del-stu-year" type="number" inputMode="numeric" value={selectedYear} onChange={e => setSelectedYear(parseInt(e.target.value))} className="input" />
+                                        </div>
+                                    </div>
+                                )}
+                                {studentScope === 'range' && (
+                                    <div className="grid grid-cols-1 gap-3 xs:grid-cols-2 sm:flex">
+                                        <div className="sm:w-44">
+                                            <label htmlFor="att-del-stu-from" className="label">From Date</label>
+                                            <input id="att-del-stu-from" type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} className="input" />
+                                        </div>
+                                        <div className="sm:w-44">
+                                            <label htmlFor="att-del-stu-to" className="label">To Date</label>
+                                            <input id="att-del-stu-to" type="date" value={toDate} onChange={e => setToDate(e.target.value)} className="input" />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                <div className="flex justify-end border-t border-neutral-200 pt-4">
+                    <button
+                        type="button"
+                        onClick={handleDelete}
+                        disabled={loading}
+                        className="btn btn-danger w-full sm:w-auto"
+                    >
+                        {loading ? 'Processing...' : '⚠️ Confirm Delete Attendance'}
+                    </button>
                 </div>
             </div>
-        </div>
+        </section>
     );
 };
 
@@ -2367,7 +2409,7 @@ const StudentAttendance: React.FC<StudentAttendanceProps> = ({ navigateTo, defau
             case 'absent-report' as any:
                 return <AbsentReport />;
             case 'today':
-                return <div className="p-4 text-center text-gray-500">Today's Report Coming Soon</div>;
+                return <div className="card"><EmptyState title="Today's Report Coming Soon" /></div>;
             default:
                 return <TakeAttendanceForm />;
         }
@@ -2375,13 +2417,13 @@ const StudentAttendance: React.FC<StudentAttendanceProps> = ({ navigateTo, defau
 
     // Enhanced DropdownItem to handle clicks
     const ActionDropdownItem: React.FC<{ children: React.ReactNode, onClick: () => void }> = ({ children, onClick }) => (
-        <a href="#" onClick={(e) => { e.preventDefault(); onClick(); }} className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">
+        <a href="#" onClick={(e) => { e.preventDefault(); onClick(); }} className="menu-item" role="menuitem">
             {children}
         </a>
     );
 
     return (
-        <div className="h-full overflow-y-auto bg-gray-100">
+        <div className="page">
             <AttendanceHeader
                 activeTab={activeTab}
                 onTabChange={setActiveTab}

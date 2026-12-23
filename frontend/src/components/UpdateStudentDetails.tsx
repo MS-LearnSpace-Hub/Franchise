@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../api';
 import { SearchIcon, ArrowBackIcon, UserIcon } from './icons';
+import { EmptyState, LoadingState, notify } from '../ui';
 
 interface UpdateStudentDetailsProps {
     onBack: () => void;
@@ -319,136 +320,152 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
     };
 
     return (
-        <div className="flex flex-col h-screen overflow-hidden bg-white">
-            {/* Top Toolbar */}
-            <div className="p-4 border-b bg-gray-50 flex items-center justify-between shadow-sm">
-                <div className="flex items-center gap-4">
+        <div className="space-y-4">
+            {/* Title row */}
+            <div className="page-header mb-0 sm:mb-0">
+                <div className="flex min-w-0 items-center gap-3">
                     <button
+                        type="button"
                         onClick={onBack}
-                        className="p-2 hover:bg-gray-200 rounded-full transition-colors"
+                        className="btn-icon border border-neutral-200 bg-white"
                         title="Back"
+                        aria-label="Back"
                     >
-                        <ArrowBackIcon className="w-5 h-5 text-gray-600" />
+                        <ArrowBackIcon className="w-5 h-5" aria-hidden="true" />
                     </button>
-                    <h2 className="text-lg font-bold text-gray-800 uppercase tracking-wider">
-                        Update Student Details
-                    </h2>
-                </div>
-
-                <div className="flex items-center gap-4 flex-wrap">
-                    <select
-                        value={selectedClass}
-                        onChange={(e) => {
-                            setSelectedClass(e.target.value);
-                            setSelectedSection('');
-                        }}
-                        className="border border-gray-300 px-3 py-2 rounded-md text-sm focus:ring-violet-500 focus:border-violet-500 shadow-sm"
-                    >
-                        <option value="">-- Select Class --</option>
-                        {classOptions.map(c => (
-                            <option key={c.id} value={c.class_name}>{c.class_name}</option>
-                        ))}
-                    </select>
-
-                    <select
-                        value={selectedSection}
-                        onChange={(e) => setSelectedSection(e.target.value)}
-                        className="border border-gray-300 px-3 py-2 rounded-md text-sm focus:ring-violet-500 focus:border-violet-500 shadow-sm"
-                    >
-                        <option value="">-- Select Section --</option>
-                        {sectionOptions.map(s => (
-                            <option key={s} value={s}>{s}</option>
-                        ))}
-                    </select>
-
-                    <div className="relative">
-                        <input
-                            type="text"
-                            placeholder="Search students..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="border border-gray-300 px-3 py-2 pl-9 rounded-md text-sm focus:ring-violet-500 focus:border-violet-500 shadow-sm w-64"
-                        />
-                        <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <div className="min-w-0">
+                        <h2 className="text-lg font-semibold text-neutral-900">
+                            Update Student Details
+                        </h2>
+                        <p className="page-subtitle">Edit a category of fields for a whole class, one row at a time.</p>
                     </div>
                 </div>
             </div>
 
-            <div className="flex flex-1 overflow-hidden">
-                {/* Left Panel */}
-                <div className="w-64 border-r bg-gray-50 flex-shrink-0">
-                    <div className="p-4">
-                        <h3 className="text-xs font-semibold text-gray-400 uppercase mb-4 tracking-widest">
-                            Categories
-                        </h3>
-                        <nav className="space-y-1">
-                            {CATEGORIES.map(cat => (
-                                <button
-                                    key={cat.id}
-                                    onClick={() => setSelectedCategory(cat.id)}
-                                    className={`w-full text-left px-4 py-3 text-sm font-medium rounded-lg transition-all duration-200 ${selectedCategory === cat.id
-                                        ? 'bg-violet-600 text-white shadow-md'
-                                        : 'text-gray-600 hover:bg-gray-200 hover:text-gray-900'
-                                        }`}
-                                >
-                                    {cat.label}
-                                </button>
+            {/* Filters */}
+            <div className="card card-body">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <label htmlFor="update-details-class" className="label">Class</label>
+                        <select
+                            id="update-details-class"
+                            value={selectedClass}
+                            onChange={(e) => {
+                                setSelectedClass(e.target.value);
+                                setSelectedSection('');
+                            }}
+                            className="select"
+                        >
+                            <option value="">-- Select Class --</option>
+                            {classOptions.map(c => (
+                                <option key={c.id} value={c.class_name}>{c.class_name}</option>
                             ))}
-                        </nav>
+                        </select>
                     </div>
+
+                    <div>
+                        <label htmlFor="update-details-section" className="label">Section</label>
+                        <select
+                            id="update-details-section"
+                            value={selectedSection}
+                            onChange={(e) => setSelectedSection(e.target.value)}
+                            className="select"
+                        >
+                            <option value="">-- Select Section --</option>
+                            {sectionOptions.map(s => (
+                                <option key={s} value={s}>{s}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                        <label htmlFor="update-details-search" className="label">Search</label>
+                        <div className="relative">
+                            <input
+                                id="update-details-search"
+                                type="text"
+                                placeholder="Search students..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="input pl-9"
+                            />
+                            <SearchIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" aria-hidden="true" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start">
+                {/* Categories: side list on desktop, scrolling strip on phones */}
+                <div className="card min-w-0 p-2 lg:p-3">
+                    <h3 className="eyebrow mb-2 hidden px-2 lg:block">
+                        Categories
+                    </h3>
+                    <nav aria-label="Categories" className="scrollbar-none flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+                        {CATEGORIES.map(cat => (
+                            <button
+                                type="button"
+                                key={cat.id}
+                                onClick={() => setSelectedCategory(cat.id)}
+                                aria-pressed={selectedCategory === cat.id}
+                                className={`min-h-[2.5rem] shrink-0 whitespace-nowrap rounded-md px-3 text-left text-sm font-medium lg:w-full ${selectedCategory === cat.id
+                                    ? 'bg-primary-600 text-white'
+                                    : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
+                                    }`}
+                            >
+                                {cat.label}
+                            </button>
+                        ))}
+                    </nav>
                 </div>
 
                 {/* Right Panel */}
-                <div className="flex-1 flex flex-col overflow-hidden">
+                <div className="min-w-0 space-y-3">
                     {/* Table */}
-                    <div className="flex-1 overflow-auto">
-                        <table className="min-w-full divide-y divide-gray-200 text-sm">
-                            <thead className="bg-gray-100 sticky top-0 z-10 shadow-sm">
+                    <div className="table-wrap">
+                        <table className="data-table">
+                            <thead>
                                 <tr>
-                                    <th className="px-4 py-3 text-left font-bold text-gray-600 uppercase tracking-tight whitespace-nowrap">
+                                    <th>
                                         S.No
                                     </th>
-                                    <th className="px-4 py-3 text-left font-bold text-gray-600 uppercase tracking-tight whitespace-nowrap">
+                                    <th>
                                         Student Name
                                     </th>
-                                    <th className="px-4 py-3 text-left font-bold text-gray-600 uppercase tracking-tight whitespace-nowrap">
+                                    <th>
                                         Adm No.
                                     </th>
                                     {activeCat.columns.map(col => (
                                         <th
                                             key={col.key}
-                                            className="px-4 py-3 text-left font-bold text-gray-600 uppercase tracking-tight whitespace-nowrap"
                                         >
                                             {col.label}
                                         </th>
                                     ))}
-                                    <th className="px-4 py-3 text-left font-bold text-violet-700 uppercase tracking-tight bg-violet-50 w-28 whitespace-nowrap">
+                                    <th className="w-28">
                                         Action
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="bg-white divide-y divide-gray-200">
+                            <tbody>
                                 {loading ? (
                                     <tr>
                                         <td
                                             colSpan={activeCat.columns.length + 4}
-                                            className="px-4 py-10 text-center text-gray-500 italic"
                                         >
-                                            <div className="flex items-center justify-center gap-2">
-                                                <div className="w-4 h-4 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
-                                                Loading students...
-                                            </div>
+                                            <LoadingState label="Loading students..." />
                                         </td>
                                     </tr>
                                 ) : currentStudents.length === 0 ? (
                                     <tr>
                                         <td
                                             colSpan={activeCat.columns.length + 4}
-                                            className="px-4 py-10 text-center text-gray-500 italic"
                                         >
-                                            {selectedClass && selectedSection
-                                                ? 'No students found matching your filters.'
-                                                : 'Please select a Class and Section to view students.'}
+                                            <EmptyState
+                                                title={selectedClass && selectedSection
+                                                    ? 'No students found matching your filters.'
+                                                    : 'Please select a Class and Section to view students.'}
+                                            />
                                         </td>
                                     </tr>
                                 ) : (
@@ -464,23 +481,23 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
                                             <tr
                                                 key={sid}
                                                 className={`transition-colors duration-150 ${hasError
-                                                    ? 'bg-red-50'
+                                                    ? 'bg-danger-50'
                                                     : isSuccess
-                                                        ? 'bg-green-50'
+                                                        ? 'bg-accent-50'
                                                         : isModified
-                                                            ? 'bg-yellow-50'
-                                                            : 'hover:bg-violet-50'
+                                                            ? 'bg-warning-50'
+                                                            : ''
                                                     }`}
                                             >
-                                                <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                                                <td className="whitespace-nowrap text-neutral-500">
                                                     {indexOfFirstStudent + idx + 1}
                                                 </td>
-                                                <td className="px-4 py-3 whitespace-nowrap">
+                                                <td className="whitespace-nowrap">
                                                     <div className="flex items-center gap-3">
                                                         {student.photo ? (
                                                             <img
                                                                 src={student.photo}
-                                                                className="w-9 h-9 rounded-full border shadow-sm object-cover flex-shrink-0"
+                                                                className="w-9 h-9 rounded-full border border-neutral-200 object-cover flex-shrink-0"
                                                                 alt={student.name}
                                                                 onError={(e) => {
                                                                     (e.target as HTMLImageElement).src = '';
@@ -488,16 +505,16 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
                                                                 }}
                                                             />
                                                         ) : (
-                                                            <div className="w-9 h-9 rounded-full border bg-violet-50 flex items-center justify-center flex-shrink-0">
-                                                                <UserIcon className="w-5 h-5 text-violet-400" />
+                                                            <div className="w-9 h-9 rounded-full border border-neutral-200 bg-neutral-100 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                                                                <UserIcon className="w-5 h-5 text-neutral-400" />
                                                             </div>
                                                         )}
-                                                        <span className="font-semibold text-gray-900 text-sm">
+                                                        <span className="font-semibold text-neutral-900 text-sm">
                                                             {student.name}
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 py-3 font-mono text-gray-600 text-xs whitespace-nowrap">
+                                                <td className="whitespace-nowrap text-neutral-600">
                                                     {student.admission_no || student.admNo}
                                                 </td>
 
@@ -509,24 +526,25 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
                                                         : '';
 
                                                     return (
-                                                        <td key={col.key} className="px-2 py-2 text-gray-700">
+                                                        <td key={col.key} className="!px-2 !py-1.5">
                                                             {isDisplayReadOnly ? (
-                                                                <span className="text-gray-400 italic text-xs px-2">
+                                                                <span className="px-2 text-neutral-500">
                                                                     {displayVal || '-'}
                                                                 </span>
                                                             ) : (
                                                                 <input
                                                                     type="text"
+                                                                    aria-label={`${col.label} – ${student.name}`}
                                                                     value={displayVal}
                                                                     onChange={(e) =>
                                                                         handleFieldChange(sid, col.key, e.target.value)
                                                                     }
                                                                     disabled={isSaving}
-                                                                    className={`w-full min-w-[100px] px-2 py-1.5 border rounded text-sm outline-none transition-all ${isSaving
-                                                                        ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-200'
+                                                                    className={`input input-sm min-w-[100px] ${isSaving
+                                                                        ? 'opacity-50'
                                                                         : modifiedStudents[sid]?.[col.key] !== undefined
-                                                                            ? 'border-violet-400 bg-violet-50 focus:border-violet-600 focus:bg-white'
-                                                                            : 'border-transparent hover:border-gray-300 focus:border-violet-500 focus:bg-white bg-transparent'
+                                                                            ? 'border-primary-400 bg-primary-50'
+                                                                            : ''
                                                                         }`}
                                                                 />
                                                             )}
@@ -534,33 +552,35 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
                                                     );
                                                 })}
 
-                                                <td className="px-4 py-3 bg-violet-50">
+                                                <td>
                                                     <div className="flex flex-col gap-1 items-center">
                                                         {hasError && (
-                                                            <div
-                                                                className="text-xs text-red-600 max-w-[120px] text-center leading-tight cursor-pointer"
+                                                            <button
+                                                                type="button"
+                                                                className="badge badge-danger max-w-[120px] cursor-pointer"
                                                                 title={saveErrors[sid]}
-                                                                onClick={() => alert(saveErrors[sid])}
+                                                                onClick={() => notify(saveErrors[sid], 'error')}
                                                             >
                                                                 ⚠️ Error
-                                                            </div>
+                                                            </button>
                                                         )}
                                                         {isSuccess && (
-                                                            <span className="text-xs text-green-600 font-medium">
+                                                            <span className="badge badge-success" role="status">
                                                                 ✓ Saved
                                                             </span>
                                                         )}
                                                         {isModified && !isSaving && (
                                                             <button
+                                                                type="button"
                                                                 onClick={() => saveStudentChanges(sid)}
-                                                                className="px-3 py-1.5 bg-green-600 text-white text-xs font-bold rounded shadow-sm hover:bg-green-700 active:bg-green-800 transition-colors whitespace-nowrap w-full"
+                                                                className="btn btn-primary btn-sm w-full"
                                                             >
                                                                 SAVE
                                                             </button>
                                                         )}
                                                         {isSaving && (
-                                                            <div className="flex items-center gap-1 text-xs text-violet-600">
-                                                                <div className="w-3 h-3 border-2 border-violet-500 border-t-transparent rounded-full animate-spin" />
+                                                            <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-primary-700" role="status">
+                                                                <span className="spinner h-3 w-3" aria-hidden="true" />
                                                                 Saving...
                                                             </div>
                                                         )}
@@ -574,26 +594,24 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
                         </table>
                     </div>
 
-                    {/* Pagination Bar - like second image */}
+                    {/* Pagination Bar */}
                     {totalStudents > 0 && (
-                        <div className="border-t bg-white px-6 py-3 flex items-center justify-between flex-shrink-0">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             {/* Left: Record info */}
-                            <span className="text-sm text-gray-500 italic">
+                            <span className="text-sm text-neutral-500">
                                 Showing {totalStudents === 0 ? 0 : indexOfFirstStudent + 1} to{' '}
                                 {indexOfLastStudent} of {totalStudents} records
                             </span>
 
                             {/* Right: Pagination controls */}
                             {totalPages > 1 && (
-                                <div className="flex items-center gap-1">
+                                <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1">
                                     {/* Previous */}
                                     <button
+                                        type="button"
                                         onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                                         disabled={currentPage === 1}
-                                        className={`px-3 py-1.5 text-sm rounded border transition-colors ${currentPage === 1
-                                            ? 'text-gray-300 border-gray-200 cursor-not-allowed bg-white'
-                                            : 'text-gray-600 border-gray-300 hover:bg-gray-100 bg-white cursor-pointer'
-                                            }`}
+                                        className="btn btn-secondary btn-sm"
                                     >
                                         Previous
                                     </button>
@@ -602,13 +620,16 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
                                     {getPageNumbers().map((page, index) => (
                                         <React.Fragment key={index}>
                                             {page === '...' ? (
-                                                <span className="px-2 py-1.5 text-sm text-gray-400">...</span>
+                                                <span className="px-1 text-sm text-neutral-400" aria-hidden="true">...</span>
                                             ) : (
                                                 <button
+                                                    type="button"
                                                     onClick={() => setCurrentPage(page as number)}
-                                                    className={`min-w-[34px] px-2 py-1.5 text-sm rounded border transition-colors ${currentPage === page
-                                                        ? 'bg-violet-600 text-white border-violet-600 font-semibold'
-                                                        : 'text-gray-600 border-gray-300 hover:bg-gray-100 bg-white'
+                                                    aria-current={currentPage === page ? 'page' : undefined}
+                                                    aria-label={`Page ${page}`}
+                                                    className={`btn btn-sm min-w-[2rem] px-2 ${currentPage === page
+                                                        ? 'btn-primary'
+                                                        : 'btn-ghost'
                                                         }`}
                                                 >
                                                     {page}
@@ -619,16 +640,14 @@ const UpdateStudentDetails: React.FC<UpdateStudentDetailsProps> = ({ onBack }) =
 
                                     {/* Next */}
                                     <button
+                                        type="button"
                                         onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                                         disabled={currentPage === totalPages}
-                                        className={`px-3 py-1.5 text-sm rounded border transition-colors ${currentPage === totalPages
-                                            ? 'text-gray-300 border-gray-200 cursor-not-allowed bg-white'
-                                            : 'text-gray-600 border-gray-300 hover:bg-gray-100 bg-white cursor-pointer'
-                                            }`}
+                                        className="btn btn-secondary btn-sm"
                                     >
                                         Next
                                     </button>
-                                </div>
+                                </nav>
                             )}
                         </div>
                     )}

@@ -5,6 +5,7 @@ import StaffProfile from './StaffProfile';
 import { EyeIcon, PencilIcon } from './icons';
 import CreateStaffWizard from './hr/CreateStaffWizard';
 import { UpdateStaffDetails } from './hr/UpdateStaffDetails';
+import { Alert, EmptyState, LoadingState } from '../ui';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,13 +38,13 @@ interface SelectOption {
 // ─── Status badge helper ──────────────────────────────────────────────────────
 
 const statusColor: Record<string, string> = {
-    ACTIVE: 'bg-emerald-100 text-emerald-800',
-    PROBATION: 'bg-amber-100 text-amber-800',
-    NOTICE_PERIOD: 'bg-orange-100 text-orange-800',
-    SUSPENDED: 'bg-red-100 text-red-800',
-    RESIGNED: 'bg-slate-100 text-slate-600',
-    TERMINATED: 'bg-red-200 text-red-900',
-    RETIRED: 'bg-purple-100 text-purple-800',
+    ACTIVE: 'badge-success',
+    PROBATION: 'badge-warning',
+    NOTICE_PERIOD: 'badge-warning',
+    SUSPENDED: 'badge-danger',
+    RESIGNED: 'badge-neutral',
+    TERMINATED: 'badge-danger',
+    RETIRED: 'badge-primary',
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -237,7 +238,7 @@ export const StaffMaster: React.FC<{ mode?: 'master' | 'profile' | 'update' }> =
 
     if (editingStaffId) {
         return (
-            <div className="max-w-7xl mx-auto px-4 py-8">
+            <div className="mx-auto max-w-7xl">
                 <UpdateStaffDetails 
                     staffId={editingStaffId} 
                     onClose={() => setEditingStaffId(null)} 
@@ -251,25 +252,25 @@ export const StaffMaster: React.FC<{ mode?: 'master' | 'profile' | 'update' }> =
 
     // ── JSX ───────────────────────────────────────────────────────────────────
     return (
-        <div className="space-y-6">
+        <div>
 
             {/* ── Page header ──────────────────────────────────────────────── */}
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-xl font-bold text-slate-800">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">
                         {mode === 'profile' ? 'Staff Profile' : mode === 'update' ? 'Staff Update' : 'Staff Master'}
                     </h2>
-                    <p className="text-sm text-slate-500 mt-0.5">
+                    <p className="page-subtitle">
                         {staffList.length} staff member{staffList.length !== 1 ? 's' : ''} registered
                     </p>
                 </div>
                 {canWrite && mode === 'master' && (
                     <button
                         onClick={() => { setShowForm(!showForm); setForm(blankForm); setResult(null); }}
-                        className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg shadow-sm transition-colors"
+                        className={`btn w-full sm:w-auto ${showForm ? 'btn-secondary' : 'btn-primary'}`}
                         id="btn-add-staff"
                     >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={showForm ? "M6 18L18 6M6 6l12 12" : "M12 4v16m8-8H4"} />
                         </svg>
                         {showForm ? 'Cancel' : 'Add Staff'}
@@ -277,185 +278,178 @@ export const StaffMaster: React.FC<{ mode?: 'master' | 'profile' | 'update' }> =
                 )}
             </div>
 
-            {/* ── Result banner ─────────────────────────────────────────────── */}
-            {result && (
-                <div className={`rounded-xl border p-4 ${result.success ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'}`}>
-                    {result.success ? (
-                        <div className="flex items-start gap-3">
-                            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                                <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                </svg>
+            <div className="space-y-4">
+                {/* ── Result banner ─────────────────────────────────────────────── */}
+                {result && (
+                    result.success ? (
+                        <Alert tone="success" title={result.message}>
+                            <div className="mt-1 flex flex-wrap gap-2">
+                                {result.staff_code && (
+                                    <span className="badge border border-accent-200 bg-white font-mono text-accent-800">
+                                        🪪 Staff Code: {result.staff_code}
+                                    </span>
+                                )}
+                                {result.employee_id && (
+                                    <span className="badge border border-primary-200 bg-white font-mono text-primary-800">
+                                        🔑 Employee ID: {result.employee_id}
+                                    </span>
+                                )}
+                                {result.staff_code && !result.isUpdate && (
+                                    <span className="badge badge-warning whitespace-normal text-left">
+                                        🔐 Temporary password = Staff Code (must change on first login)
+                                    </span>
+                                )}
                             </div>
-                            <div>
-                                <p className="font-semibold text-emerald-800 text-sm">{result.message}</p>
-                                <div className="mt-2 flex flex-wrap gap-3">
-                                    {result.staff_code && (
-                                        <span className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 text-xs font-mono font-bold px-3 py-1.5 rounded-lg">
-                                            🪪 Staff Code: {result.staff_code}
-                                        </span>
-                                    )}
-                                    {result.employee_id && (
-                                        <span className="inline-flex items-center gap-1.5 bg-blue-100 text-blue-800 text-xs font-mono font-bold px-3 py-1.5 rounded-lg">
-                                            🔑 Employee ID: {result.employee_id}
-                                        </span>
-                                    )}
-                                    {result.staff_code && !result.isUpdate && (
-                                        <span className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-800 text-xs font-semibold px-3 py-1.5 rounded-lg">
-                                            🔐 Temporary password = Staff Code (must change on first login)
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
+                        </Alert>
                     ) : (
-                        <p className="text-red-800 text-sm font-medium">{result.message}</p>
-                    )}
-                </div>
-            )}
+                        <Alert tone="danger">{result.message}</Alert>
+                    )
+                )}
 
-            {/* ── Add Staff Form ────────────────────────────────────────────── */}
-            {showForm && canWrite && (
-                <CreateStaffWizard 
-                    onClose={() => setShowForm(false)} 
-                    onSuccess={(staffId) => {
-                        setShowForm(false);
-                        setViewingStaffId(staffId);
-                        fetchData();
-                    }} 
-                />
-            )}
-            {/* ── Filters and List (Hidden when editing/adding) ──────────────── */}
-            {!showForm && (
-                <>
-                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-end gap-3 mb-4">
-                        {/* Branch Dropdown */}
-                        {!isSingleBranch && (
-                            <div className="w-48">
-                                <label className="block text-xs font-semibold text-slate-600 mb-1">Branch</label>
+                {/* ── Add Staff Form ────────────────────────────────────────────── */}
+                {showForm && canWrite && (
+                    <CreateStaffWizard 
+                        onClose={() => setShowForm(false)} 
+                        onSuccess={(staffId) => {
+                            setShowForm(false);
+                            setViewingStaffId(staffId);
+                            fetchData();
+                        }} 
+                    />
+                )}
+                {/* ── Filters and List (Hidden when editing/adding) ──────────────── */}
+                {!showForm && (
+                    <>
+                        <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-end">
+                            {/* Branch Dropdown */}
+                            {!isSingleBranch && (
+                                <div className="w-full sm:w-44">
+                                    <label htmlFor="staff-master-branch" className="label">Branch</label>
+                                    <select
+                                        id="staff-master-branch"
+                                        className="select"
+                                        value={searchBranchId}
+                                        onChange={(e) => setSearchBranchId(e.target.value)}
+                                    >
+                                        <option value="">-All Branches-</option>
+                                        {allowedBranches.map((b) => (
+                                            <option key={b.branch_id} value={b.branch_id}>
+                                                {b.branch_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            {/* Department Dropdown */}
+                            <div className="w-full sm:w-44">
+                                <label htmlFor="staff-master-department" className="label">Department</label>
                                 <select
-                                    className="w-full text-sm border border-slate-300 rounded-lg bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                                    value={searchBranchId}
-                                    onChange={(e) => setSearchBranchId(e.target.value)}
+                                    id="staff-master-department"
+                                    className="select"
+                                    value={searchDeptId}
+                                    onChange={(e) => setSearchDeptId(e.target.value)}
                                 >
-                                    <option value="">-All Branches-</option>
-                                    {allowedBranches.map((b) => (
-                                        <option key={b.branch_id} value={b.branch_id}>
-                                            {b.branch_name}
-                                        </option>
+                                    <option value="">All Departments</option>
+                                    {departments.map((d) => (
+                                        <option key={d.id} value={d.id}>{d.label}</option>
                                     ))}
                                 </select>
                             </div>
-                        )}
 
-                        {/* Department Dropdown */}
-                        <div className="w-48">
-                            <label className="block text-xs font-semibold text-slate-600 mb-1">Department</label>
-                            <select
-                                className="w-full text-sm border border-slate-300 rounded-lg bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                                value={searchDeptId}
-                                onChange={(e) => setSearchDeptId(e.target.value)}
-                            >
-                                <option value="">All Departments</option>
-                                {departments.map((d) => (
-                                    <option key={d.id} value={d.id}>{d.label}</option>
-                                ))}
-                            </select>
-                        </div>
+                            {/* Status Dropdown */}
+                            <div className="w-full sm:w-36">
+                                <label htmlFor="staff-master-status" className="label">Status</label>
+                                <select
+                                    id="staff-master-status"
+                                    className="select"
+                                    value={searchStatus}
+                                    onChange={(e) => setSearchStatus(e.target.value)}
+                                >
+                                    <option value="">All</option>
+                                    <option value="ACTIVE">Active</option>
+                                    <option value="INACTIVE">Inactive</option>
+                                </select>
+                            </div>
 
-                        {/* Status Dropdown */}
-                        <div className="w-40">
-                            <label className="block text-xs font-semibold text-slate-600 mb-1">Status</label>
-                            <select
-                                className="w-full text-sm border border-slate-300 rounded-lg bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                                value={searchStatus}
-                                onChange={(e) => setSearchStatus(e.target.value)}
-                            >
-                                <option value="">All</option>
-                                <option value="ACTIVE">Active</option>
-                                <option value="INACTIVE">Inactive</option>
-                            </select>
-                        </div>
+                            {/* Search By Dropdown */}
+                            <div className="w-full sm:w-40">
+                                <label htmlFor="staff-master-search-by" className="label">Search By</label>
+                                <select
+                                    id="staff-master-search-by"
+                                    className="select"
+                                    value={searchBy}
+                                    onChange={(e) => setSearchBy(e.target.value)}
+                                >
+                                    <option value="staff_code">Staff Code</option>
+                                    <option value="employee_id">Employee ID</option>
+                                    <option value="biometric_id">Biometric ID</option>
+                                    <option value="first_name">Staff Name</option>
+                                    <option value="mobile">Mobile</option>
+                                    <option value="email">Email</option>
+                                </select>
+                            </div>
 
-                        {/* Search By Dropdown */}
-                        <div className="w-40">
-                            <label className="block text-xs font-semibold text-slate-600 mb-1">Search By</label>
-                            <select
-                                className="w-full text-sm border border-slate-300 rounded-lg bg-white px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
-                                value={searchBy}
-                                onChange={(e) => setSearchBy(e.target.value)}
-                            >
-                                <option value="staff_code">Staff Code</option>
-                                <option value="employee_id">Employee ID</option>
-                                <option value="biometric_id">Biometric ID</option>
-                                <option value="first_name">Staff Name</option>
-                                <option value="mobile">Mobile</option>
-                                <option value="email">Email</option>
-                            </select>
-                        </div>
+                            {/* Search Input */}
+                            <div className="w-full sm:min-w-[200px] sm:flex-1">
+                                <label htmlFor="staff-master-query" className="label">Search Query</label>
+                                <input
+                                    id="staff-master-query"
+                                    type="text"
+                                    placeholder="Search..."
+                                    className="input"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && fetchData()}
+                                />
+                            </div>
 
-                        {/* Search Input */}
-                        <div className="flex-1 min-w-[200px]">
-                            <label className="block text-xs font-semibold text-slate-600 mb-1">Search Query</label>
-                            <input
-                                type="text"
-                                placeholder="Search..."
-                                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && fetchData()}
-                            />
+                            {/* Search Button */}
+                            <div>
+                                <button
+                                    onClick={fetchData}
+                                    className="btn btn-primary w-full sm:w-auto"
+                                >
+                                    Search
+                                </button>
+                            </div>
                         </div>
-
-                        {/* Search Button */}
-                        <div>
-                            <button
-                                onClick={fetchData}
-                                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg text-sm font-semibold shadow-sm transition-colors"
-                            >
-                                Search
-                            </button>
-                        </div>
-                    </div>
-                    <div className="mb-4">
-                        <span className="text-xs text-slate-500">
+                        <p className="text-xs text-neutral-500" aria-live="polite">
                             {loading ? 'Loading…' : `${filteredStaff.length} result${filteredStaff.length !== 1 ? 's' : ''}`}
-                        </span>
-                    </div>
+                        </p>
 
-                    {/* ── Staff Table ───────────────────────────────────────────────── */}
-                    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm text-left">
-                                <thead className="bg-slate-50 border-b border-slate-200">
+                        {/* ── Staff Table ───────────────────────────────────────────────── */}
+                        <div className="table-wrap">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
-                                        <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Employee</th>
-                                        <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Category</th>
-                                        <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Department / Designation</th>
-                                        <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Type</th>
-                                        <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                                        <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">Contact</th>
-                                        <th className="px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+                                        <th>Employee</th>
+                                        <th>Category</th>
+                                        <th>Department / Designation</th>
+                                        <th>Type</th>
+                                        <th>Status</th>
+                                        <th>Contact</th>
+                                        <th className="actions">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody>
                                     {filteredStaff.map((st) => (
-                                        <tr key={st.id} className="hover:bg-slate-50 transition-colors">
-                                            <td className="px-4 py-3">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
-                                                        <span className="text-emerald-700 font-bold text-sm">
+                                        <tr key={st.id}>
+                                            <td data-label="Employee" data-primary>
+                                                <div className="flex min-w-0 items-center gap-3">
+                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-50" aria-hidden="true">
+                                                        <span className="text-sm font-semibold text-primary-700">
                                                             {st.first_name?.[0] ?? '?'}
                                                         </span>
                                                     </div>
-                                                    <div>
-                                                        <p className="font-semibold text-slate-800">{st.display_name}</p>
-                                                        <div className="flex items-center gap-2 mt-0.5">
-                                                            <span className="font-mono text-xs text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                                                    <div className="min-w-0">
+                                                        <p className="font-semibold text-neutral-900">{st.display_name}</p>
+                                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                                                            <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs font-normal text-neutral-600">
                                                                 {st.staff_code}
                                                             </span>
                                                             {st.employee_id && (
-                                                                <span className="font-mono text-xs text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">
+                                                                <span className="rounded bg-primary-50 px-1.5 py-0.5 font-mono text-xs font-normal text-primary-700">
                                                                     ID: {st.employee_id}
                                                                 </span>
                                                             )}
@@ -463,34 +457,39 @@ export const StaffMaster: React.FC<{ mode?: 'master' | 'profile' | 'update' }> =
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-3">
-                                                <span className="text-xs font-medium text-slate-700 bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full">
+                                            <td data-label="Category">
+                                                <span className="badge badge-neutral whitespace-normal">
                                                     {st.staff_category_name ?? '—'}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3">
-                                                <p className="font-medium text-slate-700">{st.department_name ?? '—'}</p>
-                                                <p className="text-xs text-slate-400">{st.designation_name ?? ''}</p>
+                                            <td data-label="Department / Designation">
+                                                <div>
+                                                    <p className="font-medium text-neutral-800">{st.department_name ?? '—'}</p>
+                                                    <p className="text-xs text-neutral-500">{st.designation_name ?? ''}</p>
+                                                </div>
                                             </td>
-                                            <td className="px-4 py-3 text-slate-600 text-xs capitalize">
+                                            <td data-label="Type" className="text-xs capitalize text-neutral-600">
                                                 {st.employment_type?.toLowerCase().replace('_', ' ') ?? '—'}
                                             </td>
-                                            <td className="px-4 py-3">
-                                                <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${statusColor[st.staff_status_name?.toUpperCase() ?? st.employment_status] ?? 'bg-slate-100 text-slate-600'}`}>
+                                            <td data-label="Status">
+                                                <span className={`badge badge-dot ${statusColor[st.staff_status_name?.toUpperCase() ?? st.employment_status] ?? 'badge-neutral'}`}>
                                                     {st.staff_status_name ?? st.employment_status}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3 text-slate-500 text-xs">
-                                                <p>{st.mobile ?? '—'}</p>
-                                                <p className="truncate max-w-[140px]">{st.email ?? ''}</p>
+                                            <td data-label="Contact" className="text-xs text-neutral-600">
+                                                <div className="min-w-0">
+                                                    <p>{st.mobile ?? '—'}</p>
+                                                    <p className="max-w-[180px] truncate">{st.email ?? ''}</p>
+                                                </div>
                                             </td>
-                                            <td className="px-4 py-3 text-right">
-                                                <div className="flex justify-end gap-2">
+                                            <td className="actions">
+                                                <div className="flex justify-end gap-1">
                                                     {mode !== 'update' && (
                                                         <button
                                                             onClick={() => setViewingStaffId(st.id)}
-                                                            className="text-blue-600 hover:text-blue-800 p-1.5 rounded-lg hover:bg-blue-50 transition-colors"
+                                                            className="btn-icon text-primary-700"
                                                             title="View Profile"
+                                                            aria-label="View Profile"
                                                         >
                                                             <EyeIcon className="w-5 h-5" />
                                                         </button>
@@ -498,8 +497,9 @@ export const StaffMaster: React.FC<{ mode?: 'master' | 'profile' | 'update' }> =
                                                     {mode !== 'profile' && canWrite && (
                                                         <button
                                                             onClick={() => setEditingStaffId(st.id)}
-                                                            className="text-emerald-600 hover:text-emerald-800 p-1.5 rounded-lg hover:bg-emerald-50 transition-colors"
+                                                            className="btn-icon text-primary-700"
                                                             title="Edit Profile"
+                                                            aria-label="Edit Profile"
                                                         >
                                                             <PencilIcon className="w-5 h-5" />
                                                         </button>
@@ -510,24 +510,19 @@ export const StaffMaster: React.FC<{ mode?: 'master' | 'profile' | 'update' }> =
                                     ))}
                                     {filteredStaff.length === 0 && (
                                         <tr>
-                                            <td colSpan={canWrite ? 7 : 6} className="px-4 py-12 text-center text-slate-400">
-                                                <div className="flex flex-col items-center gap-2">
-                                                    <svg className="w-8 h-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0" />
-                                                    </svg>
-                                                    <span className="text-sm">
-                                                        {loading ? 'Loading staff…' : 'No staff found. Add your first staff member above.'}
-                                                    </span>
-                                                </div>
+                                            <td colSpan={canWrite ? 7 : 6}>
+                                                {loading
+                                                    ? <LoadingState label="Loading staff…" />
+                                                    : <EmptyState title="No staff found" description="No staff found. Add your first staff member above." />}
                                             </td>
                                         </tr>
                                     )}
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-                </>
-            )}
+                    </>
+                )}
+            </div>
         </div>
     );
 };

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
+import { EmptyState, LoadingState, notify } from "../ui";
 
 interface Student {
     student_id: number;
@@ -15,6 +17,8 @@ interface Subject {
 }
 
 const AssignStudentSubjects: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // Context / Filters
     const [academicYear, setAcademicYear] = useState("");
     const [branch, setBranch] = useState("");
@@ -150,7 +154,7 @@ const AssignStudentSubjects: React.FC = () => {
 
         } catch (e) {
             console.error("Failed to fetch assignment data", e);
-            alert("Error fetching data");
+            notify("Error fetching data", "error");
         } finally {
             setLoading(false);
         }
@@ -235,172 +239,164 @@ const AssignStudentSubjects: React.FC = () => {
                 data: payloadData
             });
 
-            alert("Saved successfully!");
+            notify("Saved successfully!", "success");
             // Refresh to sync
             fetchData();
 
         } catch (e) {
             console.error("Save failed", e);
-            alert("Failed to save assignments.");
+            notify("Failed to save assignments.", "error");
         } finally {
             setSaving(false);
         }
     };
 
     return (
-        <div className="p-6 bg-white min-h-screen">
-            <h2 className="text-2xl font-bold mb-6 text-gray-800">Assign Student-Subjects</h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Assign Student-Subjects</h2>
+                    <p className="page-subtitle">Choose a class, then tick the subjects each student takes.</p>
+                </div>
+            </div>
 
             {/* Top Bar / Filters */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6 p-4 bg-gray-50 rounded-lg shadow-sm border">
-                {/* Academic Year (Read Only) */}
-                <div className="flex flex-col">
-                    <label className="text-sm font-semibold text-gray-600 mb-1">Academic Year</label>
-                    <div className="px-3 py-2 bg-gray-200 rounded text-gray-700 font-medium">
-                        {academicYear}
+            <div className="card card-body">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {/* Academic Year (Read Only) */}
+                    <div>
+                        <span className="label">Academic Year</span>
+                        <div className="flex h-10 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm font-medium text-neutral-700">
+                            {academicYear}
+                        </div>
                     </div>
-                </div>
 
-                {/* Branch (Read Only) */}
-                <div className="flex flex-col">
-                    <label className="text-sm font-semibold text-gray-600 mb-1">Branch</label>
-                    <div className="px-3 py-2 bg-gray-200 rounded text-gray-700 font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-                        {branch}
+                    {/* Branch (Read Only) */}
+                    <div className="min-w-0">
+                        <span className="label">Branch</span>
+                        <div className="flex h-10 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm font-medium text-neutral-700">
+                            <span className="truncate">{branch}</span>
+                        </div>
                     </div>
-                </div>
 
-                {/* Class Dropdown */}
-                <div className="flex flex-col">
-                    <label className="text-sm font-semibold text-gray-600 mb-1">Class</label>
-                    <select
-                        className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-indigo-500 outline-none"
-                        value={selectedClass}
-                        onChange={(e) => setSelectedClass(e.target.value)}
-                    >
-                        <option value="">Select Class</option>
-                        {classList.map((c: any) => (
-                            <option key={c.id} value={c.class_name}>{c.class_name}</option>
-                        ))}
-                    </select>
-                </div>
-
-                {/* Section Dropdown */}
-                <div className="flex flex-col">
-                    <label className="text-sm font-semibold text-gray-600 mb-1">Section</label>
-                    <select
-                        className="w-full px-3 py-2 border rounded focus:ring-2 focus:ring-indigo-500 outline-none"
-                        value={selectedSection}
-                        onChange={(e) => setSelectedSection(e.target.value)}
-                        disabled={!selectedClass}
-                    >
-                        <option value="">All Sections</option>
-                        {sectionList.map((sec) => (
-                            <option key={sec} value={sec}>{sec}</option>
-                        ))}
-                    </select>
-                </div>
-
-                {/* Subject Type */}
-                <div className="flex flex-col">
-                    <label className="text-sm font-semibold text-gray-600 mb-1">Subject Type</label>
-                    <div className="flex items-center space-x-4 h-full">
-                        <label className="flex items-center cursor-pointer">
-                            <input
-                                type="radio"
-                                name="subjectType"
-                                className="mr-2"
-                                value="Academic"
-                                checked={subjectType === "Academic"}
-                                onChange={(e) => setSubjectType(e.target.value)}
-                            />
-                            Academic
-                        </label>
-                        <label className="flex items-center cursor-pointer">
-                            <input
-                                type="radio"
-                                name="subjectType"
-                                className="mr-2"
-                                value="Deeniyath"
-                                checked={subjectType === "Deeniyath"}
-                                onChange={(e) => setSubjectType(e.target.value)}
-                            />
-                            Deeniyath
-                        </label>
-                        <label className="flex items-center cursor-pointer">
-                            <input
-                                type="radio"
-                                name="subjectType"
-                                className="mr-2"
-                                value="Non-Scholastic"
-                                checked={subjectType === "Non-Scholastic"}
-                                onChange={(e) => setSubjectType(e.target.value)}
-                            />
-                            Non-Scholastic
-                        </label>
+                    {/* Class Dropdown */}
+                    <div>
+                        <label htmlFor="ass-class" className="label">Class</label>
+                        <select
+                            id="ass-class"
+                            className="select"
+                            value={selectedClass}
+                            onChange={(e) => setSelectedClass(e.target.value)}
+                        >
+                            <option value="">Select Class</option>
+                            {classList.map((c: any) => (
+                                <option key={c.id} value={c.class_name}>{c.class_name}</option>
+                            ))}
+                        </select>
                     </div>
+
+                    {/* Section Dropdown */}
+                    <div>
+                        <label htmlFor="ass-section" className="label">Section</label>
+                        <select
+                            id="ass-section"
+                            className="select"
+                            value={selectedSection}
+                            onChange={(e) => setSelectedSection(e.target.value)}
+                            disabled={!selectedClass}
+                        >
+                            <option value="">All Sections</option>
+                            {sectionList.map((sec) => (
+                                <option key={sec} value={sec}>{sec}</option>
+                            ))}
+                        </select>
+                    </div>
+
+                    {/* Subject Type */}
+                    <fieldset className="sm:col-span-2 lg:col-span-4">
+                        <legend className="label">Subject Type</legend>
+                        <div className="flex flex-wrap gap-x-5 gap-y-1">
+                            {subjectCategories.map((c) => (
+                                <label key={c} className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 text-sm text-neutral-800">
+                                    <input
+                                        type="radio"
+                                        name="subjectType"
+                                        className="h-4 w-4 accent-primary-600"
+                                        value={c}
+                                        checked={subjectType === c}
+                                        onChange={(e) => setSubjectType(e.target.value)}
+                                    />
+                                    {c}
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
                 </div>
             </div>
 
             {/* Grid */}
             {loading ? (
-                <div className="text-center py-10 text-gray-500">Loading data...</div>
+                <div className="card"><LoadingState label="Loading data..." /></div>
             ) : (
                 students.length === 0 ? (
-                    <div className="text-center py-10 text-gray-400 bg-gray-50 rounded border border-dashed">
-                        No students found or no class selected.
+                    <div className="card">
+                        <EmptyState title="No students to show" description="No students found or no class selected." />
                     </div>
                 ) : (
-                    <div className="overflow-x-auto shadow-md rounded-lg border border-gray-200">
-                        <table className="min-w-full bg-white text-sm">
-                            <thead className="bg-[#1f2937] text-white">
+                    <div className="table-wrap">
+                        <table className="data-table">
+                            <thead>
                                 <tr>
-                                    <th className="py-3 px-4 text-left w-16">S.No</th>
-                                    <th className="py-3 px-4 text-left w-48 sticky left-0 z-10 bg-[#1f2937]">Student Name</th>
-                                    <th className="py-3 px-4 text-left w-24">Roll No</th>
-                                    <th className="py-3 px-4 text-left w-32">Adm No</th>
+                                    <th className="w-16">S.No</th>
+                                    <th className="sticky left-0 z-10 min-w-[9rem]">Student Name</th>
+                                    <th className="w-24">Roll No</th>
+                                    <th className="w-32">Adm No</th>
                                     {subjects.map(sub => (
-                                        <th key={sub.subject_id} className="py-3 px-4 text-center min-w-[100px]">
+                                        <th key={sub.subject_id} className="min-w-[100px] text-center">
                                             <div className="flex flex-col items-center gap-2">
                                                 <span>{sub.subject_name}</span>
                                                 <input
                                                     type="checkbox"
-                                                    className="w-4 h-4 text-indigo-600 rounded bg-gray-700 border-gray-500 focus:ring-indigo-500"
+                                                    className="h-4 w-4 accent-primary-600"
                                                     onChange={(e) => handleSelectAllColumn(sub.subject_id, e.target.checked)}
                                                     title="Assign this subject to all shown students"
+                                                    aria-label={`Assign ${sub.subject_name} to all shown students`}
                                                 />
                                             </div>
                                         </th>
                                     ))}
-                                    <th className="py-3 px-4 text-center w-24">
+                                    <th className="w-24 text-center">
                                         <div className="flex flex-col items-center gap-2">
                                             <span>All</span>
                                             <input
                                                 type="checkbox"
-                                                className="w-4 h-4 text-green-600 rounded bg-gray-700 border-gray-500 focus:ring-green-500"
+                                                className="h-4 w-4 accent-primary-600"
                                                 onChange={(e) => handleSelectAllCheckboxes(e.target.checked)}
                                                 title="Select/Deselect all checkboxes"
+                                                aria-label="Select or deselect all checkboxes"
                                             />
                                         </div>
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="text-gray-700">
+                            <tbody>
                                 {students.map((student, idx) => (
-                                    <tr key={student.student_id} className={`border-b hover:bg-gray-50 ${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}`}>
-                                        <td className="py-2 px-4">{idx + 1}</td>
-                                        <td className="py-2 px-4 font-medium sticky left-0 z-10 bg-inherit border-r">
+                                    <tr key={student.student_id}>
+                                        <td>{idx + 1}</td>
+                                        <td className="sticky left-0 z-[1] border-r border-neutral-200 !bg-white font-medium">
                                             {student.name}
                                         </td>
-                                        <td className="py-2 px-4">{student.roll_number}</td>
-                                        <td className="py-2 px-4">{student.admission_no}</td>
+                                        <td>{student.roll_number}</td>
+                                        <td>{student.admission_no}</td>
 
                                         {subjects.map(sub => {
                                             const isChecked = assignmentMap[student.student_id]?.[sub.subject_id] || false;
                                             return (
-                                                <td key={sub.subject_id} className="py-2 px-4 text-center">
+                                                <td key={sub.subject_id} className="text-center">
                                                     <input
                                                         type="checkbox"
-                                                        className="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"
+                                                        className="h-5 w-5 cursor-pointer accent-primary-600"
+                                                        aria-label={`${sub.subject_name} for ${student.name}`}
                                                         checked={isChecked}
                                                         onChange={() => handleToggle(student.student_id, sub.subject_id)}
                                                     />
@@ -408,12 +404,13 @@ const AssignStudentSubjects: React.FC = () => {
                                             );
                                         })}
 
-                                        <td className="py-2 px-4 text-center">
+                                        <td className="text-center">
                                             <input
                                                 type="checkbox"
-                                                className="w-5 h-5 text-green-600 rounded focus:ring-green-500 cursor-pointer border-2 border-green-200"
+                                                className="h-5 w-5 cursor-pointer accent-accent-600"
                                                 onChange={(e) => handleSelectAllRow(student.student_id, e.target.checked)}
                                                 title="Select/Deselect All"
+                                                aria-label={`Select or deselect all subjects for ${student.name}`}
                                             />
                                         </td>
                                     </tr>
@@ -426,18 +423,18 @@ const AssignStudentSubjects: React.FC = () => {
 
             {/* Save Button */}
             {students.length > 0 && (
-                <div className="mt-6 flex justify-end space-x-4">
+                <div className="form-actions">
                     <button
                         onClick={() => fetchData()}
                         disabled={saving}
-                        className={`px-6 py-2 rounded text-gray-700 border transition hover:bg-gray-100 ${saving ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        className="btn btn-secondary w-full sm:w-auto"
                     >
                         Cancel
                     </button>
                     <button
                         onClick={handleSave}
                         disabled={saving}
-                        className={`px-8 py-3 bg-indigo-600 text-white font-bold rounded shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all ${saving ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        className="btn btn-primary w-full sm:w-auto"
                     >
                         {saving ? "Saving..." : "Save Assignments"}
                     </button>

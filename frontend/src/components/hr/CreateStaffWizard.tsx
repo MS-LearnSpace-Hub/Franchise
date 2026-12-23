@@ -169,90 +169,110 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
         ...(showLoginTab ? [{ id: 'login', label: '5. Login & Access' }] : []),
     ];
 
+    const activeIndex = tabs.findIndex(t => t.id === activeTab);
+
     return (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6 max-w-6xl mx-auto">
-            <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
-                <h2 className="text-xl font-bold text-slate-800">Create New Staff</h2>
-                <button onClick={onClose} className="text-slate-400 hover:text-slate-600 font-bold text-xl">✕</button>
+        <div className="card mx-auto max-w-6xl overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 sm:px-5">
+                <div className="min-w-0">
+                    <h2 className="page-title truncate">Create New Staff</h2>
+                    <p className="page-subtitle">Step {activeIndex + 1} of {tabs.length}</p>
+                </div>
+                <button type="button" onClick={onClose} className="btn-icon" aria-label="Close">
+                    <span aria-hidden="true">✕</span>
+                </button>
             </div>
 
-            <div className="flex border-b border-slate-200 overflow-x-auto hide-scrollbar">
-                {tabs.map(tab => (
-                    <button
-                        key={tab.id}
-                        className={`whitespace-nowrap px-6 py-4 text-sm font-bold text-center border-b-2 transition-colors ${activeTab === tab.id ? 'border-emerald-600 text-emerald-700 bg-emerald-50' : 'border-transparent text-slate-500 hover:bg-slate-50'}`}
-                        onClick={() => setActiveTab(tab.id)}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
-            </div>
+            <ol className="flex gap-1 overflow-x-auto border-b border-neutral-200 px-2 scrollbar-none sm:px-3" aria-label="Steps">
+                {tabs.map((tab, index) => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                        <li key={tab.id} className="shrink-0">
+                            <button
+                                type="button"
+                                aria-current={isActive ? 'step' : undefined}
+                                aria-label={tab.label}
+                                className={`-mb-px flex min-h-[2.75rem] items-center gap-2 whitespace-nowrap border-b-2 px-2.5 text-sm font-medium transition-colors ${isActive ? 'border-primary-600 text-primary-700' : 'border-transparent text-neutral-600 hover:text-neutral-900'}`}
+                                onClick={() => setActiveTab(tab.id)}
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${isActive ? 'bg-primary-600 text-white' : index < activeIndex ? 'bg-accent-100 text-accent-700' : 'bg-neutral-100 text-neutral-600'}`}
+                                >
+                                    {index + 1}
+                                </span>
+                                <span aria-hidden="true" className={isActive ? undefined : 'hidden sm:inline'}>{tab.label.replace(/^\d+\.\s*/, '')}</span>
+                            </button>
+                        </li>
+                    );
+                })}
+            </ol>
 
-            <div className="p-6 md:p-8">
-                {error && <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">{error}</div>}
+            <div className="p-4 sm:p-5">
+                {error && <div role="alert" className="alert alert-danger mb-4">{error}</div>}
 
                 {/* Tab: Personal */}
                 {activeTab === 'personal' && (
-                    <div className="space-y-8">
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2">Personal Information</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-5">
+                        <div className="form-section">
+                            <h3 className="section-title mb-3">Personal Information</h3>
+                            <div className="form-grid">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">First Name *</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 uppercase"
+                                    <label htmlFor="csw-first-name" className="label label-required">First Name</label>
+                                    <input id="csw-first-name" type="text" className="input uppercase"
                                         value={form.first_name} onChange={e => setForm({...form, first_name: e.target.value.toUpperCase()})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Middle Name</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 uppercase"
+                                    <label htmlFor="csw-middle-name" className="label">Middle Name</label>
+                                    <input id="csw-middle-name" type="text" className="input uppercase"
                                         value={form.middle_name} onChange={e => setForm({...form, middle_name: e.target.value.toUpperCase()})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Last Name</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 uppercase"
+                                    <label htmlFor="csw-last-name" className="label">Last Name</label>
+                                    <input id="csw-last-name" type="text" className="input uppercase"
                                         value={form.last_name} onChange={e => setForm({...form, last_name: e.target.value.toUpperCase()})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Gender *</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-gender" className="label">Gender *</label>
+                                    <select id="csw-gender" className="select"
                                         value={form.gender} onChange={e => setForm({...form, gender: e.target.value})}>
                                         <option value="MALE">Male</option>
                                         <option value="FEMALE">Female</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Date of Birth</label>
-                                    <input type="date" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-date-of-birth" className="label">Date of Birth</label>
+                                    <input id="csw-date-of-birth" type="date" className="input"
                                         value={form.date_of_birth} onChange={e => setForm({...form, date_of_birth: e.target.value})} />
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2">Contact & Address</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="form-section">
+                            <h3 className="section-title mb-3">Contact & Address</h3>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Mobile Number</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-mobile" className="label">Mobile Number</label>
+                                    <input id="csw-mobile" type="text" className="input"
                                         value={form.mobile} onChange={e => setForm({...form, mobile: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
-                                    <input type="email" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-email" className="label">Email Address</label>
+                                    <input id="csw-email" type="email" className="input"
                                         value={form.email} onChange={e => setForm({...form, email: e.target.value})} />
                                 </div>
-                                <div className="md:col-span-2">
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Address</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                <div className="sm:col-span-2">
+                                    <label htmlFor="csw-address" className="label">Address</label>
+                                    <input id="csw-address" type="text" className="input"
                                         value={form.address} onChange={e => setForm({...form, address: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">City</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-city" className="label">City</label>
+                                    <input id="csw-city" type="text" className="input"
                                         value={form.city} onChange={e => setForm({...form, city: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">State</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-state" className="label">State</label>
+                                    <input id="csw-state" type="text" className="input"
                                         value={form.state} onChange={e => setForm({...form, state: e.target.value})} />
                                 </div>
                             </div>
@@ -262,26 +282,26 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
 
                 {/* Tab: Employment */}
                 {activeTab === 'employment' && (
-                    <div className="space-y-8">
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2">Employment Information</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-5">
+                        <div className="form-section">
+                            <h3 className="section-title mb-3">Employment Information</h3>
+                            <div className="form-grid">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Branch *</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 bg-white"
+                                    <label htmlFor="csw-branch-id" className="label label-required">Branch</label>
+                                    <select id="csw-branch-id" className="select"
                                         value={form.branch_id} onChange={e => setForm({...form, branch_id: e.target.value})}>
                                         <option value="">Select Branch</option>
                                         {allowedBranches.map(b => <option key={b.branch_id} value={b.branch_id}>{b.branch_name}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Joining Date *</label>
-                                    <input type="date" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-joining-date" className="label label-required">Joining Date</label>
+                                    <input id="csw-joining-date" type="date" className="input"
                                         value={form.joining_date} onChange={e => setForm({...form, joining_date: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Employment Type *</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-employment-type" className="label">Employment Type *</label>
+                                    <select id="csw-employment-type" className="select"
                                         value={form.employment_type} onChange={e => setForm({...form, employment_type: e.target.value})}>
                                         <option value="PERMANENT">Permanent</option>
                                         <option value="CONTRACT">Contract</option>
@@ -290,48 +310,48 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Department *</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-department-id" className="label label-required">Department</label>
+                                    <select id="csw-department-id" className="select"
                                         value={form.department_id} onChange={e => setForm({...form, department_id: e.target.value})}>
                                         <option value="">Select Department</option>
                                         {departments.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Designation *</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-designation-id" className="label label-required">Designation</label>
+                                    <select id="csw-designation-id" className="select"
                                         value={form.designation_id} onChange={e => setForm({...form, designation_id: e.target.value})} disabled={!form.department_id}>
                                         <option value="">Select Designation</option>
                                         {filteredDesignations.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Staff Category *</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-staff-category-id" className="label">Staff Category *</label>
+                                    <select id="csw-staff-category-id" className="select"
                                         value={form.staff_category_id} onChange={e => setForm({...form, staff_category_id: e.target.value})}>
                                         <option value="">Select Category</option>
                                         {categories.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Status *</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-staff-status-id" className="label label-required">Status</label>
+                                    <select id="csw-staff-status-id" className="select"
                                         value={form.staff_status_id} onChange={e => setForm({...form, staff_status_id: e.target.value})}>
                                         <option value="">Select Status</option>
                                         {statuses.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Default Shift</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-default-shift-id" className="label">Default Shift</label>
+                                    <select id="csw-default-shift-id" className="select"
                                         value={form.default_shift_id} onChange={e => setForm({...form, default_shift_id: e.target.value})}>
                                         <option value="">Select Shift</option>
                                         {shifts.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Reporting Manager</label>
-                                    <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-reporting-manager-id" className="label">Reporting Manager</label>
+                                    <select id="csw-reporting-manager-id" className="select"
                                         value={form.reporting_manager_id} onChange={e => setForm({...form, reporting_manager_id: e.target.value})}>
                                         <option value="">Select Manager</option>
                                         {managers.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
@@ -340,54 +360,54 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
                             </div>
                         </div>
 
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-800 mb-1 border-b border-slate-100 pb-2">Employee &amp; Biometric ID (Attendance Sync)</h3>
-                            <p className="text-xs text-slate-500 mb-4">
+                        <div className="form-section">
+                            <h3 className="section-title">Employee &amp; Biometric ID (Attendance Sync)</h3>
+                            <p className="field-hint mb-3">
                                 Both Employee ID and Biometric ID are used by the attendance sync logic to match records from the patch file.
                             </p>
-                            <div className="flex flex-wrap gap-6 mb-4">
-                                <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                            <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-6">
+                                <label className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700">
                                     <input
                                         type="radio"
                                         name="id_generation_method"
                                         value="AUTO"
                                         checked={form.id_generation_method === 'AUTO'}
                                         onChange={() => setForm({ ...form, id_generation_method: 'AUTO', employee_id: '', staff_code: '' })}
-                                        className="text-emerald-600 focus:ring-emerald-500"
+                                        className="text-primary-600 focus:ring-primary-500"
                                     />
                                     Auto-Generate Employee ID
                                 </label>
-                                <label className="inline-flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700">
+                                <label className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-2 text-sm font-medium text-neutral-700">
                                     <input
                                         type="radio"
                                         name="id_generation_method"
                                         value="MANUAL"
                                         checked={form.id_generation_method === 'MANUAL'}
                                         onChange={() => setForm({ ...form, id_generation_method: 'MANUAL' })}
-                                        className="text-emerald-600 focus:ring-emerald-500"
+                                        className="text-primary-600 focus:ring-primary-500"
                                     />
                                     Enter Custom Employee ID
                                 </label>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="form-grid">
                                 {form.id_generation_method === 'MANUAL' && (
                                     <>
                                         <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">Employee ID *</label>
-                                            <input
+                                            <label htmlFor="csw-employee-id" className="label label-required">Employee ID</label>
+                                            <input id="csw-employee-id"
                                                 type="text"
                                                 placeholder="e.g. EMP001"
-                                                className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                                className="input"
                                                 value={form.employee_id}
                                                 onChange={e => setForm({ ...form, employee_id: e.target.value })}
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-slate-700 mb-1">Staff Code (Optional)</label>
-                                            <input
+                                            <label htmlFor="csw-staff-code" className="label">Staff Code (Optional)</label>
+                                            <input id="csw-staff-code"
                                                 type="text"
                                                 placeholder="Leave blank to auto-generate"
-                                                className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                                className="input"
                                                 value={form.staff_code}
                                                 onChange={e => setForm({ ...form, staff_code: e.target.value })}
                                             />
@@ -395,13 +415,13 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
                                     </>
                                 )}
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                                    <label htmlFor="csw-biometric-id" className="label">
                                         Biometric ID {form.id_generation_method === 'AUTO' ? '(Optional)' : '(Defaults to Employee ID)'}
                                     </label>
-                                    <input
+                                    <input id="csw-biometric-id"
                                         type="text"
                                         placeholder={form.id_generation_method === 'AUTO' ? 'Defaults to generated Employee ID' : 'Defaults to Employee ID if blank'}
-                                        className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                        className="input"
                                         value={form.biometric_id}
                                         onChange={e => setForm({ ...form, biometric_id: e.target.value })}
                                     />
@@ -413,43 +433,43 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
 
                 {/* Tab: Bank & Statutory */}
                 {activeTab === 'bank' && showBankTab && (
-                    <div className="space-y-8">
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2">Bank Details</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-5">
+                        <div className="form-section">
+                            <h3 className="section-title mb-3">Bank Details</h3>
+                            <div className="form-grid">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Account Number</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-bank-account-number" className="label">Account Number</label>
+                                    <input id="csw-bank-account-number" type="text" className="input"
                                         value={bankForm.account_number} onChange={e => setBankForm({...bankForm, account_number: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">IFSC Code</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 uppercase"
+                                    <label htmlFor="csw-bank-ifsc-code" className="label">IFSC Code</label>
+                                    <input id="csw-bank-ifsc-code" type="text" className="input uppercase"
                                         value={bankForm.ifsc_code} onChange={e => setBankForm({...bankForm, ifsc_code: e.target.value.toUpperCase()})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Bank Name</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-bank-bank-name" className="label">Bank Name</label>
+                                    <input id="csw-bank-bank-name" type="text" className="input"
                                         value={bankForm.bank_name} onChange={e => setBankForm({...bankForm, bank_name: e.target.value})} />
                                 </div>
                             </div>
                         </div>
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2">Statutory Details</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="form-section">
+                            <h3 className="section-title mb-3">Statutory Details</h3>
+                            <div className="form-grid">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">PAN Number</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 uppercase"
+                                    <label htmlFor="csw-bank-pan-number" className="label">PAN Number</label>
+                                    <input id="csw-bank-pan-number" type="text" className="input uppercase"
                                         value={bankForm.pan_number} onChange={e => setBankForm({...bankForm, pan_number: e.target.value.toUpperCase()})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Aadhaar Number</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-bank-aadhaar-number" className="label">Aadhaar Number</label>
+                                    <input id="csw-bank-aadhaar-number" type="text" className="input"
                                         value={bankForm.aadhaar_number} onChange={e => setBankForm({...bankForm, aadhaar_number: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">UAN / PF Number</label>
-                                    <input type="text" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-bank-pf-number" className="label">UAN / PF Number</label>
+                                    <input id="csw-bank-pf-number" type="text" className="input"
                                         value={bankForm.pf_number} onChange={e => setBankForm({...bankForm, pf_number: e.target.value})} />
                                 </div>
                             </div>
@@ -459,23 +479,23 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
 
                 {/* Tab: Salary & Payroll */}
                 {activeTab === 'salary' && showSalaryTab && (
-                    <div className="space-y-8">
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-800 mb-4 border-b border-slate-100 pb-2">Salary Details</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div className="space-y-5">
+                        <div className="form-section">
+                            <h3 className="section-title mb-3">Salary Details</h3>
+                            <div className="form-grid">
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Basic Salary</label>
-                                    <input type="number" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-salary-basic-salary" className="label">Basic Salary</label>
+                                    <input id="csw-salary-basic-salary" type="number" className="input"
                                         value={salaryForm.basic_salary} onChange={e => setSalaryForm({...salaryForm, basic_salary: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Gross Salary</label>
-                                    <input type="number" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-salary-gross-salary" className="label">Gross Salary</label>
+                                    <input id="csw-salary-gross-salary" type="number" className="input"
                                         value={salaryForm.gross_salary} onChange={e => setSalaryForm({...salaryForm, gross_salary: e.target.value})} />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-slate-700 mb-1">Effective From</label>
-                                    <input type="date" className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500"
+                                    <label htmlFor="csw-salary-effective-from" className="label">Effective From</label>
+                                    <input id="csw-salary-effective-from" type="date" className="input"
                                         value={salaryForm.effective_from} onChange={e => setSalaryForm({...salaryForm, effective_from: e.target.value})} />
                                 </div>
                             </div>
@@ -485,13 +505,13 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
 
                 {/* Tab: Login & Access */}
                 {activeTab === 'login' && showLoginTab && (
-                    <div className="space-y-8">
-                        <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl text-blue-800">
-                            <strong>Note:</strong> A login account is generated automatically using the Staff Code as both username and password. The user will be forced to change their password on first login.
+                    <div className="space-y-5">
+                        <div className="alert alert-info">
+                            <p><strong>Note:</strong> A login account is generated automatically using the Staff Code as both username and password. The user will be forced to change their password on first login.</p>
                         </div>
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 mb-1">Assign Initial Role</label>
-                            <select className="w-full p-2.5 border border-slate-300 rounded focus:ring-1 focus:ring-emerald-500 max-w-md"
+                            <label htmlFor="csw-roleId" className="label">Assign Initial Role</label>
+                            <select id="csw-roleId" className="select max-w-md"
                                 value={roleId} onChange={e => setRoleId(e.target.value)}>
                                 <option value="">Select Role (Optional)</option>
                                 {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
@@ -501,25 +521,34 @@ const CreateStaffWizard: React.FC<CreateStaffWizardProps> = ({ onClose, onSucces
                 )}
 
                 {/* Footer Controls */}
-                <div className="flex justify-between pt-8 mt-8 border-t border-slate-200">
-                    <button type="button" onClick={onClose} disabled={saving} className="px-6 py-2.5 text-slate-600 hover:text-slate-800 font-semibold transition">
+                <div className="mt-6 flex flex-col-reverse gap-2 border-t border-neutral-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    <button type="button" onClick={onClose} disabled={saving} className="btn btn-ghost w-full sm:w-auto">
                         Cancel
                     </button>
-                    <div className="flex gap-4">
-                        {tabs.findIndex(t => t.id === activeTab) < tabs.length - 1 && (
-                            <button 
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+                        {activeIndex > 0 && (
+                            <button
                                 type="button"
-                                onClick={() => setActiveTab(tabs[tabs.findIndex(t => t.id === activeTab) + 1].id)} 
-                                className="px-6 py-2.5 bg-slate-100 text-slate-800 rounded-lg hover:bg-slate-200 font-semibold transition"
+                                onClick={() => setActiveTab(tabs[activeIndex - 1].id)}
+                                className="btn btn-secondary w-full sm:w-auto"
+                            >
+                                ← Back
+                            </button>
+                        )}
+                        {tabs.findIndex(t => t.id === activeTab) < tabs.length - 1 && (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab(tabs[tabs.findIndex(t => t.id === activeTab) + 1].id)}
+                                className="btn btn-secondary w-full sm:w-auto"
                             >
                                 Next Step →
                             </button>
                         )}
-                        <button 
+                        <button
                             type="button"
-                            onClick={handleSubmit} 
+                            onClick={handleSubmit}
                             disabled={saving}
-                            className="px-8 py-2.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 font-bold shadow-sm transition"
+                            className="btn btn-primary w-full sm:w-auto"
                         >
                             {saving ? 'Creating Staff...' : 'Save & Create Staff'}
                         </button>

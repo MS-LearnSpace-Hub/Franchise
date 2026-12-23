@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
-import { ArrowBackIcon } from './icons';
+import { ArrowBackIcon, SearchIcon } from './icons';
+import { EmptyState, LoadingState, confirmDialog, notify } from '../ui';
 
 interface ChangeSectionProps {
     onBack?: () => void;
@@ -80,7 +81,7 @@ const ChangeSection: React.FC<ChangeSectionProps> = ({ onBack }) => {
             .then(res => setSourceStudents(res.data.students || []))
             .catch(err => {
                 console.error(err);
-                alert("Error fetching students: " + (err.response?.data?.error || err.message));
+                notify("Error fetching students: " + (err.response?.data?.error || err.message), 'error');
             })
             .finally(() => setLoadingSource(false));
     }, [academicYear, sourceClass, sourceSection, sourceSearch]);
@@ -103,11 +104,11 @@ const ChangeSection: React.FC<ChangeSectionProps> = ({ onBack }) => {
     };
 
     const handleChangeSection = async () => {
-        if (selectedStudentIds.length === 0) return alert("Select students to change section");
-        if (!targetSection) return alert("Select target section");
-        if (sourceSection === targetSection) return alert("Source and Target section cannot be same");
+        if (selectedStudentIds.length === 0) { notify("Select students to change section", 'warning'); return; }
+        if (!targetSection) { notify("Select target section", 'warning'); return; }
+        if (sourceSection === targetSection) { notify("Source and Target section cannot be same", 'warning'); return; }
 
-        if (!confirm(`Change section for ${selectedStudentIds.length} students to ${sourceClass} - ${targetSection}?`)) return;
+        if (!(await confirmDialog(`Change section for ${selectedStudentIds.length} students to ${sourceClass} - ${targetSection}?`))) return;
 
         setProcessing(true);
         try {
@@ -118,7 +119,7 @@ const ChangeSection: React.FC<ChangeSectionProps> = ({ onBack }) => {
             }, {
                 headers: { 'X-Academic-Year': academicYear }
             });
-            alert("Sections changed successfully!");
+            notify("Sections changed successfully!", 'success');
 
             // Refresh source students
             setSourceStudents(prev =>
@@ -129,7 +130,7 @@ const ChangeSection: React.FC<ChangeSectionProps> = ({ onBack }) => {
 
         } catch (error: any) {
             console.error(error);
-            alert("Failed to change sections: " + (error.response?.data?.error || error.message));
+            notify("Failed to change sections: " + (error.response?.data?.error || error.message), 'error');
         } finally {
             setProcessing(false);
         }
@@ -138,150 +139,171 @@ const ChangeSection: React.FC<ChangeSectionProps> = ({ onBack }) => {
     const selectedStudentsList = sourceStudents.filter(s => s.student_id && selectedStudentIds.includes(s.student_id));
 
     return (
-        <div className="p-6 bg-gray-50 min-h-full">
-            <div className="flex justify-between items-center mb-6">
-                <div className="flex items-center gap-2">
+        <div className="space-y-4">
+            <div className="page-header mb-0 sm:mb-0">
+                <div className="flex min-w-0 items-center gap-3">
                     {onBack && (
-                        <button onClick={onBack} className="p-2 hover:bg-gray-200 rounded-full" aria-label="Go back">
-                            <ArrowBackIcon className="w-5 h-5 text-gray-600" />
+                        <button type="button" onClick={onBack} className="btn-icon border border-neutral-200 bg-white" aria-label="Go back">
+                            <ArrowBackIcon className="w-5 h-5" aria-hidden="true" />
                         </button>
                     )}
-                    <h2 className="text-2xl font-bold text-gray-800">Change in Section</h2>
+                    <div className="min-w-0">
+                        <h2 className="text-lg font-semibold text-neutral-900">Change in Section</h2>
+                        <p className="page-subtitle">Move selected students to another section of the same class.</p>
+                    </div>
                 </div>
-                <div className="bg-orange-100 text-orange-700 px-4 py-2 rounded-md font-semibold border border-orange-200">
+                <span className="badge badge-warning self-start px-3 py-1 text-sm sm:self-auto">
                     Academic Year: {academicYear}
-                </div>
+                </span>
             </div>
 
-            <div className="flex gap-6 h-[75vh]">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
                 {/* ----------------- LEFT PANEL: SOURCE STUDENTS ----------------- */}
-                <div className="flex-[1.5] bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
-                    <div className="p-4 bg-violet-50 border-b border-gray-200">
-                        <h3 className="font-bold text-violet-800 mb-3 uppercase tracking-wider text-sm">Students</h3>
-                        <div className="grid grid-cols-2 gap-3 mb-3">
-                            <select
-                                value={sourceClass}
-                                onChange={e => { setSourceClass(e.target.value); setSourceSection(''); }}
-                                className="border border-gray-300 p-2 rounded-md text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none"
-                            >
-                                <option value="">Select Class</option>
-                                {classes.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
-                            </select>
-                            <select
-                                value={sourceSection}
-                                onChange={e => setSourceSection(e.target.value)}
-                                className="border border-gray-300 p-2 rounded-md text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none"
-                                disabled={!sourceClass}
-                            >
-                                <option value="">Select Section</option>
-                                {sections.map(section => <option key={section} value={section}>{section}</option>)}
-                            </select>
+                <div className="card flex min-w-0 flex-col overflow-hidden">
+                    <div className="space-y-3 border-b border-neutral-200 p-3 sm:p-4">
+                        <h3 className="section-title">Students</h3>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label htmlFor="change-section-class" className="label">Class</label>
+                                <select
+                                    id="change-section-class"
+                                    value={sourceClass}
+                                    onChange={e => { setSourceClass(e.target.value); setSourceSection(''); }}
+                                    className="select"
+                                >
+                                    <option value="">Select Class</option>
+                                    {classes.map(c => <option key={c.id} value={c.class_name}>{c.class_name}</option>)}
+                                </select>
+                            </div>
+                            <div>
+                                <label htmlFor="change-section-section" className="label">Section</label>
+                                <select
+                                    id="change-section-section"
+                                    value={sourceSection}
+                                    onChange={e => setSourceSection(e.target.value)}
+                                    className="select"
+                                    disabled={!sourceClass}
+                                >
+                                    <option value="">Select Section</option>
+                                    {sections.map(section => <option key={section} value={section}>{section}</option>)}
+                                </select>
+                            </div>
                         </div>
                         <div className="relative">
                             <input
+                                aria-label="Search students"
                                 placeholder="Search students by name or admission no..."
-                                className="w-full border border-gray-300 p-2 rounded-md text-sm pl-10 focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                                className="input pl-9"
                                 value={sourceSearch}
                                 onChange={e => setSourceSearch(e.target.value)}
                             />
-                            <span className="absolute left-3 top-2.5 opacity-40">🔍</span>
+                            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
                         </div>
                     </div>
 
-                    <div className="flex-1 overflow-auto">
-                        <table className="min-w-full text-sm border-collapse">
-                            <thead className="sticky top-0 bg-gray-50 z-10 shadow-sm">
-                                <tr className="text-left text-gray-600 font-bold border-b">
-                                    <th className="p-3 w-12"><input type="checkbox" onChange={handleSelectAll} checked={sourceStudents.filter(s => s.student_id !== undefined).length > 0 && selectedStudentIds.length === sourceStudents.filter(s => s.student_id !== undefined).length} className="w-4 h-4 rounded text-violet-600" /></th>
-                                    <th className="p-3">Admission No</th>
-                                    <th className="p-3">Student Name</th>
-                                    <th className="p-3">Father Name</th>
+                    {/* Select-all for the phone card layout, where the table header is hidden */}
+                    {!loadingSource && sourceStudents.length > 0 && (
+                        <label className="flex items-center gap-2 border-b border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700 sm:hidden">
+                            <input type="checkbox" onChange={handleSelectAll} checked={sourceStudents.filter(s => s.student_id !== undefined).length > 0 && selectedStudentIds.length === sourceStudents.filter(s => s.student_id !== undefined).length} />
+                            Select all
+                        </label>
+                    )}
+
+                    <div className="max-h-[55vh] overflow-auto bg-neutral-50 p-2 sm:bg-white sm:p-0">
+                        <table className="data-table table-stack table-sticky">
+                            <thead>
+                                <tr>
+                                    <th className="w-12"><input type="checkbox" aria-label="Select all students" onChange={handleSelectAll} checked={sourceStudents.filter(s => s.student_id !== undefined).length > 0 && selectedStudentIds.length === sourceStudents.filter(s => s.student_id !== undefined).length} /></th>
+                                    <th>Admission No</th>
+                                    <th>Student Name</th>
+                                    <th>Father Name</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100">
+                            <tbody>
                                 {loadingSource ? (
-                                    <tr><td colSpan={4} className="p-10 text-center text-gray-500 italic">Loading students...</td></tr>
+                                    <tr><td colSpan={4}><LoadingState label="Loading students..." className="py-8" /></td></tr>
                                 ) : sourceStudents.length === 0 ? (
-                                    <tr><td colSpan={4} className="p-10 text-center text-gray-500 italic">No records found. Please select class and section.</td></tr>
+                                    <tr><td colSpan={4}><EmptyState className="py-8" title="No records found." description="Please select class and section." /></td></tr>
                                 ) : (
                                     sourceStudents.map((s) => (
-                                        <tr key={s.student_id ?? s.admNo ?? s.admission_no} className={`hover:bg-violet-50 transition-colors ${s.student_id && selectedStudentIds.includes(s.student_id) ? 'bg-violet-50/50' : ''}`}>
-                                            <td className="p-3">
+                                        <tr key={s.student_id ?? s.admNo ?? s.admission_no} className={s.student_id && selectedStudentIds.includes(s.student_id) ? 'bg-primary-50' : ''}>
+                                            <td data-label="Select">
                                                 <input
                                                     type="checkbox"
+                                                    aria-label={`Select ${s.name}`}
                                                     checked={s.student_id ? selectedStudentIds.includes(s.student_id) : false}
                                                     onChange={() => handleSelectOne(s.student_id)}
-                                                    className="w-4 h-4 rounded text-violet-600"
                                                 />
                                             </td>
-                                            <td className="p-3 font-mono text-gray-600">{s.admNo || s.admission_no}</td>
-                                            <td className="p-3 font-semibold text-gray-800">{s.name}</td>
-                                            <td className="p-3 text-gray-600">{s.father}</td>
+                                            <td data-label="Admission No" className="text-neutral-600">{s.admNo || s.admission_no}</td>
+                                            <td data-label="Student Name" className="font-semibold text-neutral-900">{s.name}</td>
+                                            <td data-label="Father Name" className="text-neutral-600">{s.father}</td>
                                         </tr>
                                     ))
                                 )}
                             </tbody>
                         </table>
                     </div>
-                    <div className="p-3 bg-gray-50 border-t flex justify-between items-center text-sm">
-                        <span className="text-gray-600 font-medium">Total: <b className="text-violet-700">{sourceStudents.length}</b></span>
-                        <span className="text-gray-600 font-medium">Selected: <b className="text-violet-700">{selectedStudentIds.length}</b></span>
+                    <div className="flex items-center justify-between border-t border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm sm:px-4">
+                        <span className="text-neutral-600">Total: <b className="text-neutral-900">{sourceStudents.length}</b></span>
+                        <span className="text-neutral-600">Selected: <b className="text-primary-700">{selectedStudentIds.length}</b></span>
                     </div>
                 </div>
 
                 {/* ----------------- RIGHT PANEL: SELECTED STUDENTS & ACTION ----------------- */}
-                <div className="flex-1 bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col overflow-hidden">
-                    <div className="p-4 bg-emerald-50 border-b border-gray-200">
-                        <h3 className="font-bold text-emerald-800 mb-3 uppercase tracking-wider text-sm">Selected Students</h3>
-                        <div className="flex gap-3">
-                            <select
-                                value={targetSection}
-                                onChange={e => setTargetSection(e.target.value)}
-                                className="flex-1 border border-gray-300 p-2 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                            >
-                                <option value="">Select Target Section</option>
-                                {sections.filter(s => s !== sourceSection).map(section => <option key={section} value={section}>{section}</option>)}
-                            </select>
+                <div className="card flex min-w-0 flex-col overflow-hidden">
+                    <div className="space-y-3 border-b border-neutral-200 p-3 sm:p-4">
+                        <h3 className="section-title">Selected Students</h3>
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end lg:flex-col lg:items-stretch 2xl:flex-row 2xl:items-end">
+                            <div className="min-w-0 flex-1">
+                                <label htmlFor="change-section-target" className="label">Target section</label>
+                                <select
+                                    id="change-section-target"
+                                    value={targetSection}
+                                    onChange={e => setTargetSection(e.target.value)}
+                                    className="select"
+                                >
+                                    <option value="">Select Target Section</option>
+                                    {sections.filter(s => s !== sourceSection).map(section => <option key={section} value={section}>{section}</option>)}
+                                </select>
+                            </div>
                             <button
+                                type="button"
                                 onClick={handleChangeSection}
                                 disabled={selectedStudentIds.length === 0 || !targetSection || processing}
-                                className={`px-4 py-2 rounded-md font-bold shadow-md transition-all whitespace-nowrap
-                                    ${selectedStudentIds.length > 0 && targetSection && !processing
-                                        ? 'bg-violet-600 text-white hover:bg-violet-700 active:transform active:scale-95'
-                                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'}
-                                `}
+                                className="btn btn-primary w-full sm:w-auto lg:w-full 2xl:w-auto"
                             >
                                 {processing ? 'Processing...' : 'Click here for change section'}
                             </button>
                         </div>
                     </div>
 
-                    <div className="flex-1 overflow-auto bg-gray-50/30">
-                        <table className="min-w-full text-sm border-collapse">
-                            <thead className="sticky top-0 bg-gray-100 z-10 shadow-sm border-b">
-                                <tr className="text-left text-gray-600 font-bold">
-                                    <th className="p-3">Student Name</th>
-                                    <th className="p-3">Adm No</th>
-                                    <th className="p-3">Father Name</th>
+                    <div className="max-h-[55vh] overflow-auto">
+                        <table className="data-table table-sticky">
+                            <thead>
+                                <tr>
+                                    <th>Student Name</th>
+                                    <th>Adm No</th>
+                                    <th>Father Name</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-100">
+                            <tbody>
                                 {selectedStudentsList.length === 0 ? (
-                                    <tr><td colSpan={3} className="p-10 text-center text-gray-400 italic">No students selected from the left panel.</td></tr>
+                                    <tr><td colSpan={3}><EmptyState className="py-8" title="No students selected" description="No students selected from the left panel." /></td></tr>
                                 ) : (
                                     selectedStudentsList.map((s) => (
-                                        <tr key={s.student_id} className="bg-white">
-                                            <td className="p-3 font-semibold text-gray-800">{s.name}</td>
-                                            <td className="p-3 font-mono text-gray-600">{s.admNo || s.admission_no}</td>
-                                            <td className="p-3 text-gray-600">{s.father}</td>
+                                        <tr key={s.student_id}>
+                                            <td className="font-semibold text-neutral-900">{s.name}</td>
+                                            <td className="text-neutral-600">{s.admNo || s.admission_no}</td>
+                                            <td className="text-neutral-600">{s.father}</td>
                                         </tr>
                                     ))
                                 )}
                             </tbody>
                         </table>
                     </div>
-                    <div className="p-3 bg-gray-50 border-t flex justify-between items-center text-sm">
-                        <span className="text-gray-600 font-medium">Selected Count: <b className="text-emerald-700">{selectedStudentIds.length}</b></span>
+                    <div className="flex items-center justify-between border-t border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm sm:px-4">
+                        <span className="text-neutral-600">Selected Count: <b className="text-primary-700">{selectedStudentIds.length}</b></span>
                     </div>
                 </div>
             </div>

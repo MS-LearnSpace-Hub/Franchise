@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
 import { hasPermission } from '../utils/permissions';
+import { ArrowDownCircle, ArrowUpCircle, ChevronDown, Wallet, X } from 'lucide-react';
+import { EmptyState, ErrorState, LoadingState, Modal, PageHeader, notify } from '../ui';
 
 
 interface Ledger {
@@ -116,7 +118,7 @@ const PettyCash: React.FC = () => {
     e.preventDefault();
     try {
       await api.post('/petty-cash', formData);
-      alert('Transaction saved successfully');
+      notify('Transaction saved successfully', 'success');
       // Reset form
       setFormData({
         ...formData,
@@ -130,7 +132,7 @@ const PettyCash: React.FC = () => {
       });
       fetchTransactions();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to save transaction');
+      notify(err.response?.data?.message || 'Failed to save transaction', 'error');
     }
   };
 
@@ -138,12 +140,12 @@ const PettyCash: React.FC = () => {
     e.preventDefault();
     try {
       await api.post('/petty-cash/ledgers', newLedger);
-      alert('Ledger created successfully');
+      notify('Ledger created successfully', 'success');
       setShowLedgerModal(false);
       setNewLedger({ ledger_name: '', ledger_type: 'Indirect' });
       fetchLedgers();
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to create ledger');
+      notify(err.response?.data?.message || 'Failed to create ledger', 'error');
     }
   };
 
@@ -170,80 +172,95 @@ const PettyCash: React.FC = () => {
   const grandTotal = formData.items.reduce((sum, item) => sum + (parseFloat(item.amount as string) || 0), 0);
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
+    <div className="space-y-4">
+      <PageHeader
+        className="print:hidden"
+        title="Petty Cash"
+        subtitle="Record petty cash vouchers and review transaction history"
+        icon={<Wallet className="h-5 w-5" />}
+      />
       {/* Cash In Hand Summary Section */}
-      <div className="bg-white rounded-lg shadow print:hidden border-l-4 border-blue-600">
-        <div className="p-4 flex flex-col md:flex-row items-center justify-between">
-          <div className="flex items-center space-x-4 mb-4 md:mb-0">
-            <div className="bg-blue-50 p-3 rounded-full">
-              <span className="text-2xl">💰</span>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500 font-medium uppercase tracking-wider">Cash In Hand</p>
-              <h3 className={`text-3xl font-bold ${summary.net_amount < 0 ? 'text-red-600' : 'text-blue-700'}`}>
-                ₹ {summary.net_amount?.toFixed(2) ?? '0.00'}
-              </h3>
-            </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 print:hidden">
+        <div className="kpi">
+          <span className="kpi-icon bg-primary-50 text-primary-700" aria-hidden="true">
+            <Wallet className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="kpi-label">Cash In Hand</p>
+            <p className={`kpi-value break-words ${summary.net_amount < 0 ? '!text-danger-600' : ''}`}>
+              ₹ {summary.net_amount?.toFixed(2) ?? '0.00'}
+            </p>
           </div>
-          <div className="flex flex-col md:flex-row space-y-2 md:space-y-0 md:space-x-8">
-            <div className="text-right md:text-left">
-              <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">Allocated</p>
-              <p className="text-lg font-semibold text-emerald-600">₹ {summary.total_allocated?.toFixed(2) || '0.00'}</p>
-            </div>
-            <div className="text-right md:text-left">
-              <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">Spent</p>
-              <p className="text-lg font-semibold text-rose-600">₹ {summary.total_payment?.toFixed(2) || '0.00'}</p>
-            </div>
+        </div>
+        <div className="kpi">
+          <span className="kpi-icon bg-accent-50 text-accent-700" aria-hidden="true">
+            <ArrowDownCircle className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="kpi-label">Allocated</p>
+            <p className="kpi-value break-words">₹ {summary.total_allocated?.toFixed(2) || '0.00'}</p>
+          </div>
+        </div>
+        <div className="kpi">
+          <span className="kpi-icon bg-danger-50 text-danger-600" aria-hidden="true">
+            <ArrowUpCircle className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="kpi-label">Spent</p>
+            <p className="kpi-value break-words">₹ {summary.total_payment?.toFixed(2) || '0.00'}</p>
           </div>
         </div>
       </div>
       {/* Form Section */}
-      <div className="bg-white rounded-lg shadow p-6 print:hidden">
-        <h2 className="text-xl font-semibold mb-4 text-gray-800">New Petty Cash Entry</h2>
+      <section className="card print:hidden">
+        <header className="card-header">
+          <h2 className="section-title">New Petty Cash Entry</h2>
+        </header>
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <form onSubmit={handleSubmit} className="card-body grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Date</label>
-            <input type="date" name="transaction_date" value={formData.transaction_date} onChange={handleInputChange} max={new Date().toISOString().split('T')[0]} className="border p-2 rounded" required />
+          <div>
+            <label htmlFor="pc-date" className="label label-required">Date</label>
+            <input id="pc-date" type="date" name="transaction_date" value={formData.transaction_date} onChange={handleInputChange} max={new Date().toISOString().split('T')[0]} className="input" required />
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Voucher Name</label>
-            <input type="text" name="voucher_name" value={formData.voucher_name} onChange={handleInputChange} className="border p-2 rounded" placeholder="e.g. Purchase of stationery" required />
+          <div>
+            <label htmlFor="pc-voucher-name" className="label label-required">Voucher Name</label>
+            <input id="pc-voucher-name" type="text" name="voucher_name" value={formData.voucher_name} onChange={handleInputChange} className="input" placeholder="e.g. Purchase of stationery" required />
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Voucher Type</label>
-            <select name="voucher_type" value={formData.voucher_type} onChange={handleInputChange} className="border p-2 rounded" required>
+          <div>
+            <label htmlFor="pc-voucher-type" className="label label-required">Voucher Type</label>
+            <select id="pc-voucher-type" name="voucher_type" value={formData.voucher_type} onChange={handleInputChange} className="select" required>
               <option value="Payment">Payment</option>
               <option value="Received">Received</option>
             </select>
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Ledger Type</label>
+          <div>
+            <label htmlFor="pc-ledger-type" className="label">Ledger Type</label>
             <select
+              id="pc-ledger-type"
               value={selectedLedgerType}
               onChange={(e) => {
                 setSelectedLedgerType(e.target.value);
                 setFormData({ ...formData, ledger_id: '' }); // Reset ledger selection
               }}
-              className="border p-2 rounded"
+              className="select"
             >
               <option value="Direct">Direct</option>
               <option value="Indirect">Indirect</option>
             </select>
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1 flex justify-between items-center">
-              <span>Ledger</span>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label htmlFor="pc-ledger" className="label label-required mb-0">Ledger</label>
               {isAccountant && (
-                <button type="button" onClick={() => setShowLedgerModal(true)} className="text-blue-600 text-xs hover:underline">+ Add Ledger</button>
+                <button type="button" onClick={() => setShowLedgerModal(true)} className="text-xs font-medium text-primary-700 hover:underline">+ Add Ledger</button>
               )}
-            </label>
-            <select name="ledger_id" value={formData.ledger_id} onChange={handleInputChange} className="border p-2 rounded" required>
+            </div>
+            <select id="pc-ledger" name="ledger_id" value={formData.ledger_id} onChange={handleInputChange} className="select" required>
               <option value="">Select Ledger</option>
               {filteredLedgers.map(l => (
                 <option key={l.id} value={l.id}>{l.ledger_name}</option>
@@ -251,28 +268,29 @@ const PettyCash: React.FC = () => {
             </select>
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Paid To / Received From</label>
-            <input type="text" name="paid_to" value={formData.paid_to} onChange={handleInputChange} className="border p-2 rounded" placeholder="Name" />
+          <div>
+            <label htmlFor="pc-paid-to" className="label">Paid To / Received From</label>
+            <input id="pc-paid-to" type="text" name="paid_to" value={formData.paid_to} onChange={handleInputChange} className="input" placeholder="Name" />
           </div>
 
-          <div className="lg:col-span-4 mt-4 border border-gray-200 rounded-lg p-4 bg-gray-50">
-            <div className="flex justify-between items-center mb-4">
-              <label className="text-md font-semibold text-gray-800">Items to Add</label>
+          <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3 sm:col-span-2 sm:p-4 lg:col-span-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="section-title">Items to Add</span>
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, items: [...formData.items, { item_name: '', amount: '' }] })}
-                className="text-blue-600 text-sm hover:text-blue-800 font-medium flex items-center"
+                className="btn btn-secondary btn-sm"
               >
                 + Add Item
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-2">
               {formData.items.map((item, index) => (
-                <div key={index} className="flex space-x-4 items-center">
+                <div key={index} className="flex items-center gap-2">
                   <input
                     type="text"
+                    aria-label={`Item ${index + 1} name`}
                     value={item.item_name}
                     onChange={(e) => {
                       const newItems = [...formData.items];
@@ -280,11 +298,13 @@ const PettyCash: React.FC = () => {
                       setFormData({ ...formData, items: newItems });
                     }}
                     placeholder={`Item ${index + 1}`}
-                    className="border p-2 rounded flex-1"
+                    className="input min-w-0 flex-1"
                     required
                   />
                   <input
                     type="number"
+                    inputMode="decimal"
+                    aria-label={`Item ${index + 1} amount`}
                     step="0.01"
                     min="0"
                     value={item.amount}
@@ -294,42 +314,42 @@ const PettyCash: React.FC = () => {
                       setFormData({ ...formData, items: newItems });
                     }}
                     placeholder="Amount"
-                    className="border p-2 rounded w-32 text-right"
+                    className="input w-24 shrink-0 text-right sm:w-32"
                     required
                   />
                   {formData.items.length > 1 && (
-                    <button type="button" onClick={() => {
+                    <button type="button" aria-label={`Remove item ${index + 1}`} onClick={() => {
                       const newItems = formData.items.filter((_, i) => i !== index);
                       setFormData({ ...formData, items: newItems });
-                    }} className="text-red-500 hover:text-red-700 font-bold px-2 py-1">
-                      &times;
+                    }} className="btn-icon text-danger-600 hover:bg-danger-50 hover:text-danger-700">
+                      <X className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
               ))}
             </div>
 
-            <div className="flex justify-end items-center mt-6 pr-8">
-              <span className="font-semibold text-gray-600 mr-4 uppercase text-sm tracking-wider">Total Amount</span>
-              <span className="font-bold text-2xl text-emerald-600 w-32 text-right border-t-2 border-emerald-200 pt-2">
+            <div className="mt-4 flex items-center justify-end gap-4 border-t border-neutral-200 pt-3">
+              <span className="eyebrow">Total Amount</span>
+              <span className="text-xl font-semibold tabular-nums text-neutral-900">
                 ₹{grandTotal.toFixed(2)}
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Description</label>
-            <textarea name="description" value={formData.description} onChange={handleInputChange} className="border p-2 rounded h-10" placeholder="Details"></textarea>
+          <div>
+            <label htmlFor="pc-description" className="label">Description</label>
+            <textarea id="pc-description" name="description" value={formData.description} onChange={handleInputChange} className="textarea h-10 min-h-[2.5rem]" placeholder="Details"></textarea>
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Created By</label>
-            <input type="text" value={user.username || 'Current User'} readOnly className="border p-2 rounded bg-gray-100 text-gray-500 cursor-not-allowed" />
+          <div>
+            <label htmlFor="pc-created-by" className="label">Created By</label>
+            <input id="pc-created-by" type="text" value={user.username || 'Current User'} readOnly className="input cursor-not-allowed bg-neutral-100 text-neutral-500" />
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Approved By</label>
-            <div className="flex items-center space-x-4 h-10 border p-2 rounded">
+          <div role="group" aria-labelledby="pc-approved-by-label">
+            <span id="pc-approved-by-label" className="label">Approved By</span>
+            <div className="flex h-10 items-center gap-4 rounded-md border border-neutral-300 bg-white px-3">
               <label className="flex items-center text-sm">
                 <input
                   type="checkbox"
@@ -363,89 +383,92 @@ const PettyCash: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-col">
-            <label className="text-sm text-gray-600 mb-1">Payment Mode</label>
-            <select name="payment_mode" value={formData.payment_mode} onChange={handleInputChange} className="border p-2 rounded" required>
+          <div>
+            <label htmlFor="pc-payment-mode" className="label label-required">Payment Mode</label>
+            <select id="pc-payment-mode" name="payment_mode" value={formData.payment_mode} onChange={handleInputChange} className="select" required>
               <option value="Cash">Cash</option>
               <option value="UPI">UPI</option>
             </select>
           </div>
 
-          <div className="lg:col-span-4 flex justify-end mt-2">
-            <button type="submit" className="bg-green-600 text-white px-6 py-2 rounded shadow hover:bg-green-700 transition">Save Transaction</button>
+          <div className="form-actions sm:col-span-2 lg:col-span-4">
+            <button type="submit" className="btn btn-primary w-full sm:w-auto">Save Transaction</button>
           </div>
 
         </form>
-      </div>
+      </section>
 
       {/* Accordion List */}
-      <div className="bg-white rounded-lg shadow overflow-hidden print:hidden">
-        <div className="p-4 bg-gray-50 border-b">
-          <h2 className="text-xl font-semibold text-gray-800">Petty Cash Transactions History</h2>
-        </div>
+      <section className="card overflow-hidden print:hidden">
+        <header className="card-header">
+          <h2 className="section-title">Petty Cash Transactions History</h2>
+        </header>
 
         {loading ? (
-          <div className="p-6 text-center text-gray-500">Loading transactions...</div>
+          <LoadingState label="Loading transactions..." />
         ) : error ? (
-          <div className="p-6 text-center text-red-500">{error}</div>
+          <ErrorState title={error} />
         ) : Object.keys(groupedTransactions).length === 0 ? (
-          <div className="p-6 text-center text-gray-500">No transactions found for the current branch and academic year.</div>
+          <EmptyState title="No transactions found" description="No transactions found for the current branch and academic year." />
         ) : (
-          <div className="divide-y">
+          <div className="divide-y divide-neutral-200">
             {Object.entries(groupedTransactions).map(([monthYear, txns]) => (
               <div key={monthYear} className="w-full">
                 <button
+                  type="button"
+                  aria-expanded={!!expandedMonths[monthYear]}
                   onClick={() => toggleMonth(monthYear)}
-                  className="w-full flex justify-between items-center p-4 bg-gray-100 hover:bg-gray-200 transition text-left"
+                  className="flex w-full items-center justify-between gap-3 bg-neutral-50 px-4 py-3 text-left hover:bg-neutral-100 sm:px-5"
                 >
-                  <span className="font-semibold text-gray-700">{monthYear}</span>
-                  <span className="flex items-center space-x-4">
-                    <span className="text-sm text-gray-500">{txns.length} entries</span>
-                    <span className="text-lg text-gray-400">{expandedMonths[monthYear] ? '▲' : '▼'}</span>
+                  <span className="font-semibold text-neutral-800">{monthYear}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="badge badge-neutral">{txns.length} entries</span>
+                    <ChevronDown className={`h-4 w-4 text-neutral-400 transition-transform ${expandedMonths[monthYear] ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </span>
                 </button>
 
                 {expandedMonths[monthYear] && (
-                  <div className="overflow-x-auto p-4">
-                    <table className="w-full text-sm text-left">
-                      <thead className="bg-gray-50 text-gray-600">
+                  <div className="p-3 sm:p-4">
+                    <div className="table-wrap">
+                    <table className="data-table table-stack">
+                      <thead>
                         <tr>
-                          <th className="px-4 py-2">Date</th>
-                          <th className="px-4 py-2">Voucher Name</th>
-                          <th className="px-4 py-2">Type</th>
-                          <th className="px-4 py-2">Ledger</th>
-                          <th className="px-4 py-2">Paid To</th>
-                          <th className="px-4 py-2">Mode</th>
-                          <th className="px-4 py-2 text-right">Amount</th>
-                          <th className="px-4 py-2 text-center">Status</th>
-                          <th className="px-4 py-2 text-center">Actions</th>
+                          <th>Date</th>
+                          <th>Voucher Name</th>
+                          <th>Type</th>
+                          <th>Ledger</th>
+                          <th>Paid To</th>
+                          <th>Mode</th>
+                          <th className="num">Amount</th>
+                          <th>Status</th>
+                          <th className="actions">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {txns.map(t => (
-                          <tr key={t.id} className="border-b hover:bg-gray-50">
-                            <td className="px-4 py-2 whitespace-nowrap">{t.transaction_date}</td>
-                            <td className="px-4 py-2">{t.voucher_name}</td>
-                            <td className="px-4 py-2">
-                              <span className={`px-2 py-1 rounded text-xs ${t.voucher_type === 'Received' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                          <tr key={t.id}>
+                            <td data-label="Date" className="whitespace-nowrap">{t.transaction_date}</td>
+                            <td data-label="Voucher Name" data-primary>{t.voucher_name}</td>
+                            <td data-label="Type">
+                              <span className={`badge ${t.voucher_type === 'Received' ? 'badge-success' : 'badge-danger'}`}>
                                 {t.voucher_type}
                               </span>
                             </td>
-                            <td className="px-4 py-2">{t.ledger_name}</td>
-                            <td className="px-4 py-2">{t.paid_to || '-'}</td>
-                            <td className="px-4 py-2">{t.payment_mode}</td>
-                            <td className="px-4 py-2 text-right font-medium">₹{Number(t.amount).toFixed(2)}</td>
-                            <td className="px-4 py-2 text-center">
-                              <span className={`px-2 py-1 rounded text-xs font-medium ${
-                                t.approval_status === 'Approved' ? 'bg-green-100 text-green-800' :
-                                t.approval_status === 'Rejected' ? 'bg-red-100 text-red-800' :
-                                'bg-yellow-100 text-yellow-800'
+                            <td data-label="Ledger">{t.ledger_name}</td>
+                            <td data-label="Paid To">{t.paid_to || '-'}</td>
+                            <td data-label="Mode">{t.payment_mode}</td>
+                            <td data-label="Amount" className="num font-medium">₹{Number(t.amount).toFixed(2)}</td>
+                            <td data-label="Status">
+                              <span className={`badge badge-dot ${
+                                t.approval_status === 'Approved' ? 'badge-success' :
+                                t.approval_status === 'Rejected' ? 'badge-danger' :
+                                'badge-warning'
                               }`}>
                                 {t.approval_status || 'Pending'}
                               </span>
                             </td>
-                            <td className="px-4 py-2 text-center">
-                              <button onClick={() => setSelectedReceipt(t)} className="text-blue-600 hover:text-blue-800 font-medium px-2 py-1 text-xs border border-blue-600 rounded" title="View Details">
+                            <td className="actions">
+                              <button onClick={() => setSelectedReceipt(t)} className="btn btn-secondary btn-sm" title="View Details">
                                 View Details
                               </button>
                             </td>
@@ -453,58 +476,62 @@ const PettyCash: React.FC = () => {
                         ))}
                       </tbody>
                     </table>
+                    </div>
                   </div>
                 )}
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Ledger Modal */}
-      {showLedgerModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-md">
-            <h3 className="text-xl font-semibold mb-4">Add New Ledger</h3>
-            <form onSubmit={handleCreateLedger} className="space-y-4">
-              <div>
-                <label className="block text-sm text-gray-600 mb-1">Ledger Name</label>
-                <input
-                  type="text"
-                  value={newLedger.ledger_name}
-                  onChange={(e) => setNewLedger({ ...newLedger, ledger_name: e.target.value })}
-                  className="w-full border p-2 rounded"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-gray-600 mb-1">Ledger Type</label>
-                <select
-                  value={newLedger.ledger_type}
-                  onChange={(e) => setNewLedger({ ...newLedger, ledger_type: e.target.value })}
-                  className="w-full border p-2 rounded"
-                >
-                  <option value="Direct">Direct</option>
-                  <option value="Indirect">Indirect</option>
-                </select>
-              </div>
-              <div className="flex justify-end space-x-2 mt-4">
-                <button type="button" onClick={() => setShowLedgerModal(false)} className="px-4 py-2 border rounded text-gray-600 hover:bg-gray-100">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Save Ledger</button>
-              </div>
-            </form>
+      <Modal
+        open={showLedgerModal}
+        onClose={() => setShowLedgerModal(false)}
+        title="Add New Ledger"
+        footer={
+          <>
+            <button type="button" onClick={() => setShowLedgerModal(false)} className="btn btn-secondary">Cancel</button>
+            <button type="submit" form="pc-ledger-form" className="btn btn-primary">Save Ledger</button>
+          </>
+        }
+      >
+        <form id="pc-ledger-form" onSubmit={handleCreateLedger} className="space-y-4">
+          <div>
+            <label htmlFor="pc-new-ledger-name" className="label label-required">Ledger Name</label>
+            <input
+              id="pc-new-ledger-name"
+              type="text"
+              value={newLedger.ledger_name}
+              onChange={(e) => setNewLedger({ ...newLedger, ledger_name: e.target.value })}
+              className="input"
+              required
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label htmlFor="pc-new-ledger-type" className="label">Ledger Type</label>
+            <select
+              id="pc-new-ledger-type"
+              value={newLedger.ledger_type}
+              onChange={(e) => setNewLedger({ ...newLedger, ledger_type: e.target.value })}
+              className="select"
+            >
+              <option value="Direct">Direct</option>
+              <option value="Indirect">Indirect</option>
+            </select>
+          </div>
+        </form>
+      </Modal>
 
       {/* View Details Modal */}
       {selectedReceipt && (
-        <div className="fixed inset-0 bg-gray-900 bg-opacity-60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-all duration-300 print:absolute print:inset-0 print:bg-white print:p-0 print:z-auto">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col transform transition-all print:shadow-none print:max-h-none print:rounded-none">
+        <div role="dialog" aria-modal="true" aria-labelledby="pc-receipt-title" className="fixed inset-0 bg-neutral-950/50 flex items-end sm:items-center justify-center z-modal sm:p-4 print:absolute print:inset-0 print:bg-white print:p-0 print:z-auto print:items-center">
+          <div className="bg-white rounded-t-2xl sm:rounded-xl shadow-2xl w-full max-w-3xl max-h-[92dvh] sm:max-h-[90vh] overflow-hidden flex flex-col print:shadow-none print:max-h-none print:rounded-none">
             {/* Header */}
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-4 flex justify-between items-center text-white print:bg-none print:bg-white print:text-black print:border-b-2 print:border-gray-800">
-              <h3 className="text-xl font-bold tracking-wide">Transaction Overview</h3>
-              <button onClick={() => setSelectedReceipt(null)} className="text-white hover:text-red-200 transition-colors text-2xl leading-none print:hidden">&times;</button>
+            <div className="border-b border-neutral-200 px-6 py-4 flex justify-between items-center text-neutral-900 print:bg-none print:bg-white print:text-black print:border-b-2 print:border-gray-800">
+              <h3 id="pc-receipt-title" className="text-xl font-bold tracking-wide">Transaction Overview</h3>
+              <button type="button" aria-label="Close dialog" onClick={() => setSelectedReceipt(null)} className="btn-icon print:hidden"><X className="h-5 w-5" aria-hidden="true" /></button>
             </div>
 
             {/* Content Body */}
@@ -619,12 +646,12 @@ const PettyCash: React.FC = () => {
             </div>
 
             {/* Footer */}
-            <div className="bg-gray-50 px-6 py-4 border-t flex justify-end space-x-3 print:hidden">
-              <button onClick={() => window.print()} className="px-6 py-2 bg-blue-600 text-white font-semibold border border-transparent rounded-lg shadow-sm hover:bg-blue-700 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                Print Receipt
-              </button>
-              <button onClick={() => setSelectedReceipt(null)} className="px-6 py-2 bg-white text-gray-700 font-semibold border border-gray-300 rounded-lg shadow-sm hover:bg-gray-100 hover:text-gray-900 transition-colors focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <div className="modal-footer print:hidden">
+              <button onClick={() => setSelectedReceipt(null)} className="btn btn-secondary">
                 Close Details
+              </button>
+              <button onClick={() => window.print()} className="btn btn-primary">
+                Print Receipt
               </button>
             </div>
           </div>

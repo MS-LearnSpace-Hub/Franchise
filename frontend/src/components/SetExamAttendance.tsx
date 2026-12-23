@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, Save, CheckCircle, AlertCircle } from 'lucide-react';
 import api from '../api';
+import { EmptyState, LoadingState, notify } from '../ui';
 
 interface TestType {
     id: number;
@@ -262,7 +263,7 @@ const SetExamAttendance: React.FC = () => {
             newSet.delete(key);
         } else {
             if (newSet.size >= 12) {
-                alert("You cannot select more than 12 months.");
+                notify("You cannot select more than 12 months.", "warning");
                 return;
             }
             newSet.add(key);
@@ -285,28 +286,26 @@ const SetExamAttendance: React.FC = () => {
         if (yearMonths.length === 0) return null;
 
         return (
-            <div className="mb-6">
-                <h4 className="font-bold text-gray-700 mb-3 border-b pb-1">{year}</h4>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            <div key={year}>
+                <h4 className="eyebrow mb-2 border-b border-neutral-200 pb-1.5">{year}</h4>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                     {yearMonths.map(m => (
                         <label
                             key={m.key}
                             className={`
-                                flex items-center gap-3 p-3 rounded border cursor-pointer transition-all
+                                flex min-h-[2.75rem] min-w-0 cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 transition-colors
                                 ${selectedMonths.has(m.key)
-                                    ? 'bg-blue-50 border-blue-200 ring-1 ring-blue-200'
-                                    : 'hover:bg-gray-50 border-gray-200'}
+                                    ? 'border-primary-300 bg-primary-50 ring-1 ring-primary-200'
+                                    : 'border-neutral-200 hover:bg-neutral-50'}
                             `}
                         >
                             <input
                                 type="checkbox"
                                 checked={selectedMonths.has(m.key)}
                                 onChange={() => toggleMonth(m.key)}
-                                className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
+                                className="h-5 w-5 shrink-0 accent-primary-600"
                             />
-                            <div>
-                                <div className="font-medium text-gray-800">{m.name}</div>
-                            </div>
+                            <span className="min-w-0 truncate text-sm font-medium text-neutral-800">{m.name}</span>
                         </label>
                     ))}
                 </div>
@@ -315,34 +314,42 @@ const SetExamAttendance: React.FC = () => {
     };
 
     return (
-        <div className="p-6 max-w-5xl mx-auto">
-            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                <Calendar className="text-[#337ab7]" />
-                Set Exam Attendance
-            </h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
+                        <Calendar size={20} />
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className="page-title">Set Exam Attendance</h2>
+                        <p className="page-subtitle">Choose the months counted towards attendance for a class and exam.</p>
+                    </div>
+                </div>
+            </div>
 
             {/* Config Area */}
-            <div className="bg-white rounded-lg shadow-sm border p-6 mb-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div className="card card-body space-y-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {/* Academic Year */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
-                        <div className="p-2 bg-gray-100 rounded border text-gray-700 font-medium">
+                        <span className="label">Academic Year</span>
+                        <div className="flex h-10 items-center rounded-md border border-neutral-200 bg-neutral-100 px-3 text-sm font-medium text-neutral-700">
                             {academicYear}
                         </div>
                     </div>
 
                     {/* Branch Selector */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Branch</label>
+                        <label htmlFor="sea-branch" className="label">Branch</label>
                         <select
+                            id="sea-branch"
                             value={selectedBranch}
                             disabled={true}
                             onChange={(e) => {
                                 setSelectedBranch(e.target.value);
                                 setSelectedClass(''); // Reset class on branch change
                             }}
-                            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="select"
                         >
                             <option value="">-- Select Branch --</option>
                             {branches.map(b => (
@@ -353,11 +360,12 @@ const SetExamAttendance: React.FC = () => {
 
                     {/* Class Selector */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
+                        <label htmlFor="sea-class" className="label">Class</label>
                         <select
+                            id="sea-class"
                             value={selectedClass}
                             onChange={(e) => setSelectedClass(e.target.value)}
-                            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="select"
                             disabled={!selectedBranch || loadingClasses}
                         >
                             <option value="">-- Select Class --</option>
@@ -369,11 +377,12 @@ const SetExamAttendance: React.FC = () => {
 
                     {/* Test Selector */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Select Exam</label>
+                        <label htmlFor="sea-exam" className="label">Select Exam</label>
                         <select
+                            id="sea-exam"
                             value={selectedTestId || ''}
                             onChange={(e) => setSelectedTestId(Number(e.target.value) || null)}
-                            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 outline-none"
+                            className="select"
                             disabled={loadingTests}
                         >
                             <option value="">-- Select Exam --</option>
@@ -385,9 +394,9 @@ const SetExamAttendance: React.FC = () => {
                 </div>
 
                 {/* Info Box */}
-                <div className="bg-blue-50 text-blue-800 p-4 rounded-md text-sm mb-6 flex items-start gap-2">
-                    <AlertCircle size={18} className="mt-0.5" />
-                    <p>
+                <div className="alert alert-info">
+                    <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    <p className="min-w-0">
                         Select the months that should be considered for attendance calculation for this specific <strong>Class & Exam</strong>.
                         <br />
                         Allowed range: <strong>Jan 2025 - Dec 2026</strong>. Max selection: <strong>12 months</strong>.
@@ -396,21 +405,21 @@ const SetExamAttendance: React.FC = () => {
 
                 {/* Months Selection */}
                 {selectedTestId && selectedBranch && selectedClass && (
-                    <div className="animate-fade-in">
-                        <div className="flex justify-between items-center mb-3">
-                            <h3 className="font-semibold text-gray-700">Attendance Months ({selectedMonths.size}/12)</h3>
+                    <div className="animate-fade-in space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="section-title">Attendance Months ({selectedMonths.size}/12)</h3>
                             <button
                                 onClick={toggleAll}
-                                className="text-sm text-red-600 hover:text-red-800 font-medium"
+                                className="btn btn-danger-outline btn-sm"
                             >
                                 Clear Selection
                             </button>
                         </div>
 
                         {loadingMapping ? (
-                            <div className="py-8 text-center text-gray-500">Loading settings...</div>
+                            <LoadingState label="Loading settings..." />
                         ) : (
-                            <div>
+                            <div className="space-y-5">
                                 {academicYear.split('-').map(yearStr => {
                                     const year = parseInt(yearStr);
                                     return !isNaN(year) ? renderYearSection(year) : null;
@@ -419,11 +428,14 @@ const SetExamAttendance: React.FC = () => {
                         )}
 
                         {/* Save Button */}
-                        <div className="mt-8 flex items-center justify-between border-t pt-4">
-                            <div>
+                        <div className="flex flex-col gap-3 border-t border-neutral-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
                                 {message && (
-                                    <span className={`text-sm flex items-center gap-1 ${message.type === 'error' ? 'text-red-600' : 'text-green-600'}`}>
-                                        {message.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+                                    <span
+                                        role={message.type === 'error' ? 'alert' : 'status'}
+                                        className={`flex items-start gap-1.5 text-sm ${message.type === 'error' ? 'text-danger-600' : 'text-accent-700'}`}
+                                    >
+                                        {message.type === 'success' ? <CheckCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> : <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
                                         {message.text}
                                     </span>
                                 )}
@@ -431,18 +443,20 @@ const SetExamAttendance: React.FC = () => {
                             <button
                                 onClick={handleSave}
                                 disabled={saving || loadingMapping || selectedMonths.size === 0}
-                                className="bg-[#337ab7] text-white px-6 py-2 rounded shadow hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2 font-medium"
+                                className="btn btn-primary w-full sm:w-auto"
                             >
-                                {saving ? 'Saving...' : <><Save size={18} /> Save Settings</>}
+                                {saving ? 'Saving...' : <><Save size={18} aria-hidden="true" /> Save Settings</>}
                             </button>
                         </div>
                     </div>
                 )}
 
                 {(!selectedTestId || !selectedBranch || !selectedClass) && (
-                    <div className="text-center py-10 text-gray-400">
-                        Please select Branch, Class, and Exam to configure attendance.
-                    </div>
+                    <EmptyState
+                        title="Nothing selected yet"
+                        description="Please select Branch, Class, and Exam to configure attendance."
+                        icon={<Calendar className="h-6 w-6" />}
+                    />
                 )}
             </div>
         </div>

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
 import { Copy, Save } from "lucide-react";
 import CopySubjectTestModal from "./CopySubjectTestModal";
+import { EmptyState, LoadingState, notify } from "../ui";
 
 interface SubjectRow {
     subject_id: number;
@@ -18,6 +20,8 @@ interface DropdownItem {
 }
 
 export default function AssignSubjectTests() {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     /* ---------------- STATE ---------------- */
     const [filters, setFilters] = useState({
         academic_year_id: localStorage.getItem("academicYear") || "",
@@ -133,7 +137,7 @@ export default function AssignSubjectTests() {
             setTestMaxMarks(res.data.test_max_marks || 0);
         } catch (err: any) {
             console.error(err);
-            alert(err.response?.data?.error || "Failed to load subjects");
+            notify(err.response?.data?.error || "Failed to load subjects", "error");
         } finally {
             setLoading(false);
         }
@@ -142,7 +146,7 @@ export default function AssignSubjectTests() {
     const handleSave = async () => {
         // Validation handled by backend regarding if class/branch/test selected
         if (!filters.academic_year_id || !filters.branch_id || !filters.class_id || !filters.test_id) {
-            alert("Please select all filters first.");
+            notify("Please select all filters first.", "warning");
             return;
         }
 
@@ -151,13 +155,13 @@ export default function AssignSubjectTests() {
         const totalMarks = assignedSubjects.reduce((sum, s) => sum + (s.max_marks || 0), 0);
 
         if (totalMarks > testMaxMarks) {
-            alert(`Total Subject Marks (${totalMarks}) cannot exceed Test Max Marks (${testMaxMarks})`);
+            notify(`Total Subject Marks (${totalMarks}) cannot exceed Test Max Marks (${testMaxMarks})`, "warning");
             return;
         }
 
         const orders = assignedSubjects.map(s => s.subject_order).filter(o => o !== null);
         if (new Set(orders).size !== orders.length) {
-            alert("Subject Orders must be unique");
+            notify("Subject Orders must be unique", "warning");
             return;
         }
 
@@ -174,14 +178,14 @@ export default function AssignSubjectTests() {
 
         try {
             const res = await api.post("/class-test-subjects/", payload);
-            alert("Assignments saved successfully");
+            notify("Assignments saved successfully", "success");
 
             // If backend created a new ID, update state
             if (res.data.class_test_id) {
                 setClassTestId(res.data.class_test_id);
             }
         } catch (err: any) {
-            alert(err.response?.data?.error || "Save failed");
+            notify(err.response?.data?.error || "Save failed", "error");
         } finally {
             setSaving(false);
         }
@@ -211,153 +215,170 @@ export default function AssignSubjectTests() {
 
     /* ---------------- RENDER ---------------- */
     return (
-        <div className="p-6 bg-white rounded-lg shadow-md min-h-screen">
+        <div className="space-y-4">
             {/* HEADER */}
-            <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-800">Assign Subjects to Test</h2>
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Assign Subjects to Test</h2>
+                    <p className="page-subtitle">Pick the subjects, maximum marks and order for a class test.</p>
+                </div>
                 {classTestId && (
                     <button
                         onClick={() => setIsCopyModalOpen(true)}
-                        className="flex items-center space-x-2 bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition"
+                        className="btn btn-secondary w-full sm:w-auto"
                     >
-                        <Copy size={16} /> <span>Copy Structure</span>
+                        <Copy size={16} aria-hidden="true" /> <span>Copy Structure</span>
                     </button>
                 )}
             </div>
 
             {/* FILTERS */}
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6 bg-gray-50 p-4 rounded border">
-                {/* Academic Year */}
-                <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Academic Year</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.academic_year_id}
-                        disabled
-                        onChange={e => setFilters({ ...filters, academic_year_id: e.target.value })}
-                    >
-                        <option value="">Select Year</option>
-                        {academicYears.map(y => <option key={y.id} value={y.name}>{y.name}</option>)}
-                    </select>
-                </div>
+            <div className="card card-body">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                    {/* Academic Year */}
+                    <div>
+                        <label htmlFor="ast-sub-year" className="label">Academic Year</label>
+                        <select
+                            id="ast-sub-year"
+                            className="select"
+                            value={filters.academic_year_id}
+                            disabled
+                            onChange={e => setFilters({ ...filters, academic_year_id: e.target.value })}
+                        >
+                            <option value="">Select Year</option>
+                            {academicYears.map(y => <option key={y.id} value={y.name}>{y.name}</option>)}
+                        </select>
+                    </div>
 
-                {/* Branch */}
-                <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Branch</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.branch_id}
-                        disabled
-                        onChange={e => setFilters({ ...filters, branch_id: e.target.value })}
-                    >
-                        <option value="">Select Branch</option>
-                        {branches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
-                    </select>
-                </div>
+                    {/* Branch */}
+                    <div>
+                        <label htmlFor="ast-sub-branch" className="label">Branch</label>
+                        <select
+                            id="ast-sub-branch"
+                            className="select"
+                            value={filters.branch_id}
+                            disabled
+                            onChange={e => setFilters({ ...filters, branch_id: e.target.value })}
+                        >
+                            <option value="">Select Branch</option>
+                            {branches.map(b => <option key={b.id} value={b.name}>{b.name}</option>)}
+                        </select>
+                    </div>
 
-                {/* Class */}
-                <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Class</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.class_id}
-                        onChange={e => setFilters({ ...filters, class_id: e.target.value })}
-                    >
-                        <option value="">Select Class</option>
-                        {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                </div>
+                    {/* Class */}
+                    <div>
+                        <label htmlFor="ast-sub-class" className="label">Class</label>
+                        <select
+                            id="ast-sub-class"
+                            className="select"
+                            value={filters.class_id}
+                            onChange={e => setFilters({ ...filters, class_id: e.target.value })}
+                        >
+                            <option value="">Select Class</option>
+                            {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                        </select>
+                    </div>
 
-                {/* Test */}
-                <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Test</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.test_id}
-                        onChange={e => setFilters({ ...filters, test_id: e.target.value })}
-                    >
-                        <option value="">Select Test</option>
-                        {tests.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                    </select>
-                </div>
+                    {/* Test */}
+                    <div>
+                        <label htmlFor="ast-sub-test" className="label">Test</label>
+                        <select
+                            id="ast-sub-test"
+                            className="select"
+                            value={filters.test_id}
+                            onChange={e => setFilters({ ...filters, test_id: e.target.value })}
+                        >
+                            <option value="">Select Test</option>
+                            {tests.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                    </div>
 
-                {/* Subject Type */}
-                <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Subject Type</label>
-                    <select
-                        className="w-full border p-2 rounded"
-                        value={filters.subject_type}
-                        onChange={e => setFilters({ ...filters, subject_type: e.target.value })}
-                    >
-                        <option value="">All Types</option>
-                        <option value="Academic">Academic</option>
-                        <option value="Deeniyath">Deeniyath</option>
-                        <option value="Non-Scholastic">Non-Scholastic</option>
-                    </select>
+                    {/* Subject Type */}
+                    <div>
+                        <label htmlFor="ast-sub-type" className="label">Subject Type</label>
+                        <select
+                            id="ast-sub-type"
+                            className="select"
+                            value={filters.subject_type}
+                            onChange={e => setFilters({ ...filters, subject_type: e.target.value })}
+                        >
+                            <option value="">All Types</option>
+                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                    </div>
                 </div>
             </div>
 
             {/* MAIN CONTENT */}
             {loading ? (
-                <div className="text-center py-10">Loading Matrix...</div>
+                <div className="card"><LoadingState label="Loading Matrix..." /></div>
             ) : !classTestId ? (
-                <div className="text-center py-10 text-gray-500 italic">Select filters to view assignment matrix</div>
+                <div className="card">
+                    <EmptyState title="No test selected" description="Select filters to view assignment matrix" />
+                </div>
             ) : (
-                <div>
+                <div className="space-y-3">
                     {missingScales.length > 0 && (
-                        <div className="mb-3 p-3 bg-amber-50 border border-amber-200 text-amber-900 text-sm rounded">
-                            No grade scale for: {missingScales.map((m: any) => `${m.subject_name} (${m.max_marks})`).join(', ')}.
-                            Their grades will show "-". Add scales in Grading.
+                        <div className="alert alert-warning">
+                            <span>
+                                No grade scale for: {missingScales.map((m: any) => `${m.subject_name} (${m.max_marks})`).join(', ')}.
+                                Their grades will show "-". Add scales in Grading.
+                            </span>
                         </div>
                     )}
                     {/* Validation INFO */}
-                    <div className="flex justify-between items-center mb-2 px-2">
-                        <div className="text-sm">
-                            Test Max Marks: <span className="font-bold">{testMaxMarks}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                        <div className="text-sm text-neutral-700">
+                            Test Max Marks: <span className="font-bold tabular-nums">{testMaxMarks}</span>
                         </div>
-                        <div className={`text-sm ${calculateTotal() > testMaxMarks ? 'text-red-600 font-bold' : 'text-green-600'}`}>
+                        <div className={`text-sm tabular-nums ${calculateTotal() > testMaxMarks ? 'text-danger-600 font-bold' : 'text-accent-700'}`}>
                             Total Assigned: {calculateTotal()}
                         </div>
                     </div>
 
                     {/* TABLE */}
-                    <div className="overflow-x-auto border rounded shadow-sm">
-                        <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-100 text-gray-700 uppercase">
+                    <div className="table-wrap">
+                        <table className="data-table table-stack">
+                            <thead>
                                 <tr>
-                                    <th className="px-4 py-3">Subject Name</th>
-                                    <th className="px-4 py-3">Type</th>
-                                    <th className="px-4 py-3 text-center">Assigned</th>
-                                    <th className="px-4 py-3 w-32">Max Marks</th>
-                                    <th className="px-4 py-3 w-32">Order</th>
+                                    <th>Subject Name</th>
+                                    <th>Type</th>
+                                    <th className="text-center">Assigned</th>
+                                    <th className="w-32">Max Marks</th>
+                                    <th className="w-32">Order</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y">
+                            <tbody>
                                 {subjects.map((s, idx) => (
-                                    <tr key={s.subject_id} className={`hover:bg-gray-50 ${s.assigned ? 'bg-blue-50' : ''}`}>
-                                        <td className="px-4 py-2 font-medium">{s.subject_name}</td>
-                                        <td className="px-4 py-2 text-gray-500">{s.subject_type}</td>
-                                        <td className="px-4 py-2 text-center">
+                                    <tr key={s.subject_id} className={s.assigned ? 'bg-primary-50/60' : ''}>
+                                        <td data-label="Subject Name" data-primary className="font-medium">{s.subject_name}</td>
+                                        <td data-label="Type" className="text-neutral-500">{s.subject_type}</td>
+                                        <td data-label="Assigned" className="sm:text-center">
                                             <input
                                                 type="checkbox"
-                                                className="w-5 h-5 accent-blue-600"
+                                                className="h-5 w-5 accent-primary-600"
+                                                aria-label={`Assign ${s.subject_name}`}
                                                 checked={s.assigned}
                                                 onChange={(e) => updateSubject(idx, 'assigned', e.target.checked)}
                                             />
                                         </td>
-                                        <td className="px-4 py-2">
+                                        <td data-label="Max Marks">
                                             <input
                                                 type="number"
-                                                className={`w-full border rounded p-1 ${!s.assigned ? 'bg-gray-100' : ''}`}
+                                                inputMode="numeric"
+                                                className="input h-9 w-28 sm:w-full disabled:bg-neutral-100"
+                                                aria-label={`Max marks for ${s.subject_name}`}
                                                 disabled={!s.assigned}
                                                 value={s.max_marks ?? ''}
                                                 onChange={(e) => updateSubject(idx, 'max_marks', Number(e.target.value))}
                                             />
                                         </td>
-                                        <td className="px-4 py-2">
+                                        <td data-label="Order">
                                             <input
                                                 type="number"
-                                                className={`w-full border rounded p-1 ${!s.assigned ? 'bg-gray-100' : ''}`}
+                                                inputMode="numeric"
+                                                className="input h-9 w-28 sm:w-full disabled:bg-neutral-100"
+                                                aria-label={`Order for ${s.subject_name}`}
                                                 disabled={!s.assigned}
                                                 value={s.subject_order ?? ''}
                                                 onChange={(e) => updateSubject(idx, 'subject_order', Number(e.target.value))}
@@ -370,20 +391,20 @@ export default function AssignSubjectTests() {
                     </div>
 
                     {/* ACTION BAR */}
-                    <div className="mt-6 flex justify-end">
+                    <div className="form-actions">
                         <button
                             onClick={() => loadMatrix()}
                             disabled={saving}
-                            className="bg-gray-200 text-gray-700 px-8 py-3 rounded shadow hover:bg-gray-300 flex items-center space-x-2"
+                            className="btn btn-secondary w-full sm:w-auto"
                         >
                             Cancel
                         </button>
                         <button
                             onClick={handleSave}
                             disabled={saving}
-                            className="bg-blue-600 text-white px-8 py-3 rounded shadow hover:bg-blue-700 flex items-center space-x-2"
+                            className="btn btn-primary w-full sm:w-auto"
                         >
-                            <Save size={16} /> <span>{saving ? "Saving..." : "Save Assignments"}</span>
+                            <Save size={16} aria-hidden="true" /> <span>{saving ? "Saving..." : "Save Assignments"}</span>
                         </button>
                     </div>
                 </div>

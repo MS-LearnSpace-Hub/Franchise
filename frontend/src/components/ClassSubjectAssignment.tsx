@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import api from "../api";
+import { useSchoolSettings } from "../hooks/useSchoolSettings";
 import { canWrite } from "../utils/permissions";
+import { EmptyState, LoadingState, notify } from "../ui";
 
 interface Option {
     id: number | string;
@@ -23,6 +25,8 @@ interface ClassItem {
 }
 
 const ClassSubjectAssignment: React.FC = () => {
+    // Subject categories this school uses (School Management)
+    const { subjectCategories } = useSchoolSettings();
     // Dropdown Data
     const [classes, setClasses] = useState<ClassItem[]>([]);
     const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -325,7 +329,7 @@ const ClassSubjectAssignment: React.FC = () => {
         });
 
         if (updates.length === 0) {
-            alert("No changes to save.");
+            notify("No changes to save.", "info");
             setSaving(false);
             return;
         }
@@ -340,7 +344,7 @@ const ClassSubjectAssignment: React.FC = () => {
 
             // On success, update Initial to match Current
             setInitialAssignments(new Set(assignments));
-            alert("Assignments saved successfully!");
+            notify("Assignments saved successfully!", "success");
         } catch (error: any) {
             console.error("Failed to save assignments", error);
             let alertMessage = "Failed to save assignments. Please check the console for details.";
@@ -358,7 +362,7 @@ const ClassSubjectAssignment: React.FC = () => {
                     alertMessage = error.response.data.error;
                 }
             }
-            alert(alertMessage);
+            notify(alertMessage, "error");
             setAssignments(new Set(initialAssignments)); // Revert state to initial on save failure
         } finally {
             setSaving(false);
@@ -392,7 +396,7 @@ const ClassSubjectAssignment: React.FC = () => {
 
     const handleCopy = async () => {
         if (copyTargets.size === 0) {
-            alert("Please select at least one branch to copy to.");
+            notify("Please select at least one branch to copy to.", "warning");
             return;
         }
 
@@ -407,27 +411,34 @@ const ClassSubjectAssignment: React.FC = () => {
                 target_branch_ids: Array.from(copyTargets),
                 academic_year_id: selectedYear
             });
-            alert("Assignments copied successfully!");
+            notify("Assignments copied successfully!", "success");
             setCopyTargets(new Set()); // Reset selections
             setIsCopyDropdownOpen(false);
         } catch (error: any) {
             console.error("Copy failed", error);
-            alert(error.response?.data?.error || "Failed to copy assignments.");
+            notify(error.response?.data?.error || "Failed to copy assignments.", "error");
         } finally {
             setCopying(false);
         }
     };
 
     return (
-        <div>
-            <div className="bg-white p-6 rounded shadow border mb-4">
-                <h2 className="text-xl font-semibold mb-4">Class-Subject Assignment</h2>
-                {/* Filters */}
-                <div className="flex flex-wrap gap-4 mb-6 items-end">
-                    <div className="w-48">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Academic Year</label>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h2 className="page-title">Class-Subject Assignment</h2>
+                    <p className="page-subtitle">Tick the subjects taught in each class.</p>
+                </div>
+            </div>
+
+            {/* Filters */}
+            <div className="card card-body">
+                <div className="form-grid">
+                    <div>
+                        <label htmlFor="csa-year" className="label">Academic Year</label>
                         <select
-                            className="w-full border p-2 rounded bg-gray-50"
+                            id="csa-year"
+                            className="select"
                             value={selectedYear}
                             disabled={true}
                             onChange={e => setSelectedYear(e.target.value)}
@@ -437,10 +448,11 @@ const ClassSubjectAssignment: React.FC = () => {
                         </select>
                     </div>
 
-                    <div className="w-48">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Branch</label>
+                    <div>
+                        <label htmlFor="csa-branch" className="label">Branch</label>
                         <select
-                            className="w-full border p-2 rounded bg-gray-50"
+                            id="csa-branch"
+                            className="select"
                             value={selectedBranch}
                             disabled={true}
                             onChange={e => setSelectedBranch(e.target.value)}
@@ -450,172 +462,174 @@ const ClassSubjectAssignment: React.FC = () => {
                         </select>
                     </div>
 
-                    <div className="w-48">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Subject Group</label>
+                    <div>
+                        <label htmlFor="csa-group" className="label">Subject Group</label>
                         <select
-                            className="w-full border p-2 rounded"
+                            id="csa-group"
+                            className="select"
                             value={selectedSubjectType}
                             onChange={e => setSelectedSubjectType(e.target.value)}
                         >
-                            <option value="Academic">Academic</option>
-                            <option value="Deeniyath">Deeniyath</option>
-                            <option value="Non-Scholastic">Non-Scholastic</option>
+                            {subjectCategories.map((c) => <option key={c} value={c}>{c}</option>)}
                             <option value="All">All Types</option>
                         </select>
                     </div>
                 </div>
+            </div>
 
-                {/* Matrix Table */}
-                <div className="overflow-x-auto border rounded">
-                    <table className="w-full border-collapse text-sm">
-                        <thead className="bg-gray-100">
-                            <tr>
-                                <th className="border p-2 min-w-[150px] text-left">Subjects \ Classes</th>
-                                {classes.map(c => (
-                                    <th key={c.id} className="border p-2 text-center min-w-[60px]">
-                                        <div className="flex flex-col items-center gap-1">
-                                            <span>{c.name}</span>
-                                            <button
-                                                onClick={() => handleCheckAllColumn(c.id)}
-                                                className="text-[10px] bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-0.5 rounded"
-                                                title="Check/Uncheck all subjects for this class"
-                                            >
-                                                ✓ All
-                                            </button>
-                                        </div>
-                                    </th>
-                                ))}
-                                <th className="border p-2 text-center min-w-[80px]">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {loading && assignments.size === 0 ? (
-                                <tr><td colSpan={classes.length + 2} className="p-4 text-center">Loading Assignments...</td></tr>
-                            ) : filteredSubjects.map(s => (
-                                <tr key={s.id} className="hover:bg-gray-50">
-                                    <td className="border p-2 font-medium bg-gray-50">
-                                        {s.name}
-                                    </td>
-                                    {classes.map(c => {
-                                        const key = `${c.id}-${s.id}`;
-                                        const isAssigned = assignments.has(key);
-
-                                        return (
-                                            <td key={c.id} className="border p-1 text-center">
-                                                <div className="flex justify-center items-center h-full">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isAssigned}
-                                                        onChange={() => handleToggle(c.id, s.id)}
-                                                        className="w-5 h-5 cursor-pointer accent-[#337ab7]"
-                                                    />
-                                                </div>
-                                            </td>
-                                        );
-                                    })}
-                                    {/* Action Column: Check All Row */}
-                                    <td className="border p-1 text-center">
+            {/* Matrix Table */}
+            <div className="table-wrap">
+                <table className="data-table">
+                    <thead>
+                        <tr>
+                            <th className="sticky left-0 z-10 min-w-[150px] border-r border-neutral-200">Subjects \ Classes</th>
+                            {classes.map(c => (
+                                <th key={c.id} className="min-w-[60px] border-r border-neutral-200 text-center">
+                                    <div className="flex flex-col items-center gap-1">
+                                        <span>{c.name}</span>
                                         <button
-                                            onClick={() => handleCheckAllRow(s.id)}
-                                            className="text-xs bg-gray-200 hover:bg-gray-300 text-gray-700 px-2 py-1 rounded"
-                                            title="Toggle All Classes for this Subject"
+                                            onClick={() => handleCheckAllColumn(c.id)}
+                                            className="rounded bg-primary-100 px-2 py-1 text-xs font-medium normal-case tracking-normal text-primary-700 hover:bg-primary-200"
+                                            title="Check/Uncheck all subjects for this class"
+                                            aria-label={`Check or uncheck all subjects for ${c.name}`}
                                         >
-                                            Check/Uncheck All
+                                            ✓ All
                                         </button>
-                                    </td>
-                                </tr>
+                                    </div>
+                                </th>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
-                {filteredSubjects.length === 0 && (
-                    <div className="p-4 text-center text-gray-500">No subjects found for selected group.</div>
-                )}
+                            <th className="min-w-[80px] text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {loading && assignments.size === 0 ? (
+                            <tr><td colSpan={classes.length + 2}><LoadingState label="Loading Assignments..." /></td></tr>
+                        ) : filteredSubjects.map(s => (
+                            <tr key={s.id}>
+                                <td className="sticky left-0 z-[1] border-r border-neutral-200 !bg-neutral-50 font-medium">
+                                    {s.name}
+                                </td>
+                                {classes.map(c => {
+                                    const key = `${c.id}-${s.id}`;
+                                    const isAssigned = assignments.has(key);
 
-                <div className="mt-4 flex justify-between items-center">
-                    {/* Copy Section Button */}
-                    <div>
-                        {selectedBranch && selectedBranch !== "All" && (
-                            <div className="relative" ref={copyDropdownRef}>
-                                <button
-                                    className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 flex items-center gap-2"
-                                    onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
-                                >
-                                    <span>Copy to Branches</span>
-                                    <span className="text-xs">▼</span>
-                                </button>
-                                {/* Grouped Dropdown */}
-                                {isCopyDropdownOpen && (
-                                    <div className="absolute left-full top-0 ml-2 w-72 bg-white border shadow-xl rounded z-20 max-h-80 overflow-y-auto">
-                                        <div className="mb-2 text-sm font-semibold text-gray-700 pb-2 border-b">
-                                            Select Target Branches
-                                        </div>
+                                    return (
+                                        <td key={c.id} className="border-r border-neutral-100 text-center">
+                                            <div className="flex h-full items-center justify-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isAssigned}
+                                                    onChange={() => handleToggle(c.id, s.id)}
+                                                    className="h-5 w-5 cursor-pointer accent-primary-600"
+                                                    aria-label={`${s.name} for ${c.name}`}
+                                                />
+                                            </div>
+                                        </td>
+                                    );
+                                })}
+                                {/* Action Column: Check All Row */}
+                                <td className="text-center">
+                                    <button
+                                        onClick={() => handleCheckAllRow(s.id)}
+                                        className="btn btn-secondary btn-sm"
+                                        title="Toggle All Classes for this Subject"
+                                    >
+                                        Check/Uncheck All
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+                {filteredSubjects.length === 0 && (
+                    <EmptyState title="No subjects found" description="No subjects found for selected group." />
+                )}
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                {/* Copy Section Button */}
+                <div className="w-full sm:w-auto">
+                    {selectedBranch && selectedBranch !== "All" && (
+                        <div className="relative" ref={copyDropdownRef}>
+                            <button
+                                className="btn btn-secondary w-full sm:w-auto"
+                                onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
+                                aria-haspopup="dialog"
+                                aria-expanded={isCopyDropdownOpen}
+                            >
+                                <span>Copy to Branches</span>
+                                <span className="text-xs" aria-hidden="true">▼</span>
+                            </button>
+                            {/* Grouped Dropdown */}
+                            {isCopyDropdownOpen && (
+                                <div className="absolute bottom-full left-0 z-20 mb-1.5 flex max-h-80 w-full flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-lg sm:w-72">
+                                    <div className="border-b border-neutral-200 px-3 py-2.5 text-sm font-semibold text-neutral-800">
+                                        Select Target Branches
+                                    </div>
+                                    <div className="min-h-0 flex-1 overflow-y-auto">
                                         {Object.keys(branchesByLocation).length === 0 ? (
-                                            <div className="text-gray-500 text-sm p-4 text-center">No other branches available</div>
+                                            <div className="p-4 text-center text-sm text-neutral-500">No other branches available</div>
                                         ) : (
                                             Object.keys(branchesByLocation).map(loc => (
-                                                <div key={loc} className="mb-1">
+                                                <div key={loc}>
                                                     {/* Header - Clean & Bold */}
-                                                    <div className="text-sm font-bold text-gray-900 px-3 py-2 bg-gray-50 border-b border-gray-100">
+                                                    <div className="border-b border-neutral-100 bg-neutral-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
                                                         {loc}
                                                     </div>
                                                     {/* Items - Indented */}
                                                     <div className="py-1">
                                                         {branchesByLocation[loc].map(b => (
-                                                            <label key={b.id} className="flex items-center gap-3 px-4 py-2 hover:bg-blue-50 cursor-pointer transition-colors pl-6">
+                                                            <label key={b.id} className="flex min-h-[2.5rem] cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-primary-50">
                                                                 <input
                                                                     type="checkbox"
                                                                     checked={copyTargets.has(String(b.id))}
                                                                     onChange={() => toggleCopyTarget(String(b.id))}
-                                                                    className="w-4 h-4 accent-blue-600 rounded border-gray-300"
+                                                                    className="h-4 w-4 shrink-0 accent-primary-600"
                                                                 />
-                                                                <span className="text-sm text-gray-700">{b.name}</span>
+                                                                <span className="min-w-0 break-words text-sm text-neutral-700">{b.name}</span>
                                                             </label>
                                                         ))}
                                                     </div>
                                                 </div>
                                             ))
                                         )}
-                                        <div className="mt-2 pt-2 border-t flex justify-between items-center sticky bottom-0 bg-white">
-                                            <span className="text-xs text-gray-500">{copyTargets.size} selected</span>
-                                            <button
-                                                onClick={handleCopy}
-                                                disabled={copying || copyTargets.size === 0}
-                                                className={`px-3 py-1 text-xs text-white rounded ${copying || copyTargets.size === 0 ? 'bg-gray-400' : 'bg-green-600 hover:bg-green-700'}`}
-                                            >
-                                                {copying ? "Copying..." : "Confirm Copy"}
-                                            </button>
-                                        </div>
                                     </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="flex gap-4 justify-end">
-                        <button
-                            onClick={() => {
-                                // Reset to initial assignments
-                                setAssignments(new Set(initialAssignments));
-                            }}
-                            disabled={saving}
-                            className={`px-6 py-2 rounded text-white-700 border transition hover:bg-gray-100 ${saving ? 'opacity-50 cursor-not-allowed' : ''}`}
-                        >
-                            Cancel
-                        </button>
-
-                        <button
-                            onClick={handleSave}
-                            disabled={saving}
-                            className={`px-6 py-2 rounded text-white font-medium ${saving ? 'bg-gray-400' : 'bg-[#337ab7] hover:bg-blue-600'}`}
-                        >
-                            {saving ? "Saving..." : "Save Assignments"}
-                        </button>
-                    </div>
-
+                                    <div className="flex items-center justify-between gap-2 border-t border-neutral-200 bg-white px-3 py-2.5">
+                                        <span className="text-xs text-neutral-500">{copyTargets.size} selected</span>
+                                        <button
+                                            onClick={handleCopy}
+                                            disabled={copying || copyTargets.size === 0}
+                                            className="btn btn-primary btn-sm"
+                                        >
+                                            {copying ? "Copying..." : "Confirm Copy"}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
+                <div className="form-actions">
+                    <button
+                        onClick={() => {
+                            // Reset to initial assignments
+                            setAssignments(new Set(initialAssignments));
+                        }}
+                        disabled={saving}
+                        className="btn btn-secondary w-full sm:w-auto"
+                    >
+                        Cancel
+                    </button>
 
+                    <button
+                        onClick={handleSave}
+                        disabled={saving}
+                        className="btn btn-primary w-full sm:w-auto"
+                    >
+                        {saving ? "Saving..." : "Save Assignments"}
+                    </button>
+                </div>
             </div>
         </div>
     );

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
+import { EmptyState, LoadingState, Modal, notify } from '../ui';
 
 interface Branch {
     id: number;
@@ -106,7 +107,7 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
 
     const handleSaveOrder = async () => {
         if (!orderBranchId || orderBranchId === 'all') {
-            alert("Please select a valid branch");
+            notify("Please select a valid branch", "warning");
             return;
         }
         setSavingOrder(true);
@@ -115,13 +116,13 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                 branch_id: parseInt(orderBranchId),
                 class_ids: orderClasses.map(c => c.id)
             });
-            alert("Display order saved successfully!");
+            notify("Display order saved successfully!", "success");
             setIsOrderModalOpen(false);
             fetchMasterClasses();
             fetchClassSummary();
         } catch (error: any) {
             console.error("Save order failed", error);
-            alert(error.response?.data?.error || "Failed to save order");
+            notify(error.response?.data?.error || "Failed to save order", "error");
         } finally {
             setSavingOrder(false);
         }
@@ -247,11 +248,11 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
 
     const handleSaveClass = async () => {
         if (!newClassName.trim()) {
-            alert("Class Name is required");
+            notify("Class Name is required", "warning");
             return;
         }
         if (!selectedBranch) {
-            alert("Please select a branch");
+            notify("Please select a branch", "warning");
             return;
         }
 
@@ -261,7 +262,7 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
         })).filter(s => s.name && s.strength > 0);
 
         if (sectionsPayload.length === 0) {
-            alert("Please add at least one valid section with strength");
+            notify("Please add at least one valid section with strength", "warning");
             return;
         }
 
@@ -274,13 +275,13 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
 
         try {
             await api.post('/classes/create_with_sections', payload);
-            alert("Class saved successfully!");
+            notify("Class saved successfully!", "success");
             handleReset();
             // Refresh summary with current selection
             fetchClassSummary();
         } catch (error: any) {
             console.error("Save failed", error);
-            alert(error.response?.data?.error || "Failed to save class");
+            notify(error.response?.data?.error || "Failed to save class", "error");
         }
     };
 
@@ -321,12 +322,12 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
 
     const handleCopyBranchStructure = async () => {
         if (!selectedBranch || selectedBranch === 'all' || selectedBranch === '') {
-            alert("Please select a specific Source Branch first (not 'All').");
+            notify("Please select a specific Source Branch first (not 'All').", "warning");
             return;
         }
 
         if (copyTargets.size === 0) {
-            alert("Please select at least one target branch.");
+            notify("Please select at least one target branch.", "warning");
             return;
         }
 
@@ -343,14 +344,14 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
             };
 
             const res = await api.post('/classes/copy_branch_structure', payload);
-            alert(`Copy Successful!\nCopied Sections: ${res.data.copied_sections}\nSkipped (Existing): ${res.data.skipped_sections}`);
+            notify(`Copy Successful!\nCopied Sections: ${res.data.copied_sections}\nSkipped (Existing): ${res.data.skipped_sections}`, "success");
             setCopyTargets(new Set());
             setIsCopyDropdownOpen(false);
             // Refresh to show changes if we copied to a branch we might switch to? 
             // Doesn't affect current view much unless we switch.
         } catch (error: any) {
             console.error("Copy failed", error);
-            alert(error.response?.data?.error || "Failed to copy branch structure");
+            notify(error.response?.data?.error || "Failed to copy branch structure", "error");
         } finally {
             setCopying(false);
         }
@@ -372,23 +373,23 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
     // List View - First screen
     if (viewMode === 'list') {
         return (
-            <div className="min-h-screen bg-gray-50 p-6">
+            <div className="page">
                 <div className="w-full">
                     {/* Header Section */}
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                            <div className="bg-purple-600 text-white p-2 rounded-lg">
+                    <div className="page-header">
+                        <div className="flex min-w-0 items-center gap-3">
+                            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 sm:flex" aria-hidden="true">
                                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                 </svg>
-                            </div>
-                            <h1 className="text-3xl font-bold text-gray-800">Classes</h1>
-                            <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                            </span>
+                            <h1 className="page-title">Classes</h1>
+                            <button className="btn btn-link text-sm">
                                 Get Help
                             </button>
                         </div>
-                        <div className="flex gap-3">
-                            <button className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors font-medium shadow-md">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                            <button className="btn btn-secondary w-full sm:w-auto">
                                 Assign Class Teachers
                             </button>
                             <button
@@ -396,15 +397,15 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                                     setOrderBranchId(selectedBranch || (branches.length > 0 ? branches[0].id.toString() : ''));
                                     setIsOrderModalOpen(true);
                                 }}
-                                className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors font-medium shadow-md"
+                                className="btn btn-secondary w-full sm:w-auto"
                             >
                                 Assign Display Order
                             </button>
                             <button
                                 onClick={() => setViewMode('create')}
-                                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium shadow-md flex items-center gap-2"
+                                className="btn btn-primary w-full sm:w-auto"
                             >
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                                 </svg>
                                 Add/Edit Class
@@ -413,80 +414,82 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                     </div>
 
                     {/* Filters Section */}
-                    <div className="bg-white rounded-lg shadow-md p-4 mb-6">
-                        <div className="flex items-center gap-4">
-                            <div className="flex-1">
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <div className="card card-body mb-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                            <div className="min-w-0 sm:flex-1">
+                                <label htmlFor="classes-filter-class" className="label">
                                     Class Selection
                                 </label>
                                 <select
+                                    id="classes-filter-class"
                                     value={selectedClass}
                                     onChange={(e) => setSelectedClass(e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                    className="select"
                                 >
                                     <option value="all">All classes</option>
 
                                 </select>
                             </div>
-                            <div className="flex-1">
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <div className="min-w-0 sm:flex-1">
+                                <label htmlFor="classes-filter-section" className="label">
                                     Section Selection
                                 </label>
                                 <select
+                                    id="classes-filter-section"
                                     value={selectedSection}
                                     onChange={(e) => setSelectedSection(e.target.value)}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                    className="select"
                                 >
                                     <option value="all">Class Group</option>
 
                                 </select>
                             </div>
                             <div className="flex items-end">
-                                <button className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors">
-                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <button className="btn btn-secondary w-full sm:w-auto" aria-label="Search classes">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                     </svg>
+                                    <span className="sm:hidden">Search</span>
                                 </button>
                             </div>
                         </div>
                     </div>
 
                     {/* Table Section */}
-                    <div className="bg-white rounded-lg shadow-md overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead className="bg-purple-600 text-white">
+                    <div>
+                        <div className="table-wrap">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
-                                        <th className="px-6 py-3 text-left text-sm font-semibold">Class Name</th>
-                                        <th className="px-6 py-3 text-left text-sm font-semibold">Class Teacher</th>
-                                        <th className="px-6 py-3 text-left text-sm font-semibold">Class Monitor</th>
-                                        <th className="px-6 py-3 text-left text-sm font-semibold">Total Students</th>
-                                        <th className="px-6 py-3 text-left text-sm font-semibold">Action</th>
+                                        <th>Class Name</th>
+                                        <th>Class Teacher</th>
+                                        <th>Class Monitor</th>
+                                        <th className="num">Total Students</th>
+                                        <th className="actions">Action</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-200">
-                                    {filteredClasses.map((cls, index) => (
+                                <tbody>
+                                    {filteredClasses.map((cls) => (
                                         <tr
                                             key={cls.id}
-                                            className={`${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-blue-50 transition-colors`}
                                         >
-                                            <td className="px-6 py-4 text-sm font-medium text-gray-900">{cls.class_name}</td>
-                                            <td className="px-6 py-4 text-sm text-gray-600">
+                                            <td data-label="Class Name" data-primary className="font-medium text-neutral-900">{cls.class_name}</td>
+                                            <td data-label="Class Teacher">
                                                 {cls.class_teacher || '-'}
                                             </td>
-                                            <td className="px-6 py-4 text-sm text-gray-600">
+                                            <td data-label="Class Monitor">
                                                 {cls.class_monitor || '-'}
                                             </td>
-                                            <td className="px-6 py-4 text-sm text-gray-900 font-medium">{cls.total_students}</td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex gap-2">
-                                                    <button className="px-3 py-1 bg-purple-600 text-white text-sm rounded hover:bg-purple-700 transition-colors">
+                                            <td data-label="Total Students" className="num font-medium text-neutral-900">{cls.total_students}</td>
+                                            <td className="actions">
+                                                <div className="flex flex-wrap justify-end gap-2">
+                                                    <button className="btn btn-secondary btn-sm">
                                                         Assign Roll No
                                                     </button>
-                                                    <button className="px-3 py-1 bg-orange-500 text-white text-sm rounded hover:bg-orange-600 transition-colors">
+                                                    <button className="btn btn-secondary btn-sm">
                                                         Assign Subject Teacher
                                                     </button>
-                                                    <button className="px-3 py-1 bg-orange-500 text-white text-sm rounded hover:bg-orange-600 transition-colors">
+                                                    <button className="btn btn-secondary btn-sm">
                                                         Assign Class Monitor
                                                     </button>
                                                 </div>
@@ -498,34 +501,43 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                         </div>
 
                         {filteredClasses.length === 0 && (
-                            <div className="text-center py-12">
-                                <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
-                                </svg>
-                                <h3 className="mt-2 text-sm font-medium text-gray-900">No classes found</h3>
-                                <p className="mt-1 text-sm text-gray-500">Get started by adding a new class.</p>
+                            <div className="card mt-3">
+                                <EmptyState
+                                    title="No classes found"
+                                    description="Get started by adding a new class."
+                                />
                             </div>
                         )}
                     </div>
                 </div>
 
                 {/* Display Order Modal */}
-                {isOrderModalOpen && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                        <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
-                            <div className="flex justify-between items-center p-4 border-b">
-                                <h2 className="text-xl font-bold text-gray-800">Assign Display Order</h2>
-                                <button onClick={() => setIsOrderModalOpen(false)} className="text-gray-500 hover:text-gray-700">
-                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                </button>
-                            </div>
-                            <div className="p-4 space-y-4">
+                <Modal
+                    open={isOrderModalOpen}
+                    onClose={() => setIsOrderModalOpen(false)}
+                    closeOnBackdrop={false}
+                    title="Assign Display Order"
+                    footer={
+                        <>
+                            <button onClick={() => setIsOrderModalOpen(false)} className="btn btn-secondary w-full sm:w-auto">Cancel</button>
+                            <button
+                                onClick={handleSaveOrder}
+                                disabled={savingOrder || orderClasses.length === 0}
+                                className="btn btn-primary w-full sm:w-auto"
+                            >
+                                {savingOrder ? 'Saving...' : 'Save Order'}
+                            </button>
+                        </>
+                    }
+                >
+                            <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Select Branch</label>
+                                    <label htmlFor="classes-order-branch" className="label">Select Branch</label>
                                     <select
+                                        id="classes-order-branch"
                                         value={orderBranchId}
                                         onChange={(e) => setOrderBranchId(e.target.value)}
-                                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500"
+                                        className="select"
                                     >
                                         <option value="">- Select Branch -</option>
                                         {branches.map(b => (
@@ -534,14 +546,14 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                                     </select>
                                 </div>
                                 {orderBranchId && (
-                                    <div className="max-h-96 overflow-y-auto border rounded-lg">
+                                    <div className="rounded-lg border border-neutral-200">
                                         {orderClasses.length === 0 ? (
-                                            <div className="p-4 text-center text-gray-500">No classes found</div>
+                                            <div className="p-4 text-center text-sm text-neutral-500">No classes found</div>
                                         ) : (
-                                            <ul className="divide-y">
+                                            <ul className="divide-y divide-neutral-100">
                                                 {orderClasses.map((cls, idx) => (
-                                                    <li key={cls.id} className="flex items-center justify-between p-3 bg-white hover:bg-gray-50">
-                                                        <div className="flex items-center gap-3">
+                                                    <li key={cls.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                                                        <div className="flex min-w-0 items-center gap-3">
                                                             <input
                                                                 type="number"
                                                                 min="1"
@@ -554,25 +566,28 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                                                                         setSpecificOrder(idx, e.currentTarget.value);
                                                                     }
                                                                 }}
-                                                                className="w-16 px-2 py-1 border rounded text-center text-sm"
+                                                                className="input w-16 shrink-0 px-2 text-center"
                                                                 title="Type a number and press Enter or click outside to move"
+                                                                aria-label={`Display position of ${cls.class_name}`}
                                                             />
-                                                            <span className="font-medium text-gray-700">{cls.class_name}</span>
+                                                            <span className="min-w-0 break-words text-sm font-medium text-neutral-800">{cls.class_name}</span>
                                                         </div>
-                                                        <div className="flex gap-1">
+                                                        <div className="flex shrink-0 gap-1">
                                                             <button
                                                                 onClick={() => moveOrder(idx, 'up')}
                                                                 disabled={idx === 0}
-                                                                className={`p-1 rounded ${idx === 0 ? 'text-gray-300' : 'text-blue-600 hover:bg-blue-50'}`}
+                                                                aria-label={`Move ${cls.class_name} up`}
+                                                                className={`btn-icon ${idx === 0 ? 'cursor-not-allowed text-neutral-300 hover:bg-transparent hover:text-neutral-300' : 'text-primary-600 hover:bg-primary-50 hover:text-primary-700'}`}
                                                             >
-                                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
+                                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
                                                             </button>
                                                             <button
                                                                 onClick={() => moveOrder(idx, 'down')}
                                                                 disabled={idx === orderClasses.length - 1}
-                                                                className={`p-1 rounded ${idx === orderClasses.length - 1 ? 'text-gray-300' : 'text-blue-600 hover:bg-blue-50'}`}
+                                                                aria-label={`Move ${cls.class_name} down`}
+                                                                className={`btn-icon ${idx === orderClasses.length - 1 ? 'cursor-not-allowed text-neutral-300 hover:bg-transparent hover:text-neutral-300' : 'text-primary-600 hover:bg-primary-50 hover:text-primary-700'}`}
                                                             >
-                                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                                                             </button>
                                                         </div>
                                                     </li>
@@ -582,19 +597,7 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                                     </div>
                                 )}
                             </div>
-                            <div className="p-4 border-t flex justify-end gap-3 bg-gray-50 rounded-b-lg">
-                                <button onClick={() => setIsOrderModalOpen(false)} className="px-4 py-2 border text-gray-700 rounded-lg hover:bg-gray-100">Cancel</button>
-                                <button
-                                    onClick={handleSaveOrder}
-                                    disabled={savingOrder || orderClasses.length === 0}
-                                    className={`px-4 py-2 text-white rounded-lg ${savingOrder || orderClasses.length === 0 ? 'bg-purple-400' : 'bg-purple-600 hover:bg-purple-700'}`}
-                                >
-                                    {savingOrder ? 'Saving...' : 'Save Order'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
+                </Modal>
 
             </div>
         );
@@ -602,34 +605,31 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
 
     // Create/Edit View - Second screen
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="page">
             {/* Header */}
-            <div className="bg-white border-b px-6 py-4">
-                <div className="flex items-center gap-2">
-                    <svg className="w-5 h-5 text-purple-600" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M4 4a2 2 0 012-2h8a2 2 0 012 2v12a1 1 0 110 2h-3a1 1 0 01-1-1v-2a1 1 0 00-1-1H9a1 1 0 00-1 1v2a1 1 0 01-1 1H4a1 1 0 110-2V4zm3 1h2v2H7V5zm2 4H7v2h2V9zm2-4h2v2h-2V5zm2 4h-2v2h2V9z" clipRule="evenodd" />
-                    </svg>
-                    <h1 className="text-xl font-bold text-gray-800">CREATE CLASS AND SECTION /</h1>
+            <div className="page-header">
+                <div className="flex min-w-0 items-center gap-3">
                     <button
                         onClick={() => setViewMode('list')}
-                        className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+                        className="btn btn-secondary btn-sm shrink-0"
                     >
+                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                        </svg>
                         Back
                     </button>
+                    <h1 className="page-title min-w-0">Create Class and Section</h1>
                 </div>
             </div>
 
             {/* Main Content - Two Column Layout */}
-            <div className="p-6">
-                <div className="grid grid-cols-2 gap-6">
+            <div>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     {/* Left Column - Class Summary */}
-                    <div className="bg-white rounded-lg shadow-md">
-                        <div className="p-4 border-b flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                    <path d="M3 4a1 1 0 011-1h12a1 1 0 011 1v2a1 1 0 01-1 1H4a1 1 0 01-1-1V4zM3 10a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6zM14 9a1 1 0 00-1 1v6a1 1 0 001 1h2a1 1 0 001-1v-6a1 1 0 00-1-1h-2z" />
-                                </svg>
-                                <h2 className="font-semibold text-gray-800">Class Summary</h2>
+                    <div className="card min-w-0">
+                        <div className="flex items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3 sm:px-5">
+                            <div className="flex min-w-0 items-center gap-2">
+                                <h2 className="section-title">Class Summary</h2>
                             </div>
                             <div className="flex items-center gap-2">
 
@@ -637,23 +637,25 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                                 <div className="relative" ref={copyDropdownRef}>
                                     <button
                                         onClick={() => setIsCopyDropdownOpen(!isCopyDropdownOpen)}
-                                        className="px-4 py-1.5 bg-purple-600 text-white text-sm rounded hover:bg-purple-700 transition-colors flex items-center gap-1"
+                                        className="btn btn-secondary btn-sm"
                                         title="Copy all classes to other branches"
+                                        aria-haspopup="true"
+                                        aria-expanded={isCopyDropdownOpen}
                                     >
                                         <span>Copy Structure</span>
-                                        <svg className={`w-4 h-4 transition-transform ${isCopyDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className={`w-4 h-4 transition-transform ${isCopyDropdownOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                                         </svg>
                                     </button>
 
                                     {isCopyDropdownOpen && (
-                                        <div className="absolute right-0 top-full mt-2 w-72 bg-white border shadow-xl rounded z-50 max-h-80 overflow-y-auto">
-                                            <div className="sticky top-0 bg-gray-50 px-3 py-2 border-b text-xs font-semibold text-gray-700 uppercase">
+                                        <div className="absolute right-0 top-full z-50 mt-2 max-h-80 w-72 max-w-[calc(100vw-3rem)] overflow-y-auto rounded-lg border border-neutral-200 bg-white shadow-lg">
+                                            <div className="eyebrow sticky top-0 border-b border-neutral-200 bg-neutral-50 px-3 py-2">
                                                 Target Branches
                                             </div>
 
                                             {Object.keys(branchesByLocation).length === 0 ? (
-                                                <div className="p-3 text-center text-sm text-gray-500">
+                                                <div className="p-3 text-center text-sm text-neutral-500">
                                                     {(selectedBranch === 'all' || !selectedBranch)
                                                         ? "Please select a source branch first."
                                                         : "No other branches available"}
@@ -661,30 +663,30 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                                             ) : (
                                                 Object.keys(branchesByLocation).map(loc => (
                                                     <div key={loc}>
-                                                        <div className="px-3 py-1 bg-gray-100 text-xs font-bold text-gray-600">
+                                                        <div className="bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-600">
                                                             {loc}
                                                         </div>
                                                         {branchesByLocation[loc].map(b => (
-                                                            <label key={b.id} className="flex items-center gap-2 px-4 py-2 hover:bg-purple-50 cursor-pointer">
+                                                            <label key={b.id} className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 px-3 py-2 hover:bg-neutral-50">
                                                                 <input
                                                                     type="checkbox"
                                                                     checked={copyTargets.has(String(b.id))}
                                                                     onChange={() => toggleCopyTarget(String(b.id))}
-                                                                    className="w-4 h-4 text-purple-600 rounded border-gray-300 focus:ring-purple-500"
+                                                                    className="h-4 w-4 shrink-0 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
                                                                 />
-                                                                <span className="text-sm text-gray-700">{b.branch_name}</span>
+                                                                <span className="min-w-0 break-words text-sm text-neutral-700">{b.branch_name}</span>
                                                             </label>
                                                         ))}
                                                     </div>
                                                 ))
                                             )}
 
-                                            <div className="sticky bottom-0 bg-white border-t p-2 flex justify-between items-center">
-                                                <span className="text-xs text-gray-500">{copyTargets.size} selected</span>
+                                            <div className="sticky bottom-0 flex items-center justify-between gap-2 border-t border-neutral-200 bg-white p-2">
+                                                <span className="text-xs text-neutral-500">{copyTargets.size} selected</span>
                                                 <button
                                                     onClick={handleCopyBranchStructure}
                                                     disabled={copying || copyTargets.size === 0}
-                                                    className={`px-3 py-1 text-xs text-white rounded ${copying || copyTargets.size === 0 ? 'bg-gray-400' : 'bg-green-600 hover:bg-green-700'}`}
+                                                    className="btn btn-primary btn-sm"
                                                 >
                                                     {copying ? "Copying..." : "Confirm Copy"}
                                                 </button>
@@ -695,45 +697,45 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                             </div>
                         </div>
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead className="bg-gray-100 border-b">
+                        <div className="p-3 sm:p-4">
+                        <div className="table-wrap">
+                            <table className="data-table table-stack">
+                                <thead>
                                     <tr>
-                                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Class</th>
-                                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Section</th>
-                                        <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">Actions</th>
+                                        <th>Class</th>
+                                        <th>Section</th>
+                                        <th className="actions">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-gray-200">
+                                <tbody>
                                     {loading ? (
                                         <tr>
-                                            <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
-                                                <div className="flex justify-center items-center">
-                                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
-                                                    <span className="ml-2">Loading classes...</span>
-                                                </div>
+                                            <td colSpan={3}>
+                                                <LoadingState label="Loading classes..." className="w-full py-6" />
                                             </td>
                                         </tr>
                                     ) : classSummary.length === 0 ? (
                                         <tr>
-                                            <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
-                                                No classes found for this branch/year.
+                                            <td colSpan={3}>
+                                                <EmptyState title="No classes found for this branch/year." className="w-full py-6" />
                                             </td>
                                         </tr>
                                     ) : (
                                         classSummary.map((cls) => (
-                                            <tr key={cls.id} className="hover:bg-gray-50">
-                                                <td className="px-4 py-3 text-sm text-gray-900">{cls.class_name}</td>
-                                                <td className="px-4 py-3 text-sm text-gray-700">
+                                            <tr key={cls.id}>
+                                                <td data-label="Class" data-primary className="font-medium text-neutral-900">{cls.class_name}</td>
+                                                <td data-label="Section">
                                                     {cls.sections?.map(s => s.name).join(', ') || '-'}
                                                 </td>
-                                                <td className="px-4 py-3">
-                                                    <div className="flex gap-2">
+                                                <td className="actions">
+                                                    <div className="flex justify-end gap-2">
                                                         <button
                                                             onClick={() => handleEditClass(cls)}
-                                                            className="p-1.5 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
+                                                            title="Edit"
+                                                            aria-label={`Edit class ${cls.class_name}`}
+                                                            className="btn-icon text-primary-600 hover:bg-primary-50 hover:text-primary-700"
                                                         >
-                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                                                             </svg>
                                                         </button>
@@ -745,30 +747,29 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                                 </tbody>
                             </table>
                         </div>
+                        </div>
                     </div>
 
                     {/* Right Column - Create Class Form */}
-                    <div className="bg-white rounded-lg shadow-md">
-                        <div className="p-4 border-b flex items-center gap-2">
-                            <svg className="w-5 h-5 text-gray-700" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 10-2 0v2H7a1 1 0 100 2h2v2a1 1 0 102 0v-2h2a1 1 0 100-2h-2V7z" />
-                            </svg>
-                            <h2 className="font-semibold text-gray-800">Create Class</h2>
+                    <div className="card min-w-0">
+                        <div className="border-b border-neutral-200 px-4 py-3 sm:px-5">
+                            <h2 className="section-title">Create Class</h2>
                         </div>
 
-                        <div className="p-6 space-y-6">
+                        <div className="card-body space-y-4">
                             {/* Class Input */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Class<span className="text-red-500">*</span>
+                                <label htmlFor="classes-new-class-name" className="label label-required">
+                                    Class
                                 </label>
                                 <input
+                                    id="classes-new-class-name"
                                     type="text"
                                     list="master-classes-list"
                                     value={newClassName}
                                     onChange={(e) => setNewClassName(e.target.value)}
                                     placeholder="5"
-                                    className="w-full px-4 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                    className="input"
                                 />
                                 <datalist id="master-classes-list">
                                     {masterClasses.map((c) => (
@@ -780,56 +781,62 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
 
                             {/* Section Management */}
                             <div>
-                                <div className="flex items-center gap-2 mb-3">
-                                    <label className="text-sm font-medium text-gray-700">Section</label>
+                                <div className="mb-2 flex items-center justify-between gap-2">
+                                    <span className="text-[13px] font-medium text-neutral-700">Section</span>
                                     <button
                                         onClick={addSection}
-                                        className="bg-blue-500 text-white w-6 h-6 rounded flex items-center justify-center hover:bg-blue-600 transition-colors"
+                                        className="btn btn-secondary btn-sm"
                                     >
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M12 4v16m8-8H4" />
                                         </svg>
+                                        Add Section
                                     </button>
 
                                 </div>
 
-                                <div className="border rounded overflow-hidden">
-                                    <table className="w-full">
-                                        <thead className="bg-gray-50 border-b">
+                                <div className="table-wrap">
+                                    <table className="data-table table-compact">
+                                        <thead>
                                             <tr>
-                                                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700">Section Name</th>
-                                                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700">Student Strength</th>
-                                                <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700">Action</th>
+                                                <th>Section Name</th>
+                                                <th>Student Strength</th>
+                                                <th className="actions">Action</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-gray-200">
+                                        <tbody>
                                             {sections.map((section) => (
-                                                <tr key={section.id} className="bg-white">
-                                                    <td className="px-3 py-2">
+                                                <tr key={section.id}>
+                                                    <td>
                                                         <input
                                                             type="text"
                                                             value={section.name}
                                                             onChange={(e) => updateSection(section.id, 'name', e.target.value)}
                                                             placeholder="Section Name"
-                                                            className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                                            aria-label="Section name"
+                                                            className="input min-w-[6rem]"
                                                         />
                                                     </td>
-                                                    <td className="px-3 py-2">
+                                                    <td>
                                                         <input
                                                             type="text"
+                                                            inputMode="numeric"
                                                             value={section.studentStrength}
                                                             onChange={(e) => updateSection(section.id, 'studentStrength', e.target.value)}
                                                             placeholder="Student Strength"
-                                                            className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                                            aria-label="Student strength"
+                                                            className="input min-w-[5rem]"
                                                         />
                                                     </td>
-                                                    <td className="px-3 py-2">
+                                                    <td className="actions">
                                                         <button
                                                             onClick={() => removeSection(section.id)}
                                                             disabled={sections.length === 1}
-                                                            className={`bg-red-500 text-white w-7 h-7 rounded flex items-center justify-center hover:bg-red-600 transition-colors ${sections.length === 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                            title="Remove section"
+                                                            aria-label="Remove section"
+                                                            className={`btn-icon text-danger-600 hover:bg-danger-50 hover:text-danger-700 ${sections.length === 1 ? 'opacity-50 cursor-not-allowed' : ''}`}
                                                         >
-                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                                                             </svg>
                                                         </button>
@@ -842,13 +849,14 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                             </div>
                             {/* Branch Selection */}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
-                                    Assign to the Branch<span className="text-red-500">*</span>
+                                <label htmlFor="classes-new-class-branch" className="label label-required">
+                                    Assign to the Branch
                                 </label>
                                 <select
+                                    id="classes-new-class-branch"
                                     disabled // This makes it read-only
                                     value={selectedBranch}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded bg-gray-100 cursor-not-allowed appearance-none"
+                                    className="select cursor-not-allowed bg-neutral-100"
                                 >
                                     <option value="">- Select-Branch -</option>
                                     {branches.map(b => (
@@ -858,16 +866,16 @@ const ClassesManagement: React.FC<ClassesManagementProps> = ({ navigateTo }) => 
                             </div>
 
                             {/* Action Buttons */}
-                            <div className="flex justify-end gap-3 pt-4">
+                            <div className="form-actions pt-2">
                                 <button
                                     onClick={handleReset}
-                                    className="px-5 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50 transition-colors font-medium"
+                                    className="btn btn-secondary w-full sm:w-auto"
                                 >
                                     Reset
                                 </button>
                                 <button
                                     onClick={handleSaveClass}
-                                    className="px-5 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors font-medium"
+                                    className="btn btn-primary w-full sm:w-auto"
                                 >
                                     Save
                                 </button>

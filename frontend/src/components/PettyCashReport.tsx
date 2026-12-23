@@ -4,6 +4,7 @@ import { API_URL } from '../config';
 import MonthWiseLedger from './MonthWiseLedger';
 import DetailedLedger from './DetailedLedger';
 import FundAllocation from './FundAllocation';
+import { EmptyState, LoadingState, PageHeader } from '../ui';
 
 interface BranchWiseRow {
     branch_id: number;
@@ -213,28 +214,39 @@ const PettyCashReport: React.FC = () => {
     const [selectedDetailMonth, setSelectedDetailMonth] = useState<string | undefined>();
 
     return (
-        <div className="p-4 bg-gray-50 min-h-screen">
+        <div className="space-y-4">
             {/* Header */}
-            <h2 className="text-xl font-semibold text-blue-700 mb-4">
-                Petty-Cash Report
-            </h2>
+            <PageHeader
+                title="Petty-Cash Report"
+                subtitle="Branch and ledger-head expense summaries and cash ledgers"
+                icon={<FileSpreadsheet className="h-5 w-5" />}
+            />
 
             {/* Tabs */}
-            <div className="flex border-b mb-6 bg-white overflow-x-auto shadow-sm rounded-t">
+            <div className="tabs" role="tablist" aria-label="Petty cash report views">
                 <button
-                    className={`px-4 py-3 font-medium whitespace-nowrap ${activeTab === 'summary' ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'summary'}
+                    className="tab"
                     onClick={() => setActiveTab('summary')}
                 >
                     Expense Summary
                 </button>
                 <button
-                    className={`px-4 py-3 font-medium whitespace-nowrap ${activeTab === 'month-ledger' ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'month-ledger'}
+                    className="tab"
                     onClick={() => setActiveTab('month-ledger')}
                 >
                     Month Wise Cash Ledger
                 </button>
                 <button
-                    className={`px-4 py-3 font-medium whitespace-nowrap ${activeTab === 'details-ledger' ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50' : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'details-ledger'}
+                    className="tab"
                     onClick={() => {
                         setSelectedDetailMonth(undefined);
                         setActiveTab('details-ledger');
@@ -261,60 +273,61 @@ const PettyCashReport: React.FC = () => {
                 <>
                     {/* Branch Wise Expenses Section */}
 
-                    <div className="bg-white rounded shadow mb-6">
-                        <div className="flex flex-wrap items-center justify-between p-3 border-b">
-                            <div className="flex items-center gap-2">
-                                <span className="text-blue-600 font-medium cursor-pointer">📊 Branch Wise Expenses</span>
+                    <section className="card overflow-hidden">
+                        <header className="flex flex-col gap-3 border-b border-neutral-200 px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="min-w-0">
+                                <h2 className="section-title">Branch Wise Expenses</h2>
+                                <p className="mt-0.5 text-xs text-neutral-500">
+                                    Note: <span className="font-medium text-danger-600">Only voucher type payments will be shown</span>
+                                </p>
                             </div>
-                            <div className="flex items-center gap-3">
-                                <span className="font-medium">FY:</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <label htmlFor="pcr-fy-branch" className="text-sm font-medium text-neutral-700">FY:</label>
                                 <select
-                                    className="border rounded px-2 py-1"
+                                    id="pcr-fy-branch"
+                                    className="select input-sm w-auto"
                                     value={academicYear}
                                     onChange={(e) => setAcademicYear(e.target.value)}
                                 >
                                     {academicYears.map(y => <option key={y} value={y}>{y}</option>)}
                                 </select>
-                                <span className="text-sm text-gray-600">
-                                    Note: <span className="text-red-600 font-medium">Only voucher type payments will be shown</span>
+                                <span className="badge badge-primary whitespace-normal">
+                                    as on {currentDateTime}
                                 </span>
                             </div>
-                            <div className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                                as on {currentDateTime}
-                            </div>
-                        </div>
+                        </header>
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="bg-gray-100">
+                        <div className="table-wrap rounded-none border-0">
+                            <table className="data-table">
+                                <thead>
                                     <tr>
-                                        <th className="text-left p-2 border">Branch</th>
+                                        <th>Branch</th>
                                         {activeMonths.map(m => (
-                                            <th key={m} className="text-right p-2 border">{m}</th>
+                                            <th key={m} className="num">{m}</th>
                                         ))}
-                                        <th className="text-right p-2 border">Total</th>
+                                        <th className="num">Total</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {branchWise.length === 0 && !loading && (
-                                        <tr><td colSpan={activeMonths.length + 2} className="text-center p-4 text-gray-500">No data</td></tr>
+                                        <tr><td colSpan={activeMonths.length + 2}><EmptyState title="No data" className="py-6" /></td></tr>
                                     )}
                                     {branchWise.map((row) => (
-                                        <tr key={row.branch_id} className="hover:bg-blue-50">
-                                            <td className="p-2 border">
+                                        <tr key={row.branch_id}>
+                                            <td className="whitespace-nowrap">
                                                 <button
-                                                    className="text-blue-600 hover:underline flex items-center gap-1"
+                                                    className="flex items-center gap-1 font-medium text-primary-700 hover:underline"
                                                     onClick={() => handleBranchClick(row.branch_id)}
                                                 >
-                                                    <ChevronRight size={14} /> {row.branch_name}
+                                                    <ChevronRight size={14} aria-hidden="true" /> {row.branch_name}
                                                 </button>
                                             </td>
                                             {activeMonths.map(m => (
-                                                <td key={m} className="text-right p-2 border text-blue-700">
+                                                <td key={m} className="num">
                                                     {formatAmount(row.months[m] || 0)}
                                                 </td>
                                             ))}
-                                            <td className="text-right p-2 border font-medium">
+                                            <td className="num font-semibold">
                                                 {formatAmount(row.total)}
                                             </td>
                                         </tr>
@@ -322,73 +335,73 @@ const PettyCashReport: React.FC = () => {
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </section>
 
                     {/* Ledger Head Expenses Section */}
-                    <div className="bg-white rounded shadow mb-6">
-                        <div className="flex flex-wrap items-center justify-between p-3 border-b">
-                            <div className="flex items-center gap-2">
-                                <span className="text-blue-600 font-medium">📒 Ledger Head Expenses</span>
+                    <section className="card overflow-hidden">
+                        <header className="flex flex-col gap-3 border-b border-neutral-200 px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="min-w-0">
+                                <h2 className="section-title">Ledger Head Expenses</h2>
+                                <p className="mt-0.5 text-xs text-neutral-500">
+                                    Note: <span className="font-medium text-danger-600">Only voucher type payments will be shown</span>
+                                </p>
                             </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-medium">FY:</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <label htmlFor="pcr-fy-ledger" className="text-sm font-medium text-neutral-700">FY:</label>
                                 <select
-                                    className="border rounded px-2 py-1"
+                                    id="pcr-fy-ledger"
+                                    className="select input-sm w-auto"
                                     value={academicYear}
                                     onChange={(e) => setAcademicYear(e.target.value)}
                                 >
                                     {academicYears.map(y => <option key={y} value={y}>{y}</option>)}
                                 </select>
                                 <select
-                                    className="border rounded px-2 py-1"
+                                    aria-label="Branch"
+                                    className="select input-sm w-auto max-w-full"
                                     value={selectedBranch}
                                     onChange={(e) => setSelectedBranch(e.target.value)}
                                 >
                                     <option value="All">All Branches</option>
                                     {branches.map(b => <option key={b.id} value={b.id}>{b.branch_name}</option>)}
                                 </select>
-                            </div>
-                            <div className="flex flex-col items-end">
-                                <span className="text-sm text-gray-600">
-                                    Note: <span className="text-red-600 font-medium">Only voucher type payments will be shown</span>
-                                </span>
-                                <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded mt-1">
+                                <span className="badge badge-primary whitespace-normal">
                                     as on {currentDateTime}
                                 </span>
                             </div>
-                        </div>
+                        </header>
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead className="bg-gray-100">
+                        <div className="table-wrap rounded-none border-0">
+                            <table className="data-table">
+                                <thead>
                                     <tr>
-                                        <th className="text-left p-2 border">Ledger Head</th>
+                                        <th>Ledger Head</th>
                                         {activeMonths.map(m => (
-                                            <th key={m} className="text-right p-2 border">{m}</th>
+                                            <th key={m} className="num">{m}</th>
                                         ))}
-                                        <th className="text-right p-2 border">Total</th>
+                                        <th className="num">Total</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {ledgerHead.length === 0 && !loading && (
-                                        <tr><td colSpan={activeMonths.length + 2} className="text-center p-4 text-gray-500">No data</td></tr>
+                                        <tr><td colSpan={activeMonths.length + 2}><EmptyState title="No data" className="py-6" /></td></tr>
                                     )}
                                     {ledgerHead.map((row) => (
-                                        <tr key={row.ledger_id} className="hover:bg-blue-50">
-                                            <td className="p-2 border font-medium">
+                                        <tr key={row.ledger_id}>
+                                            <td className="whitespace-nowrap font-medium">
                                                 <button
-                                                    className="text-blue-700 hover:underline"
+                                                    className="text-primary-700 hover:underline"
                                                     onClick={() => handleBranchClick(null)}
                                                 >
                                                     {row.ledger_head}
                                                 </button>
                                             </td>
                                             {activeMonths.map(m => (
-                                                <td key={m} className="text-right p-2 border text-blue-700">
+                                                <td key={m} className="num">
                                                     {formatAmount(row.months[m] || 0)}
                                                 </td>
                                             ))}
-                                            <td className="text-right p-2 border font-medium">
+                                            <td className="num font-semibold">
                                                 {formatAmount(row.total)}
                                             </td>
                                         </tr>
@@ -396,74 +409,74 @@ const PettyCashReport: React.FC = () => {
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </section>
 
                     {/* Branch Expense Details Modal/Section */}
                     {showDetails && (
-                        <div className="bg-white rounded shadow mb-6">
-                            <div className="flex items-center justify-between p-3 border-b">
-                                <h3 className="text-lg font-semibold text-blue-700">Branch Expenses Details</h3>
+                        <section className="card overflow-hidden">
+                            <header className="card-header">
+                                <h2 className="section-title">Branch Expenses Details</h2>
                                 <div className="flex gap-2">
                                     <button
-                                        className="flex items-center gap-1 bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
+                                        className="btn btn-secondary btn-sm flex-1 sm:flex-none"
                                         onClick={handleExportExcel}
                                     >
-                                        <FileSpreadsheet size={16} /> Excel
+                                        <FileSpreadsheet size={16} aria-hidden="true" /> Excel
                                     </button>
                                     <button
-                                        className="px-3 py-1 border rounded hover:bg-gray-100"
+                                        className="btn btn-ghost btn-sm flex-1 sm:flex-none"
                                         onClick={() => setShowDetails(false)}
                                     >
                                         Close
                                     </button>
                                 </div>
-                            </div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-xs">
-                                    <thead className="bg-gray-100">
+                            </header>
+                            <div className="table-wrap rounded-none border-0">
+                                <table className="data-table table-compact text-xs">
+                                    <thead>
                                         <tr>
-                                            <th className="p-2 border">S.No</th>
-                                            <th className="p-2 border">Date</th>
-                                            <th className="p-2 border">Branch Name</th>
-                                            <th className="p-2 border">Voucher No</th>
-                                            <th className="p-2 border">Paying Account</th>
-                                            <th className="p-2 border">Voucher Type</th>
-                                            <th className="p-2 border">Ledger Type</th>
-                                            <th className="p-2 border">Ledger Head</th>
-                                            <th className="p-2 border">Items</th>
-                                            <th className="p-2 border">Paid To</th>
-                                            <th className="p-2 border">Description</th>
-                                            <th className="p-2 border">Created By</th>
-                                            <th className="p-2 border">Approved By</th>
-                                            <th className="p-2 border text-right">Amount</th>
+                                            <th>S.No</th>
+                                            <th>Date</th>
+                                            <th>Branch Name</th>
+                                            <th>Voucher No</th>
+                                            <th>Paying Account</th>
+                                            <th>Voucher Type</th>
+                                            <th>Ledger Type</th>
+                                            <th>Ledger Head</th>
+                                            <th>Items</th>
+                                            <th>Paid To</th>
+                                            <th>Description</th>
+                                            <th>Created By</th>
+                                            <th>Approved By</th>
+                                            <th className="num">Amount</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {branchDetails.length === 0 && (
-                                            <tr><td colSpan={14} className="text-center p-4 text-gray-500">No data</td></tr>
+                                            <tr><td colSpan={14}><EmptyState title="No data" className="py-6" /></td></tr>
                                         )}
                                         {branchDetails.map((d) => (
-                                            <tr key={d.sno} className="hover:bg-blue-50">
-                                                <td className="p-2 border text-center">{d.sno}</td>
-                                                <td className="p-2 border">{d.date}</td>
-                                                <td className="p-2 border text-blue-700">{d.branch_name}</td>
-                                                <td className="p-2 border text-center">{d.voucher_no}</td>
-                                                <td className="p-2 border">{d.paying_account}</td>
-                                                <td className="p-2 border text-center">{d.voucher_type}</td>
-                                                <td className="p-2 border text-center">{d.ledger_type}</td>
-                                                <td className="p-2 border text-blue-700">{d.ledger_head}</td>
-                                                <td className="p-2 border">{d.ledger_name}</td>
-                                                <td className="p-2 border">{d.paid_to}</td>
-                                                <td className="p-2 border">{d.description}</td>
-                                                <td className="p-2 border">{d.created_by}</td>
-                                                <td className="p-2 border">{d.approved_by}</td>
-                                                <td className="p-2 border text-right font-medium">{formatAmount(d.amount)}</td>
+                                            <tr key={d.sno}>
+                                                <td>{d.sno}</td>
+                                                <td className="whitespace-nowrap">{d.date}</td>
+                                                <td className="font-medium">{d.branch_name}</td>
+                                                <td>{d.voucher_no}</td>
+                                                <td>{d.paying_account}</td>
+                                                <td>{d.voucher_type}</td>
+                                                <td>{d.ledger_type}</td>
+                                                <td>{d.ledger_head}</td>
+                                                <td>{d.ledger_name}</td>
+                                                <td>{d.paid_to}</td>
+                                                <td>{d.description}</td>
+                                                <td>{d.created_by}</td>
+                                                <td>{d.approved_by}</td>
+                                                <td className="num font-medium">{formatAmount(d.amount)}</td>
                                             </tr>
                                         ))}
                                         {branchDetails.length > 0 && (
-                                            <tr className="bg-gray-50 font-bold">
-                                                <td colSpan={13} className="p-2 border text-right">Total</td>
-                                                <td className="p-2 border text-right">
+                                            <tr className="font-bold">
+                                                <td colSpan={13} className="!bg-neutral-50 text-right">Total</td>
+                                                <td className="num !bg-neutral-50">
                                                     {formatAmount(branchDetails.reduce((s, d) => s + d.amount, 0))}
                                                 </td>
                                             </tr>
@@ -471,13 +484,13 @@ const PettyCashReport: React.FC = () => {
                                     </tbody>
                                 </table>
                             </div>
-                        </div>
+                        </section>
                     )}
 
                 </>
             )}
 
-            {loading && <div className="text-center p-4 text-gray-500">Loading...</div>}
+            {loading && <LoadingState label="Loading..." className="py-6" />}
         </div>
     );
 };

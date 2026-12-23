@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
 import { Page } from '../App';
+import { AlertCircle } from 'lucide-react';
+import { EmptyState, LoadingState, notify, confirmDialog } from '../ui';
 
 interface Student {
     student_id: number;
@@ -220,11 +222,11 @@ const AssignSpecialFee: React.FC<AssignSpecialFeeProps> = ({ navigateTo }) => {
 
     const handleAssignFees = async () => {
         if (selectedStudentIds.length === 0) {
-            alert('Please select at least one student');
+            notify('Please select at least one student', 'warning');
             return;
         }
         if (selectedFees.length === 0) {
-            alert('Please select at least one fee type');
+            notify('Please select at least one fee type', 'warning');
             return;
         }
 
@@ -234,17 +236,17 @@ const AssignSpecialFee: React.FC<AssignSpecialFeeProps> = ({ navigateTo }) => {
                 const ft = feeTypes.find(t => t.id === f.fee_type_id);
                 return ft ? ft.fee_type : 'Unknown Fee';
             }).join(', ');
-            alert(`The following fees are already assigned in the Class Fee Structure and cannot be assigned again: ${feeNames}`);
+            notify(`The following fees are already assigned in the Class Fee Structure and cannot be assigned again: ${feeNames}`, 'warning');
             return;
         }
 
         const invalidFees = selectedFees.filter(f => f.amount <= 0);
         if (invalidFees.length > 0) {
-            alert('Please enter valid amounts for all selected fees');
+            notify('Please enter valid amounts for all selected fees', 'warning');
             return;
         }
 
-        if (!window.confirm(`Assign selected fees to ${selectedStudentIds.length} students?`)) {
+        if (!(await confirmDialog(`Assign selected fees to ${selectedStudentIds.length} students?`))) {
             return;
         }
 
@@ -260,14 +262,14 @@ const AssignSpecialFee: React.FC<AssignSpecialFeeProps> = ({ navigateTo }) => {
             };
 
             const response = await api.post('/fees/assign-special', payload);
-            alert(`Success! ${response.data.assigned_count} fees assigned. ${response.data.skipped_count} skipped (duplicates).`);
+            notify(`Success! ${response.data.assigned_count} fees assigned. ${response.data.skipped_count} skipped (duplicates).`, 'success');
 
             setSelectedFees([]);
             setSelectedStudentIds([]);
 
         } catch (error: any) {
             console.error('Error assigning fees:', error);
-            alert(`Error: ${error.response?.data?.error || 'Failed to assign fees'}`);
+            notify(`Error: ${error.response?.data?.error || 'Failed to assign fees'}`, 'error');
         } finally {
             setAssigning(false);
         }
@@ -275,10 +277,13 @@ const AssignSpecialFee: React.FC<AssignSpecialFeeProps> = ({ navigateTo }) => {
 
     if (error) {
         return (
-            <div className="p-6 text-red-600">
-                <h2 className="text-xl font-bold mb-4">Error</h2>
-                <p>{error}</p>
-                <button onClick={() => window.location.reload()} className="mt-4 bg-blue-500 text-white px-4 py-2 rounded">
+            <div role="alert" className="card empty-state">
+                <span className="empty-state-icon bg-danger-50 text-danger-500" aria-hidden="true">
+                    <AlertCircle className="h-6 w-6" />
+                </span>
+                <h2 className="empty-state-title">Error</h2>
+                <p className="empty-state-text">{error}</p>
+                <button type="button" onClick={() => window.location.reload()} className="btn btn-secondary btn-sm mt-2">
                     Retry
                 </button>
             </div>
@@ -286,14 +291,20 @@ const AssignSpecialFee: React.FC<AssignSpecialFeeProps> = ({ navigateTo }) => {
     }
 
     return (
-        <div className="p-6 bg-gray-50 min-h-screen">
-            <h2 className="text-2xl font-bold mb-6 text-[#4318FF]">Assign Special Fee Type</h2>
+        <div className="space-y-4">
+            <div className="page-header">
+                <div className="min-w-0">
+                    <h1 className="page-title">Assign Special Fee Type</h1>
+                    <p className="page-subtitle">Pick a class and section, choose special fees, then assign them to the selected students.</p>
+                </div>
+            </div>
 
-            <div className="bg-white p-4 rounded-xl shadow-sm mb-6 flex flex-wrap gap-4 items-end">
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Class</label>
+            <div className="card card-body grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end sm:gap-4">
+                <div className="sm:w-48">
+                    <label htmlFor="asf-class" className="label">Class</label>
                     <select
-                        className="border rounded-lg px-3 py-2 w-40"
+                        id="asf-class"
+                        className="select"
                         value={selectedClass}
                         onChange={(e) => setSelectedClass(e.target.value)}
                     >
@@ -301,10 +312,11 @@ const AssignSpecialFee: React.FC<AssignSpecialFeeProps> = ({ navigateTo }) => {
                         {classes.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                 </div>
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
+                <div className="sm:w-48">
+                    <label htmlFor="asf-section" className="label">Section</label>
                     <select
-                        className="border rounded-lg px-3 py-2 w-40"
+                        id="asf-section"
+                        className="select"
                         value={selectedSection}
                         onChange={(e) => setSelectedSection(e.target.value)}
                     >
@@ -314,127 +326,135 @@ const AssignSpecialFee: React.FC<AssignSpecialFeeProps> = ({ navigateTo }) => {
                 </div>
             </div>
 
-            <div className="flex gap-6">
-                <div className="w-1/3 bg-white p-4 rounded-xl shadow-sm h-fit">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="font-bold text-lg">Special Fee Type</h3>
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+                <div className="card w-full lg:w-1/3">
+                    <div className="card-header">
+                        <h2 className="section-title">Special Fee Type</h2>
                         <button
+                            type="button"
                             onClick={() => navigateTo && navigateTo('fee-type')}
-                            className="bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded text-sm"
+                            className="btn btn-secondary btn-sm"
                         >
                             + Add Special Fee Type
                         </button>
                     </div>
 
-                    <div className="space-y-3">
-                        <div className="flex items-center justify-between font-medium text-gray-500 text-sm pb-2 border-b">
-                            <span>Fee Type</span>
-                            <span>Amount</span>
+                    <div className="card-body">
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between border-b border-neutral-200 pb-2 text-xs font-semibold uppercase tracking-wide text-neutral-600">
+                                <span>Fee Type</span>
+                                <span>Amount</span>
+                            </div>
+
+                            {feeTypes.length === 0 ? (
+                                <EmptyState title="No special fee types found." className="py-6" />
+                            ) : (
+                                feeTypes.map(ft => {
+                                    const isSelected = selectedFees.some(f => f.fee_type_id === ft.id);
+                                    const selectedFee = selectedFees.find(f => f.fee_type_id === ft.id);
+
+                                    return (
+                                        <div key={ft.id} className="flex min-h-[2.5rem] items-center justify-between gap-3">
+                                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-neutral-800">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isSelected}
+                                                    onChange={(e) => handleFeeSelection(ft.id, e.target.checked)}
+                                                    className="h-4 w-4 shrink-0 accent-primary-600"
+                                                />
+                                                <span className="min-w-0 break-words">{ft.display_name || ft.fee_type}</span>
+                                            </label>
+                                            {isSelected && (
+                                                <input
+                                                    type="number"
+                                                    inputMode="decimal"
+                                                    aria-label={`Amount for ${ft.display_name || ft.fee_type}`}
+                                                    className="input w-28 shrink-0 text-right"
+                                                    placeholder="0"
+                                                    value={selectedFee?.amount || ''}
+                                                    onChange={(e) => handleFeeAmountChange(ft.id, e.target.value)}
+                                                />
+                                            )}
+                                        </div>
+                                    );
+                                })
+                            )}
                         </div>
 
-                        {feeTypes.length === 0 ? (
-                            <p className="text-gray-500 text-sm text-center py-4">No special fee types found.</p>
-                        ) : (
-                            feeTypes.map(ft => {
-                                const isSelected = selectedFees.some(f => f.fee_type_id === ft.id);
-                                const selectedFee = selectedFees.find(f => f.fee_type_id === ft.id);
-
-                                return (
-                                    <div key={ft.id} className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <input
-                                                type="checkbox"
-                                                checked={isSelected}
-                                                onChange={(e) => handleFeeSelection(ft.id, e.target.checked)}
-                                                className="w-4 h-4 text-[#4318FF]"
-                                            />
-                                            <span>{ft.display_name || ft.fee_type}</span>
-                                        </div>
-                                        {isSelected && (
-                                            <input
-                                                type="number"
-                                                className="border rounded px-2 py-1 w-24 text-right"
-                                                placeholder="0"
-                                                value={selectedFee?.amount || ''}
-                                                onChange={(e) => handleFeeAmountChange(ft.id, e.target.value)}
-                                            />
-                                        )}
-                                    </div>
-                                );
-                            })
-                        )}
-                    </div>
-
-                    <div className="mt-6 flex justify-end">
-                        <button
-                            className={`px-6 py-2 rounded-lg text-white font-medium ${selectedStudentIds.length > 0 && selectedFees.length > 0
-                                ? 'bg-green-500 hover:bg-green-600'
-                                : 'bg-gray-300 cursor-not-allowed'
-                                }`}
-                            onClick={handleAssignFees}
-                            disabled={selectedStudentIds.length === 0 || selectedFees.length === 0 || assigning}
-                        >
-                            {assigning ? 'Assigning...' : 'Assign >'}
-                        </button>
+                        <div className="mt-5 flex justify-end">
+                            <button
+                                type="button"
+                                className="btn btn-primary w-full sm:w-auto"
+                                onClick={handleAssignFees}
+                                disabled={selectedStudentIds.length === 0 || selectedFees.length === 0 || assigning}
+                            >
+                                {assigning ? 'Assigning...' : 'Assign >'}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <div className="w-2/3 bg-white p-4 rounded-xl shadow-sm">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="font-bold text-lg">Student List</h3>
+                <div className="card w-full min-w-0 lg:w-2/3">
+                    <div className="card-header">
+                        <h2 className="section-title">Student List</h2>
                         <input
                             type="text"
                             placeholder="Search"
+                            aria-label="Search students"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="border rounded-lg px-3 py-1 text-sm"
+                            className="input w-full sm:w-64"
                         />
                     </div>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
+                        <table className="data-table">
                             <thead>
-                                <tr className="border-b text-gray-500 text-sm">
-                                    <th className="p-2 w-10">
+                                <tr>
+                                    <th className="w-10">
                                         <input
                                             type="checkbox"
+                                            aria-label="Select all students"
+                                            className="h-4 w-4 accent-primary-600"
                                             onChange={handleSelectAllStudents}
                                             checked={filteredStudents.length > 0 && filteredStudents.every(s => selectedStudentIds.includes(s.student_id))}
                                         />
                                     </th>
-                                    <th className="p-2">Admission No.</th>
-                                    <th className="p-2">Name</th>
-                                    <th className="p-2">Class</th>
-                                    <th className="p-2">Father Mobile</th>
+                                    <th>Admission No.</th>
+                                    <th>Name</th>
+                                    <th>Class</th>
+                                    <th>Father Mobile</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan={5} className="p-4 text-center text-gray-500">
-                                            Loading students...
+                                        <td colSpan={5}>
+                                            <LoadingState label="Loading students..." />
                                         </td>
                                     </tr>
                                 ) : filteredStudents.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="p-4 text-center text-gray-500">
-                                            No students match the search criteria.
+                                        <td colSpan={5}>
+                                            <EmptyState title="No students match the search criteria." />
                                         </td>
                                     </tr>
                                 ) : (
                                     filteredStudents.map(student => (
-                                        <tr key={student.student_id} className="border-b hover:bg-gray-50">
-                                            <td className="p-2">
+                                        <tr key={student.student_id}>
+                                            <td>
                                                 <input
                                                     type="checkbox"
+                                                    aria-label={`Select ${student.name}`}
+                                                    className="h-4 w-4 accent-primary-600"
                                                     checked={selectedStudentIds.includes(student.student_id)}
                                                     onChange={() => handleSelectStudent(student.student_id)}
                                                 />
                                             </td>
-                                            <td className="p-2">{student.admission_no}</td>
-                                            <td className="p-2 font-medium">{student.name}</td>
-                                            <td className="p-2">{student.class} {student.section}</td>
-                                            <td className="p-2">{student.fatherMobile}</td>
+                                            <td>{student.admission_no}</td>
+                                            <td className="font-medium">{student.name}</td>
+                                            <td className="whitespace-nowrap">{student.class} {student.section}</td>
+                                            <td>{student.fatherMobile}</td>
                                         </tr>
                                     ))
                                 )}
