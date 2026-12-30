@@ -1473,5 +1473,43 @@ class BackfillConcessionHistoryTests(FeeLedgerTestCase):
         self.assertEqual(Decimal(str(with_conc.due_amount)), Decimal("5000.00"))
 
 
+class NumericBranchCodeReceiptTests(FeeLedgerTestCase):
+    """A branch code made of digits must not be read as part of the counter."""
+
+    def _pay(self, amount, key):
+        payload = {
+            "student_id": 101,
+            "payment_mode": "UPI",
+            "external_transaction_reference": "UTR-" + key, "external_transaction_description": "GPay",
+            "payment_date": "2026-06-10",
+            "idempotency_key": key,
+            "fee_allocations": [{"student_fee_id": 10, "amount": amount}],
+        }
+        return self.client.post("/api/fees/payment", json=payload, headers=self._headers(self.cashier))
+
+    def test_counter_continues_when_branch_code_is_digits(self):
+        from models import BranchYearSequence
+
+        db.session.add(_fee(10, 1, "5000.00"))
+
+        self.branch.branch_code = "6129"
+        seq = BranchYearSequence.query.filter_by(branch_id=self.branch.id).first()
+        seq.last_receipt_no = 7618
+        db.session.commit()
+
+        first = self._pay("100.00", "numeric-code-1")
+        self.assertEqual(first.status_code, 201, first.get_json())
+        self.assertEqual(first.get_json()["receipt_no"], "2661297619")
+
+        # Before the fix the whole of "2661297619" was read as the counter and
+        # the next number no longer fitted the column.
+        second = self._pay("100.00", "numeric-code-2")
+        self.assertEqual(second.status_code, 201, second.get_json())
+        self.assertEqual(second.get_json()["receipt_no"], "2661297620")
+        db.session.expire_all()
+        seq = BranchYearSequence.query.filter_by(branch_id=self.branch.id).first()
+        self.assertEqual(seq.last_receipt_no, 7620)
+
+
 if __name__ == "__main__":
     unittest.main()
