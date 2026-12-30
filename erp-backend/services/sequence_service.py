@@ -125,6 +125,9 @@ class SequenceService:
             return match.group(1)[-2:].zfill(2)
         return str(year_code or "").strip()
 
+    # Highest value the receipt counter may take (the column is a signed 32-bit integer).
+    MAX_RECEIPT_COUNTER = 2_000_000_000
+
     @staticmethod
     def generate_receipt_number(branch_id, academic_year_id, include_prefix=True):
         """
@@ -184,10 +187,25 @@ class SequenceService:
                     .distinct()
                     .all()
                 )
+            prefix = f"{ay_short}{branch_code}"
             for (r_no,) in existing_rows:
-                match = re.search(r"(\d+)$", str(r_no).strip())
-                if match:
-                    max_existing = max(max_existing, int(match.group(1)))
+                text_no = str(r_no).strip()
+                # A receipt already in the new format carries the year and the
+                # branch code in front. Take them off first: when the branch code
+                # is itself digits ("26" + "6129" + "7"), reading the trailing
+                # digits would return the whole number instead of the counter.
+                if text_no.startswith(prefix) and text_no[len(prefix):].isdigit():
+                    number = int(text_no[len(prefix):])
+                else:
+                    match = re.search(r"(\d+)$", text_no)
+                    if not match:
+                        continue
+                    number = int(match.group(1))
+                # The counter column is a 32-bit integer; a number that cannot be
+                # a counter must never be carried into it.
+                if number >= SequenceService.MAX_RECEIPT_COUNTER:
+                    continue
+                max_existing = max(max_existing, number)
 
         seq.last_receipt_no = max(seq.last_receipt_no or 0, max_existing) + 1
         return f"{ay_short}{branch_code}{seq.last_receipt_no}"
