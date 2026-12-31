@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   PieChart, Pie, Cell,
 } from 'recharts';
 import { ProgressReportData } from '../reportcardtypes';
@@ -20,6 +20,16 @@ interface ReportCardProps {
 const STATIC_RIGHT_LOGO: string = RightLogo;
 
 const GRADE_LABELS = ['E', 'D', 'C2', 'C1', 'B2', 'B1', 'A2', 'A1'] as const;
+
+const SCALE_COLORS: Record<string, { bg: string; text: string }> = {
+  'A+': { bg: '#dcebdd', text: '#2f5d3a' }, A1: { bg: '#dcebdd', text: '#2f5d3a' },
+  A:    { bg: '#e8f0dc', text: '#45602f' }, A2: { bg: '#e8f0dc', text: '#45602f' },
+  'B+': { bg: '#f8eecb', text: '#6e5716' }, B1: { bg: '#f8eecb', text: '#6e5716' },
+  B:    { bg: '#fbe6cc', text: '#7a4b1c' }, B2: { bg: '#fbe6cc', text: '#7a4b1c' },
+  C:    { bg: '#f8ddd0', text: '#8a4030' }, C1: { bg: '#f8ddd0', text: '#8a4030' },
+  C2:   { bg: '#f8ddd0', text: '#8a4030' },
+  D:    { bg: '#f3d4d4', text: '#8a2f2f' }, E:  { bg: '#f3d4d4', text: '#8a2f2f' },
+};
 
 const GRADE_HEADER_COLORS: Record<string, string> = {
   E: '#dc2626', D: '#dc2626',
@@ -52,9 +62,16 @@ const COLOR = {
   white: '#ffffff',
 };
 
+const SOFT_HDR: Record<string, { bg: string; text: string }> = {
+  '#1e3a5f': { bg: '#e4ebf5', text: '#1e3a5f' },
+  '#4a235a': { bg: '#efe6f3', text: '#4a235a' },
+  '#0d6e6e': { bg: '#e0efec', text: '#0b5252' },
+  '#b45309': { bg: '#f5e8cf', text: '#6b4a12' },
+};
+
 const sectionHdr = (color: string): React.CSSProperties => ({
-  backgroundColor: color,
-  color: COLOR.white,
+  backgroundColor: SOFT_HDR[color]?.bg ?? color,
+  color: SOFT_HDR[color]?.text ?? COLOR.white,
   padding: '5px 12px',
   fontSize: '11px',
   fontWeight: 700,
@@ -64,6 +81,13 @@ const sectionHdr = (color: string): React.CSSProperties => ({
   alignItems: 'center',
   gap: '6px',
 });
+
+const markCell: React.CSSProperties = {
+  border: '1px solid #cbd5e1',
+  padding: '4px 7px',
+  fontSize: '12px',
+  color: '#111827',
+};
 
 const cell: React.CSSProperties = {
   border: `1px solid ${COLOR.border}`,
@@ -214,7 +238,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
         width: '100%',
         maxWidth: '920px',
         margin: '0 auto',
-        fontFamily: "'Segoe UI', Tahoma, Geneva, sans-serif",
+        fontFamily: 'var(--font-sans)',
         fontSize: '12px',
         border: `2px solid ${COLOR.navy}`,
         borderRadius: '6px',
@@ -323,7 +347,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
               <thead>
                 <tr style={{ backgroundColor: '#eef2ff' }}>
                   {['Subjects', 'Total Marks', 'Obtained Marks', 'Grade'].map(h => (
-                    <th key={h} style={{ ...cell, fontWeight: 700, color: COLOR.navy, textAlign: 'left', backgroundColor: '#eef2ff' }}>{h}</th>
+                    <th key={h} style={{ ...cell, fontWeight: 700, color: COLOR.navy, textAlign: h.startsWith('Subject') ? 'left' : 'center', backgroundColor: '#eef2ff' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -333,15 +357,15 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                   return (
                     <tr key={i} style={{
                       backgroundColor: isTotal ? '#f0f9ff' : (i % 2 === 0 ? COLOR.white : COLOR.lightBg),
-                      fontWeight: isTotal ? 700 : 400,
+                      fontWeight: isTotal ? 700 : 500,
                       borderTop: isTotal ? `2px solid ${COLOR.navy}` : undefined,
                     }}>
-                      <td style={{ ...cell, color: isTotal ? COLOR.navy : '#1f2937' }}>
+                      <td style={{ ...markCell, color: isTotal ? COLOR.navy : '#1f2937' }}>
                         {isTotal ? 'Total' : ap.subject}
                       </td>
-                      <td style={{ ...cell, textAlign: 'center' }}>{ap.totalMarks}</td>
-                      <td style={{ ...cell, textAlign: 'center' }}>{ap.securedMarks}</td>
-                      <td style={{ ...cell, textAlign: 'center' }}>
+                      <td style={{ ...markCell, textAlign: 'center' }}>{ap.totalMarks}</td>
+                      <td style={{ ...markCell, textAlign: 'center', fontWeight: 700 }}>{ap.securedMarks}</td>
+                      <td style={{ ...markCell, textAlign: 'center' }}>
                         {isTotal ? (
                           <span style={{ fontWeight: 700, color: gradeColor(ap.grade) }}>
                             {ap.grade} ({finalPct}%)
@@ -395,6 +419,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                   <YAxis fontSize={9} />
 
                   <Tooltip />
+<Legend verticalAlign="top" height={24} wrapperStyle={{ fontSize: '10px' }} />
 
                   <Bar
                     dataKey="Total Marks"
@@ -441,7 +466,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
             <thead>
               <tr>
                 {['Subjects', 'Total Marks', 'Obtained Marks', 'Grade'].map(h => (
-                  <th key={h} style={{ ...cell, fontWeight: 700, color: COLOR.gold, textAlign: 'left', backgroundColor: '#fffbeb' }}>{h}</th>
+                  <th key={h} style={{ ...cell, fontWeight: 700, color: COLOR.gold, textAlign: h.startsWith('Subject') ? 'left' : 'center', backgroundColor: '#fffbeb' }}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -451,15 +476,15 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                 return (
                   <tr key={i} style={{
                     backgroundColor: isTotal ? '#fffbeb' : (i % 2 === 0 ? COLOR.white : COLOR.lightBg),
-                    fontWeight: isTotal ? 700 : 400,
+                    fontWeight: isTotal ? 700 : 500,
                     borderTop: isTotal ? `2px solid ${COLOR.gold}` : undefined,
                   }}>
-                    <td style={{ ...cell, color: isTotal ? COLOR.gold : '#1f2937' }}>
+                    <td style={{ ...markCell, color: isTotal ? COLOR.gold : '#1f2937' }}>
                       {isTotal ? 'Total' : n.subject}
                     </td>
-                    <td style={{ ...cell, textAlign: 'center' }}>{n.totalMarks}</td>
-                    <td style={{ ...cell, textAlign: 'center' }}>{n.securedMarks}</td>
-                    <td style={{ ...cell, textAlign: 'center' }}>
+                    <td style={{ ...markCell, textAlign: 'center' }}>{n.totalMarks}</td>
+                    <td style={{ ...markCell, textAlign: 'center', fontWeight: 700 }}>{n.securedMarks}</td>
+                    <td style={{ ...markCell, textAlign: 'center' }}>
                       {isTotal ? (
                         <span style={{ fontWeight: 700, color: COLOR.gold }}>
                           {n.percentage ?? calcPct(Number(n.securedMarks), n.totalMarks)}%
@@ -489,7 +514,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
               <thead>
                 <tr style={{ backgroundColor: '#faf5ff' }}>
                   {['Subject', 'Total', 'Secured', 'Grade'].map(h => (
-                    <th key={h} style={{ ...cell, fontWeight: 700, color: COLOR.purple, textAlign: 'left', backgroundColor: '#faf5ff' }}>{h}</th>
+                    <th key={h} style={{ ...cell, fontWeight: 700, color: COLOR.purple, textAlign: h.startsWith('Subject') ? 'left' : 'center', backgroundColor: '#faf5ff' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -499,15 +524,15 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                   return (
                     <tr key={i} style={{
                       backgroundColor: isTotal ? '#faf5ff' : (i % 2 === 0 ? COLOR.white : COLOR.lightBg),
-                      fontWeight: isTotal ? 700 : 400,
+                      fontWeight: isTotal ? 700 : 500,
                       borderTop: isTotal ? `2px solid ${COLOR.purple}` : undefined,
                     }}>
-                      <td style={{ ...cell, color: isTotal ? COLOR.purple : '#1f2937' }}>
+                      <td style={{ ...markCell, color: isTotal ? COLOR.purple : '#1f2937' }}>
                         {isTotal ? 'Total' : h.subject}
                       </td>
-                      <td style={{ ...cell, textAlign: 'center' }}>{h.totalMarks}</td>
-                      <td style={{ ...cell, textAlign: 'center' }}>{h.securedMarks}</td>
-                      <td style={{ ...cell, textAlign: 'center' }}><GradeBadge grade={h.grade} /></td>
+                      <td style={{ ...markCell, textAlign: 'center' }}>{h.totalMarks}</td>
+                      <td style={{ ...markCell, textAlign: 'center', fontWeight: 700 }}>{h.securedMarks}</td>
+                      <td style={{ ...markCell, textAlign: 'center' }}><GradeBadge grade={h.grade} /></td>
                     </tr>
                   );
                 })}
@@ -661,11 +686,11 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
           }}>
             {/* Progress bar */}
             <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', fontSize: '10.5px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', fontSize: '12px' }}>
                 <span style={{ fontWeight: 600, color: COLOR.slate }}>Overall Attendance Percentage</span>
                 <span style={{ fontWeight: 700, color: COLOR.navy }}>{attPct}%</span>
               </div>
-              <div style={{ height: '10px', borderRadius: '5px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
+              <div style={{ height: '12px', borderRadius: '5px', backgroundColor: '#e2e8f0', overflow: 'hidden' }}>
                 <div style={{
                   height: '100%',
                   width: `${Math.min(attPct, 100)}%`,
@@ -676,7 +701,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
             </div>
 
             {/* Stats inline — no separate box */}
-            <div style={{ display: 'flex', gap: '16px', fontSize: '10px', fontWeight: 700, flexShrink: 0 }}>
+            <div style={{ display: 'flex', gap: '16px', fontSize: '11.5px', fontWeight: 700, flexShrink: 0 }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <span style={{ width: 10, height: 10, backgroundColor: '#4ade80', display: 'inline-block', borderRadius: '2px' }} />
                 PRESENT: {attSummary?.presentCount ?? 0} ({attSummary?.presentPercentage ?? 0}%)
@@ -694,17 +719,17 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
           {/* ── Monthly attendance table — full width with Total column at end ── */}
           {attendance?.monthly && attendance.monthly.length > 0 && (
             <>
-              <div style={{ fontSize: '10px', fontWeight: 700, color: COLOR.red, marginBottom: '4px' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: COLOR.red, marginBottom: '4px' }}>
                 MONTHLY ATTENDANCE
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px' }}>
                 <thead>
                   <tr style={{ backgroundColor: '#dbeafe' }}>
                     {/* Row label column */}
-                    <td style={{ ...cell, fontWeight: 700, width: '70px', fontSize: '9px' }}></td>
+                    <td style={{ ...cell, fontWeight: 700, width: '70px', fontSize: '11px' }}></td>
                     {/* One column per month */}
                     {attendance.monthly.map((m, i) => (
-                      <td key={i} style={{ ...cell, textAlign: 'center', fontWeight: 700 }}>{m.month}</td>
+                      <td key={i} style={{ ...markCell, textAlign: 'center', fontWeight: 700 }}>{m.month}</td>
                     ))}
                     {/* Total column header */}
                     <td style={{
@@ -713,7 +738,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                       fontWeight: 700,
                       backgroundColor: '#1e3a5f',
                       color: '#ffffff',
-                      fontSize: '9px',
+                      fontSize: '11px',
                     }}>
                       TOTAL
                     </td>
@@ -736,22 +761,22 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                           ...cell,
                           fontWeight: 700,
                           textTransform: 'uppercase',
-                          fontSize: '9px',
+                          fontSize: '11px',
                           color: labelColor,
                         }}>
                           {key}
                         </td>
                         {/* Monthly values */}
                         {attendance.monthly!.map((m, i) => (
-                          <td key={i} style={{ ...cell, textAlign: 'center' }}>{m[key] ?? 0}</td>
+                          <td key={i} style={{ ...markCell, textAlign: 'center' }}>{m[key] ?? 0}</td>
                         ))}
                         {/* Total cell — bold, highlighted */}
                         <td style={{
                           ...cell,
                           textAlign: 'center',
                           fontWeight: 700,
-                          backgroundColor: key === 'present' ? '#dcfce7' :
-                            key === 'absent' ? '#fee2e2' :
+                          fontSize: '12px', backgroundColor: key === 'present' ? '#dcfce7' :
+                            key === 'absent' ? '#e2fef5' :
                               '#eff6ff',
                           color: labelColor,
                         }}>
@@ -789,7 +814,7 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                       <tr>
                         <th style={{
                           ...cell, padding: '2px 4px', width: '150px',
-                          backgroundColor: '#374151', color: COLOR.white,
+                          backgroundColor: '#f3ede3', color: '#4a4036',
                           fontWeight: 700, textAlign: 'center',
                         }}>
                           {scale.label}
@@ -797,8 +822,8 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
                         {grades.map((g: any) => (
                           <th key={g.grade} style={{
                             ...cell, padding: '2px 4px', textAlign: 'center',
-                            backgroundColor: GRADE_HEADER_COLORS[g.grade] || GRADE_BADGE_COLORS[g.grade] || '#15803d',
-                            color: COLOR.white, fontWeight: 700,
+                            backgroundColor: SCALE_COLORS[g.grade]?.bg ?? '#eee8de',
+                            color: SCALE_COLORS[g.grade]?.text ?? '#4a4036', fontWeight: 700,
                           }}>
                             {g.grade}
                           </th>
@@ -873,13 +898,13 @@ const ReportCard: React.FC<ReportCardProps> = ({ data }) => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const Dot: React.FC<{ color: string }> = ({ color }) => (
-  <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: color, display: 'inline-block', flexShrink: 0 }} />
+  <span style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: color, filter: 'brightness(0.6)', display: 'inline-block', flexShrink: 0 }} />
 );
 
 const InfoRow: React.FC<{ label: string; value?: string }> = ({ label, value }) => (
-  <div style={{ display: 'flex', gap: '8px', marginBottom: '5px', fontSize: '11.5px' }}>
+  <div style={{ display: 'flex', gap: '8px', marginBottom: '4px', fontSize: '13px' }}>
     <span style={{ color: '#374151', fontWeight: 600, minWidth: '110px', flexShrink: 0 }}>{label}</span>
-    <span style={{ color: '#111827' }}>: {value || '—'}</span>
+    <span style={{ color: '#111827', fontWeight: 700 }}>: {value || '—'}</span>
   </div>
 );
 

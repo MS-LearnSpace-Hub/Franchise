@@ -102,6 +102,7 @@ const StudentReportCard: React.FC<StudentReportCardProps> = ({ template = 'stand
       padding: 0 !important;
       box-shadow: none !important;
       border: 1px solid #1e3a5f !important;
+      zoom: 0.9 !important;
       display: block !important;
       overflow: visible !important;
     }
