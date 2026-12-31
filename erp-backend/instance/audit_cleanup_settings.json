@@ -1,0 +1,6 @@
+{
+  "auto_cleanup_enabled": true,
+  "retention_days": 30,
+  "last_auto_cleanup_at": null,
+  "last_auto_deleted_count": 0
+}

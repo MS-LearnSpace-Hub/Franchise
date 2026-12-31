@@ -54,6 +54,7 @@ from routes.attendance_sync import attendance_sync_bp
 from routes.staff_attendance_routes import bp as staff_attendance_bp
 from routes.media_routes import bp as media_bp
 from routes.hifz_routes import hifz_bp
+from routes.audit_routes import bp as audit_bp, start_audit_cleanup_scheduler
 # -----------------------------
 # LOAD ENV
 # -----------------------------
@@ -182,6 +183,8 @@ def create_app():
     app.register_blueprint(attendance_sync_bp)
     app.register_blueprint(staff_attendance_bp)
     app.register_blueprint(hifz_bp, url_prefix="/api/hifz")
+    app.register_blueprint(audit_bp)
+    start_audit_cleanup_scheduler(app)
 
     # -----------------------------
     # SERVE UPLOADS (legacy - kept for backward compatibility)

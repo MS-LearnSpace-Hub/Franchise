@@ -286,7 +286,7 @@ export const navSections: NavSection[] = [
     title: 'Control Panel',
     icon: ShieldCheck,
     page: 'control-panel',
-    permission: 'system.users.management,system.roles.permissions,system.franchise.management,system.school.school-management',
+    permission: 'system.users.management,system.roles.permissions,system.franchise.management,system.school.school-management,system.audit.audit-logs',
     placement: 'footer',
     groups: [
       {
@@ -297,6 +297,7 @@ export const navSections: NavSection[] = [
           { id: 'role-permissions', title: 'Role Permissions', page: 'role-permissions', permission: 'system.roles.permissions' },
           { id: 'franchise-management', title: 'Franchise Management', page: 'franchise-management', permission: 'system.franchise.management' },
           { id: 'school-management', title: 'School Management', page: 'school-management', permission: 'system.school.school-management' },
+          { id: 'audit-logs', title: 'Audit Logs', page: 'audit-logs', permission: 'system.audit.audit-logs' },
         ],
       },
     ],

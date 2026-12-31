@@ -82,11 +82,23 @@ def process_staging_records(batch_limit=5000):
                     if head.last_out: all_times.append(head.last_out)
 
                     if all_times:
-                        head.first_in = min(all_times)
-                        head.last_out = max(all_times) if min(all_times) != max(all_times) else None
-                        head.source = 'PAYTIME'
-                        head.attendance_status = calculate_attendance_status(head.first_in, head.last_out, staff.default_shift)
-                        head.working_minutes = calculate_working_minutes(head.first_in, head.last_out)
+                        new_first_in = min(all_times)
+                        new_last_out = max(all_times) if min(all_times) != max(all_times) else None
+                        new_status = calculate_attendance_status(new_first_in, new_last_out, staff.default_shift)
+                        new_working_mins = calculate_working_minutes(new_first_in, new_last_out)
+
+                        if (
+                            head.first_in != new_first_in
+                            or head.last_out != new_last_out
+                            or head.attendance_status != new_status
+                            or head.working_minutes != new_working_mins
+                            or head.source != 'PAYTIME'
+                        ):
+                            head.first_in = new_first_in
+                            head.last_out = new_last_out
+                            head.source = 'PAYTIME'
+                            head.attendance_status = new_status
+                            head.working_minutes = new_working_mins
 
                     if not head.employee_id:
                         head.employee_id = p.employee_id

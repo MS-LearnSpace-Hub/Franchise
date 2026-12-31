@@ -62,6 +62,15 @@ const ControlPanel: React.FC<ControlPanelProps> = ({ navigateTo }) => {
             iconColor: 'text-emerald-600',
             page: 'school-management',
             permission: 'system.school.school-management',
+        },
+        {
+            id: 'audit-logs',
+            name: 'Audit Logs',
+            icon: <ShieldCheckIcon className="w-8 h-8" />,
+            iconBg: 'bg-amber-50',
+            iconColor: 'text-amber-600',
+            page: 'audit-logs',
+            permission: 'system.audit.audit-logs',
         }
     ];
 

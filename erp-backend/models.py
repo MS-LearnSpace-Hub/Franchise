@@ -1902,6 +1902,7 @@ class AttendanceDetail(db.Model, AuditMixin):
 class AttendanceStaging(db.Model, AuditMixin):
     __tablename__ = "attendance_staging"
     __audit_module__ = "ATTENDANCE"
+    __audit_enabled__ = False
 
     __table_args__=(
         db.UniqueConstraint(
@@ -1924,6 +1925,7 @@ class AttendanceStaging(db.Model, AuditMixin):
 class SyncLog(db.Model, AuditMixin):
     __tablename__ = "sync_log"
     __audit_module__ = "ATTENDANCE"
+    __audit_enabled__ = False
     id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
     sync_id = db.Column(db.String(100), unique=True, nullable=False)
     started_at = db.Column(db.DateTime, default=db.func.current_timestamp())
@@ -2554,6 +2556,8 @@ def receive_before_flush(session, flush_context, instances):
     # =========================================================
     for obj in session.dirty:
         if isinstance(obj, AuditMixin) and not isinstance(obj, AuditLog):
+            if not session.is_modified(obj, include_collections=False):
+                continue
             if user_id is not None:
                 obj.updated_by = user_id
             obj.updated_at = get_now()
@@ -2566,7 +2570,7 @@ def receive_before_flush(session, flush_context, instances):
         if not isinstance(obj, AuditMixin) or isinstance(obj, AuditLog):
             continue
 
-        if obj.__tablename__ == "audit_logs":
+        if obj.__tablename__ == "audit_logs" or not getattr(obj, "__audit_enabled__", True):
             continue
 
         new_data = {}
@@ -2606,7 +2610,7 @@ def receive_before_flush(session, flush_context, instances):
         if not isinstance(obj, AuditMixin) or isinstance(obj, AuditLog):
             continue
 
-        if obj.__tablename__ == "audit_logs":
+        if obj.__tablename__ == "audit_logs" or not getattr(obj, "__audit_enabled__", True):
             continue
 
         if not session.is_modified(obj, include_collections=False):
@@ -2663,7 +2667,7 @@ def receive_before_flush(session, flush_context, instances):
         if not isinstance(obj, AuditMixin) or isinstance(obj, AuditLog):
             continue
 
-        if obj.__tablename__ == "audit_logs":
+        if obj.__tablename__ == "audit_logs" or not getattr(obj, "__audit_enabled__", True):
             continue
 
         old_data = {}

@@ -89,12 +89,16 @@ def sync_attendance():
                     staging_record = existing_map.get((emp_code, attendance_date))
                     
                     if staging_record:
-                        # Update existing record and set to PENDING so engine re-processes
-                        if first_in is not None:
+                        # Only update and re-queue when punch times actually changed
+                        changed = False
+                        if first_in is not None and first_in != staging_record.first_in:
                             staging_record.first_in = first_in
-                        if last_out is not None:
+                            changed = True
+                        if last_out is not None and last_out != staging_record.last_out:
                             staging_record.last_out = last_out
-                        staging_record.status = 'PENDING'
+                            changed = True
+                        if changed:
+                            staging_record.status = 'PENDING'
                     else:
                         staging_record = AttendanceStaging(
                             employee_id=emp_code,

@@ -43,6 +43,7 @@ export type Page =
   | "role-permissions"
   | "franchise-management"
   | "school-management"
+  | "audit-logs"
   | "control-panel"
   | "petty-cash"
   | "petty-cash-report"
@@ -81,6 +82,8 @@ const AppInner: React.FC = () => {
   const defaultPage: Page = user?.role === 'Admin' || user?.role === 'HR' ? 'dashboard' : 'staff-profile';
 
   const handleLoginSuccess = (user: any) => {
+    // A fresh sign-in may be redirected from My Profile to the Dashboard once (see StaffProfile).
+    sessionStorage.removeItem('staffProfileLandingHandled');
     setUser(user);
   };
 

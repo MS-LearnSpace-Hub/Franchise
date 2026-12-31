@@ -60,6 +60,9 @@ const formatPunchTime = (value?: string | null) => {
     return `${hour}:${m} ${suffix}`;
 };
 
+// Set once per sign-in when a login without a staff record has been sent to the Dashboard.
+export const LANDING_KEY = 'staffProfileLandingHandled';
+
 interface StaffProfileProps {
     staffId?: number;
     onBack?: () => void;
@@ -71,6 +74,8 @@ const StaffProfile: React.FC<StaffProfileProps> = ({ staffId, onBack, navigateTo
     const [profile, setProfile] = useState<StaffProfileData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    // True when this login has no staff record behind it (an administrator-only login).
+    const [notLinked, setNotLinked] = useState(false);
     const [activeTab, setActiveTab] = useState('overview');
     const [isEditing, setIsEditing] = useState(false);
 
@@ -82,7 +87,21 @@ const StaffProfile: React.FC<StaffProfileProps> = ({ staffId, onBack, navigateTo
             setProfile(res.data);
         } catch (err: any) {
             console.error("Failed to load profile", err);
-            setError("Failed to load staff profile");
+            if (!staffId && err?.response?.status === 404) {
+                // Not a failure: the login simply is not a staff member's login.
+                setNotLinked(true);
+                const canDashboard =
+                    hasPermission('home.dashboard.main', 'read') || hasPermission('home.dashboard.dashboard', 'read');
+                // Straight after sign-in, take such a login to the Dashboard once
+                // instead of leaving it on an empty profile page.
+                if (navigateTo && canDashboard && !sessionStorage.getItem(LANDING_KEY)) {
+                    sessionStorage.setItem(LANDING_KEY, '1');
+                    navigateTo('dashboard');
+                    return;
+                }
+            } else {
+                setError("Failed to load staff profile");
+            }
         } finally {
             setLoading(false);
         }
@@ -97,6 +116,24 @@ const StaffProfile: React.FC<StaffProfileProps> = ({ staffId, onBack, navigateTo
             <div className="card">
                 <LoadingState />
             </div>
+        );
+    }
+
+    if (notLinked) {
+        const canDashboard =
+            hasPermission('home.dashboard.main', 'read') || hasPermission('home.dashboard.dashboard', 'read');
+        return (
+            <Alert tone="info" title="No staff profile for this login">
+                <p>
+                    This login is not linked to a staff record, so there is no profile or attendance to show here.
+                    If you are a staff member, ask HR to link your login from Staff Login Access.
+                </p>
+                {navigateTo && canDashboard && (
+                    <button type="button" className="btn btn-secondary mt-3" onClick={() => navigateTo('dashboard')}>
+                        Go to Dashboard
+                    </button>
+                )}
+            </Alert>
         );
     }
 

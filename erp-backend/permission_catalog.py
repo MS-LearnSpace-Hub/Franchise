@@ -118,6 +118,7 @@ PERMISSION_CATALOG = [
     permission("System", "Roles", "Role Permissions", "system.roles.role-permissions"),
     permission("System", "Franchise", "Franchise Management", "system.franchise.franchise-management"),
     permission("System", "School", "School Management", "system.school.school-management"),
+    permission("System", "Audit Logs", "Audit Log Management", "system.audit.audit-logs", "View, export backup, and purge old audit logs"),
 
     permission("HR", "HR", "HR Management", "hr.hr.hr-management"),
     permission("HR", "HR", "Staff Master", "hr.hr.staff-master", "Create and manage staff profiles and login access"),

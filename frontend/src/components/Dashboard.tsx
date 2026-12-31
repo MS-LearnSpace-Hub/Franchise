@@ -58,6 +58,7 @@ const ApproveConcession = lazyPage(() => import('./ApproveConcession'));
 const UpdateStudentFeeStructure = lazyPage(() => import('./UpdateStudentFeeStructure'));
 const UpdateRebateDate = lazyPage(() => import('./UpdateRebateDate'));
 const DeleteFeeReceipt = lazyPage(() => import('./DeleteFeeReceipt'));
+const AuditLogManagement = lazyPage(() => import('./AuditLogManagement'));
 const FeeReports = lazyPage(() => import('./FeeReports'));
 const DeletedReceiptsReport = lazyPage(() => import('./DeletedReceiptsReport'));
 const FeeConcessionReport = lazyPage(() => import('./FeeConcessionReport'));
@@ -116,7 +117,7 @@ const financialPages = [
 const generalPages = [
   'dashboard', 'profile', 'administration', 'academic', 'academics', 'hifz-academic', 'timetable', 'online-class', 'setup',
   'classes-management', 'student-attendance', 'student-administration', 'configuration', 'document-management',
-  'user-management', 'role-permissions', 'franchise-management', 'school-management', 'control-panel',
+  'user-management', 'role-permissions', 'franchise-management', 'school-management', 'audit-logs', 'control-panel',
   'staffsupport', 'sms-center'
 ];
 
@@ -329,6 +330,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout, initialPage }) => {
                   {currentPage === 'role-permissions' && <RolePermissions />}
                   {currentPage === 'franchise-management' && <FranchiseManagement />}
                   {currentPage === 'school-management' && <SchoolManagement />}
+                  {currentPage === 'audit-logs' && <AuditLogManagement />}
                   {currentPage === 'control-panel' && <ControlPanel navigateTo={navigateTo} />}
                   {currentPage === 'staffsupport' && <StaffSupport />}
                   {currentPage === 'sms-center' && <SmsCenter navigateTo={navigateTo} />}
