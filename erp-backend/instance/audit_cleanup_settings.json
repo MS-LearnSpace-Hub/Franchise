@@ -1,6 +1,6 @@
 {
   "auto_cleanup_enabled": true,
   "retention_days": 30,
-  "last_auto_cleanup_at": null,
-  "last_auto_deleted_count": 0
+  "last_auto_cleanup_at": "2026-12-31T09:45:33.176519",
+  "last_auto_deleted_count": 545
 }
